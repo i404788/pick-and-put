@@ -1,0 +1,24 @@
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum CameraSide {
+  Left,
+  Right,
+  Front,
+  Back,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct CameraCapture {
+  pub side: CameraSide,
+  pub brightness: u8,
+  pub flash_inner: bool,
+  pub flash_middle: bool,
+  pub flash_outer: bool,
+}
+
+impl From<CameraCapture> for super::Request {
+  fn from(val: CameraCapture) -> Self {
+    Self::CameraCapture(val)
+  }
+}

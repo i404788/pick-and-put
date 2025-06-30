@@ -1,0 +1,20 @@
+[package]
+name = "pick-and-put-proxy"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { workspace = true }
+thiserror = {  workspace = true }
+ciborium = {  workspace = true }
+
+tokio  = {  workspace = true }
+tokio-tungstenite = {  workspace = true }
+futures-util = {  workspace = true }
+
+log = "0.4.27"
+env_logger = "0.11.8"
+
+pick-and-put-lib = { path = "../pick-and-put-lib" }
+socket2 = "0.5.10"
+png = "0.17.16"

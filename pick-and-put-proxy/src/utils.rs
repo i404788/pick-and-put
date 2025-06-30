@@ -1,0 +1,139 @@
+use std::time::Duration;
+
+use futures_util::SinkExt;
+use pick_and_put_lib::{MaybeTag, PnpError, messages::AnyMessage, utils::into_message};
+use tokio::{
+  net::{TcpStream, ToSocketAddrs, UdpSocket},
+  time::timeout,
+};
+use tokio_tungstenite::WebSocketStream;
+
+pub struct SimpleUdp(pub UdpSocket);
+
+impl SimpleUdp {
+  pub async fn new(port: u16) -> Self {
+    // UdpSocket::bind(format!("0.0.0.0:{port}")).await.unwrap();
+    let socket = std::net::UdpSocket::bind(format!("0.0.0.0:{port}")).unwrap();
+    let socket = socket2::Socket::from(socket);
+    socket.set_recv_buffer_size(1024 * 1024).unwrap();
+    socket.set_nonblocking(true).unwrap();
+
+    Self(tokio::net::UdpSocket::from_std(socket.into()).unwrap())
+  }
+
+  pub async fn recv_buff_timeout(&self, buf: &mut [u8], t: Duration) -> Result<usize, PnpError> {
+    match timeout(t, self.recv_buff(buf)).await {
+      Ok(resp) => resp,
+      Err(_) => Err(PnpError::Recv(format!("Timedout of {}ms", t.as_millis()))),
+    }
+  }
+
+  pub async fn recv_buff(&self, buf: &mut [u8]) -> Result<usize, PnpError> {
+    self
+      .0
+      .recv(buf)
+      .await
+      .map_err(|e| PnpError::Recv(e.to_string()))
+  }
+
+  pub async fn recv(&self) -> Result<Vec<u8>, PnpError> {
+    let mut buf = vec![0u8; 1024];
+    let size = self.recv_buff(&mut buf).await?;
+    buf.truncate(size);
+    Ok(buf)
+  }
+
+  pub async fn send_to<A: ToSocketAddrs>(&self, buf: &[u8], addr: A) -> Result<usize, PnpError> {
+    self
+      .0
+      .send_to(buf, addr)
+      .await
+      .map_err(|e| PnpError::Send(e.to_string()))
+  }
+}
+
+pub struct SimpleWs<'a>(pub &'a mut WebSocketStream<TcpStream>);
+
+impl SimpleWs<'_> {
+  pub async fn respond_to<T>(
+    &mut self,
+    req: &MaybeTag<T>,
+    resp: impl Into<AnyMessage>,
+  ) -> Result<(), PnpError> {
+    let response: AnyMessage = resp.into();
+    let tagged = MaybeTag::from_request(req, response);
+    let message = into_message(&tagged)?;
+
+    self
+      .0
+      .send(message)
+      .await
+      .map_err(|e| PnpError::Tungstenite(e.to_string()))?;
+    Ok(())
+  }
+}
+
+pub struct PacketBuilder<const S: usize>(usize, [u8; S]);
+impl<const S: usize> PacketBuilder<S> {
+  pub const fn new() -> Self {
+    Self(0, [0; S])
+  }
+
+  pub const fn push(&mut self, byte: u8) -> &mut Self {
+    debug_assert!(self.0 <= S, "PacketBuilder did not fill the buffer");
+
+    self.1[self.0] = byte;
+    self.0 += 1;
+    self
+  }
+
+  pub fn extend(&mut self, bytes: &[u8]) -> &mut Self {
+    debug_assert!(
+      self.0 + bytes.len() <= S,
+      "PacketBuilder did not fill the buffer"
+    );
+
+    for &byte in bytes {
+      self.push(byte);
+    }
+
+    self
+  }
+
+  pub const fn build(self) -> [u8; S] {
+    debug_assert!(self.0 == S, "PacketBuilder did not fill the buffer");
+    self.1
+  }
+}
+
+impl<const S: usize> Default for PacketBuilder<S> {
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
+#[macro_export]
+macro_rules! ensure {
+  (ARG, $cond: expr, $($arg:tt)*) => {
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    if !($cond) {
+      return Err(PnpError::BadRequest(format!($($arg)*)));
+    }
+  };
+  ($cond: expr, $($arg:tt)*) => {
+    if !($cond) {
+      return Err(PnpError::UnexpectedError(format!($($arg)*)));
+    }
+  };
+}
+
+#[macro_export]
+macro_rules! time {
+  ($name: literal, $cond: block) => {{
+    let start = std::time::Instant::now();
+    let result = $cond;
+    let duration = start.elapsed();
+    debug!("{} took: {}ms", $name, duration.as_millis());
+    result
+  }};
+}
