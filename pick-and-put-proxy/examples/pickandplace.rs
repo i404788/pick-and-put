@@ -6,7 +6,8 @@ use pick_and_put_lib::TagFilteredWs;
 use pick_and_put_lib::messages::{AnyMessage, CapturedImage};
 use pick_and_put_lib::requests::{CameraCapture, CameraSide, MoveTo, PickUp, Position};
 
-const URI: &str = "ws://192.168.3.168:8000";
+const URI: &str = env!("WEBSOCKET_URI");
+
 #[tokio::main]
 pub async fn main() {
   let mut ws = TagFilteredWs::new(32, URI).await.unwrap();
@@ -25,7 +26,7 @@ pub async fn main() {
   let tran_x = orig_x - nozzle_offset * (nozzle_id as f32 - 4.0);
 
   println!("Transformed X for nozzle {nozzle_id}: {tran_x}");
-  let cmd = MoveTo::xy(tran_x, 400.0);
+  let cmd = MoveTo::xy(tran_x, 520.0);
 
   ws.send_ignore(cmd).await.unwrap();
 

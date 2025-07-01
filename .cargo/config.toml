@@ -1,3 +1,4 @@
 
 [env]
+WEBSOCKET_URI = "ws://192.168.3.199:8000"
 RUST_LOG = 'info'
