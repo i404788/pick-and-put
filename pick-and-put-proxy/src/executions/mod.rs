@@ -1,5 +1,8 @@
 mod camera;
+mod conveyor;
+mod feeder;
 mod movement;
+mod nozzle;
 mod pickup;
 
 use std::ops::Deref;
@@ -8,7 +11,7 @@ use log::debug;
 use pick_and_put_lib::{
   MaybeTag, PnpError,
   messages::CapturedImage,
-  requests::{MoveTo, PickUp, Position, Request},
+  requests::{MoveTo, PickUp, PlaceDown, Position, Request},
 };
 
 use crate::SimpleWs;
@@ -20,6 +23,21 @@ pub async fn execute_command(
   debug!("Executing command: {req:?}");
 
   match req.deref() {
+    Request::Conveyor(cmd) => {
+      let resp = conveyor::conveyor_execute(cmd).await?;
+      ws.respond_to(req, resp).await
+    }
+
+    Request::Nozzle(cmd) => {
+      let resp = nozzle::nozzle_execute(cmd).await?;
+      ws.respond_to(req, resp).await
+    }
+
+    Request::Feeder(cmd) => {
+      feeder::feeder_execute(cmd).await?;
+      Ok(())
+    }
+
     Request::CameraCapture(args) => {
       let image = camera::capture_image(args).await?;
       let image: CapturedImage = image.into();
@@ -61,19 +79,11 @@ pub async fn execute_command(
 
       Ok(())
     }
-
-    _else => todo!("Command not implemented: {_else:?}"),
-    // AnyRequest::Conveyor(cmd) => {
-    //   let socket = get_udp_socket_for_command(cmd);
-    //   socket.send_command(cmd).await
-    // }
-    // AnyRequest::Feeder(cmd) => {
-    //   let socket = get_udp_socket_for_command(cmd);
-    //   socket.send_command(cmd).await
-    // }
-    // `eAnyRequest::Nozzle(cmd) => {
-    //   let socket = get_udp_socket_for_command(cmd);
-    //   socket.send_command(cmd).await
-    // }
+    Request::PickUp(_cmd) => {
+      todo!()
+    }
+    Request::PlaceDown(_cmd) => {
+      todo!()
+    }
   }
 }

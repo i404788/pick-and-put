@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use log::{debug, warn};
 use pick_and_put_lib::{
@@ -84,6 +84,8 @@ impl From<RawImage> for CapturedImage {
   }
 }
 
+const TIMOUT: Duration = Duration::from_millis(15);
+
 /// Goes through the flow of capturing an image from the camera.
 ///
 /// 1. (8040) Send a request command (side, flash, brightness, etc.)
@@ -127,8 +129,12 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
   let udp_cmd = get_udp_socket(port_cmd); // Mostly for sending
   let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
 
-  let id = neoden5_id().await;
-  let capture_command = get_capture_cmd(id, args, image_size);
+  udp_cmd
+    .send_to(&[neoden5_id().await, 0x01], &udp_addr)
+    .await?;
+  udp_cmd.recv_buff_timeout(&mut [], TIMOUT).await?;
+
+  let capture_command = get_capture_cmd(neoden5_id().await, args, image_size);
   udp_cmd.send_to(&capture_command, &udp_addr).await?;
 
   let mut image_raw: Vec<u8> = Vec::with_capacity(image_size * image_size);
@@ -219,7 +225,7 @@ fn get_receive_cmd(id: u8) -> [u8; 7] {
   [
     id, 0x05, // Package ID & command
     0x00, 0x01, // Random shit?...
-    0x01, 0x00, 0x00,
+    0x0, 0x00, 0x00,
   ]
 }
 
@@ -229,9 +235,12 @@ fn get_capture_cmd(id: u8, args: &CameraCapture, image_size: usize) -> [u8; 25] 
   out.push(id);
   out.push(0x04); // Command for image
 
-  out.push(0x0);
-  out.push(0x0);
-  out.push(0x0);
+  let secs = UNIX_EPOCH.elapsed().unwrap().as_secs();
+  let secs = (secs as u32).to_le_bytes();
+
+  out.push(secs[0]);
+  out.push(secs[1]);
+  out.push(secs[2]);
 
   // No clue what these values are.
   // But they're different between right/front
@@ -253,14 +262,9 @@ fn get_capture_cmd(id: u8, args: &CameraCapture, image_size: usize) -> [u8; 25] 
   out.extend(&(image_size as u32).to_le_bytes());
   out.extend(&(args.brightness as u32).to_le_bytes());
 
-  // let flash_byte: u32 = if args.flash_inner { 0x02 } else { 0x00 }
-  //   | if args.flash_middle { 0x04 } else { 0x00 }
-  //   | if args.flash_outer { 0x08 } else { 0x00 };
-
-  let flash_byte = 7u32;
-  // let flash_byte: u32 = if args.flash_inner { 0b001 } else { 0x00 }
-  //   | if args.flash_middle { 0b010 } else { 0x00 }
-  //   | if args.flash_outer { 0b100 } else { 0x00 };
+  let flash_byte: u32 = if args.flash_inner { 0b001 } else { 0x00 }
+    | if args.flash_middle { 0b010 } else { 0x00 }
+    | if args.flash_outer { 0b100 } else { 0x00 };
 
   out.extend(&flash_byte.to_le_bytes());
 

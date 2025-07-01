@@ -71,7 +71,17 @@ impl TagFilteredWs {
       .ok_or(PnpError::Tungstenite("WebSocket closed".to_string()))?
       .map_err(|e| PnpError::Tungstenite(e.to_string()))?;
 
-    from_message(resp)
+    let msg: MaybeTag<AnyMessage> = from_message(resp)?;
+
+    if msg.inner().is_error() {
+      let AnyMessage::Error(e) = msg.into_inner() else {
+        unreachable!("we are sure this is an error message");
+      };
+
+      return Err(e);
+    }
+
+    Ok(msg)
   }
 
   pub async fn next_tagged(&mut self, tag: u32) -> Result<AnyMessage, PnpError> {

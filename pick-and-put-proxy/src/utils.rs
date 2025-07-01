@@ -24,7 +24,10 @@ impl SimpleUdp {
   pub async fn recv_buff_timeout(&self, buf: &mut [u8], t: Duration) -> Result<usize, PnpError> {
     match timeout(t, self.recv_buff(buf)).await {
       Ok(resp) => resp,
-      Err(_) => Err(PnpError::Recv(format!("Timedout of {}ms", t.as_millis()))),
+      Err(_) => Err(PnpError::Recv(format!(
+        "Timedout after {}ms",
+        t.as_millis()
+      ))),
     }
   }
 
@@ -34,6 +37,13 @@ impl SimpleUdp {
       .recv(buf)
       .await
       .map_err(|e| PnpError::Recv(e.to_string()))
+  }
+
+  pub async fn recv_timeout(&self, t: Duration) -> Result<Vec<u8>, PnpError> {
+    let mut buf = vec![0u8; 1024];
+    let size = self.recv_buff_timeout(&mut buf, t).await?;
+    buf.truncate(size);
+    Ok(buf)
   }
 
   pub async fn recv(&self) -> Result<Vec<u8>, PnpError> {

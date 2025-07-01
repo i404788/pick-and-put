@@ -6,7 +6,7 @@ use pick_and_put_lib::TagFilteredWs;
 use pick_and_put_lib::messages::{AnyMessage, CapturedImage};
 use pick_and_put_lib::requests::{CameraCapture, CameraSide, MoveTo, PickUp, Position};
 
-const URI: &str = "ws://192.168.3.199:8000";
+const URI: &str = "ws://192.168.3.168:8000";
 #[tokio::main]
 pub async fn main() {
   let mut ws = TagFilteredWs::new(32, URI).await.unwrap();

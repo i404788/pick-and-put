@@ -1,0 +1,1 @@
+ssh pickandplace-legacy "sudo tcpdump -s 0 -U -n -w - -i eth0 not port 22" > /tmp/remote

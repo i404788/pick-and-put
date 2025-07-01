@@ -21,3 +21,9 @@ pub enum AnyMessage {
   ConveyorStatus(ConveryStatusMsg),
   Error(PnpError),
 }
+
+impl AnyMessage {
+  pub fn is_error(&self) -> bool {
+    matches!(self, AnyMessage::Error(_))
+  }
+}

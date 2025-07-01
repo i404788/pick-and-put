@@ -7,7 +7,7 @@ use pick_and_put_lib::messages::AnyMessage;
 use pick_and_put_lib::requests::{MoveTo, Position};
 use tokio::time::sleep;
 
-const URI: &str = "ws://192.168.3.199:8000";
+const URI: &str = env!("WEBSOCKET_URI");
 
 #[tokio::main]
 pub async fn main() {
@@ -18,7 +18,7 @@ pub async fn main() {
   let mut ws = TagFilteredWs::new(32, URI).await.unwrap();
 
   loop {
-    let resp = ws.send_recv(Position::Retreive.into()).await.unwrap();
+    let resp = ws.send_recv(Position::Retreive).await.unwrap();
 
     if let AnyMessage::Position(pos) = resp {
       println!("Position: {:>4.0}:{:<4.0}", pos.current_x, pos.current_y);

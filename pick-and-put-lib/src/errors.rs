@@ -1,4 +1,6 @@
-#[derive(thiserror::Error, Debug, serde::Deserialize, serde::Serialize)]
+use std::array::TryFromSliceError;
+
+#[derive(thiserror::Error, Clone, Debug, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum PnpError {
   #[error("Sending: {0}")]
@@ -29,5 +31,11 @@ pub enum PnpError {
 impl From<PnpError> for crate::messages::AnyMessage {
   fn from(val: PnpError) -> Self {
     Self::Error(val)
+  }
+}
+
+impl From<TryFromSliceError> for PnpError {
+  fn from(err: TryFromSliceError) -> Self {
+    PnpError::Deserialize(err.to_string())
   }
 }
