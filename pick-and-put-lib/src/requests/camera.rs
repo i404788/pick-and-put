@@ -22,3 +22,16 @@ impl From<CameraCapture> for super::Request {
     Self::CameraCapture(val)
   }
 }
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct CameraCaptureNozzles {
+  pub nozzle_ids: Vec<u8>,
+  pub args: CameraCapture,
+}
+
+impl From<CameraCaptureNozzles> for super::Request {
+  fn from(val: CameraCaptureNozzles) -> Self {
+    Self::CameraCaptureNozzles(val)
+  }
+}

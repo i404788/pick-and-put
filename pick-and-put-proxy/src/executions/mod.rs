@@ -11,7 +11,7 @@ use log::debug;
 use pick_and_put_lib::{
   MaybeTag, PnpError,
   messages::CapturedImage,
-  requests::{MoveTo, PickUp, PlaceDown, Position, Request},
+  requests::{MoveTo, PickUp, Position, Request},
 };
 
 use crate::SimpleWs;
@@ -44,6 +44,18 @@ pub async fn execute_command(
       ws.respond_to(req, image).await?;
       Ok(())
     }
+
+    Request::CameraCaptureNozzles(args) => {
+      let start_x = pickup::nozzle_offset_x(30.0, 0)?;
+      movement::move_to_fast(start_x, 300f32).await?;
+      movement::wait_until_pos(start_x, 300f32).await?;
+
+      let image = camera::capture_image(&args.args).await?;
+      let image: CapturedImage = image.into();
+      ws.respond_to(req, image).await?;
+      Ok(())
+    }
+
     Request::MoveTo(MoveTo {
       x,
       y,

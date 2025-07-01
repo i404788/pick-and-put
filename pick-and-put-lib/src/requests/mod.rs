@@ -29,7 +29,9 @@ pub enum Request {
   MoveTo(MoveTo),
   Position(Position),
   Conveyor(Conveyor),
+
   CameraCapture(CameraCapture),
+  CameraCaptureNozzles(CameraCaptureNozzles),
 
   PickUp(PickUp),
   PlaceDown(PlaceDown),
