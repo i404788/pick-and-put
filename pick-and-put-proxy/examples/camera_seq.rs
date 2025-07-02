@@ -19,7 +19,7 @@ pub async fn main() {
     nozzle_ids: vec![0, 1, 2, 3, 4, 5, 6, 7],
     args: CameraCapture {
       side: CameraSide::Back,
-      brightness: 8,
+      brightness_prec: 8,
       flash_inner: true,
       flash_middle: true,
       flash_outer: true,

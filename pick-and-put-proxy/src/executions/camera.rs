@@ -122,8 +122,8 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
 
   ensure!(
     ARG,
-    args.brightness <= 10,
-    "Brightness must be between 0 and 10"
+    args.brightness_prec.abs() <= 100.0,
+    "Brightness must be between 0 and 100"
   );
 
   let udp_cmd = get_udp_socket(port_cmd); // Mostly for sending
@@ -159,18 +159,14 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
         if size == image_size + 4 {
           image_raw.extend_from_slice(&buff[4..size]);
         } else if buff[0..6] == [0x01, 0x00, 0x00, 0x01, 0x00, 0x00] {
-          debug!("Received end of image data packet");
           break;
         } else if buff[0..6] == [0x01, 0x01, 0x00, 0x01, 0x00, 0x00] {
           if state != CameraFlow::RequestedData {
-            debug!("Requested data from camera");
             let id = neoden5_id().await;
             let receive_cmd = get_receive_cmd(id);
             udp_cmd.send_to(&receive_cmd, &udp_addr).await?;
             state = CameraFlow::RequestedData;
           }
-
-          debug!("Received start of image data packet");
         } else {
           return Err(PnpError::MachineError(format!(
             "Received unexpected data packet: {buff:?}"
@@ -237,17 +233,18 @@ fn get_receive_cmd(id: u8) -> [u8; 7] {
 }
 
 fn get_capture_cmd(id: u8, args: &CameraCapture, image_size: usize) -> [u8; 25] {
+  // Left/Right brightness [0-15] (max >=340?)
+  // Back/Front brightness [50-800] (max 908)
+  //  given the weird cut-off I'm thinking it may be failing due to current usage rather than firmware
+  let brightness = match args.side {
+    CameraSide::Left | CameraSide::Right => 15.0 * args.brightness_prec.abs(),
+    CameraSide::Front | CameraSide::Back => 800.0 * args.brightness_prec.abs(),
+  };
+
   let mut out: PacketBuilder<25> = PacketBuilder::new();
 
   out.push(id);
   out.push(0x04); // Command for image
-
-  let secs = UNIX_EPOCH.elapsed().unwrap().as_secs();
-  let secs = (secs as u32).to_le_bytes();
-
-  out.push(0x0);
-  out.push(0x0);
-  out.push(0x0);
 
   // No clue what these values are.
   // But they're different between right/front
@@ -267,7 +264,7 @@ fn get_capture_cmd(id: u8, args: &CameraCapture, image_size: usize) -> [u8; 25] 
 
   out.extend(&(image_size as u32).to_le_bytes());
   out.extend(&(image_size as u32).to_le_bytes());
-  out.extend(&(args.brightness as u32).to_le_bytes());
+  out.extend(&(brightness as u32).to_le_bytes());
 
   let flash_byte: u32 = if args.flash_inner { 0b001 } else { 0x00 }
     | if args.flash_middle { 0b010 } else { 0x00 }

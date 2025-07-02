@@ -2,10 +2,10 @@
   "emeraldwalk.runonsave": {
     "commands": [{
       "match": ".*",
-      "cmd": "rsync --exclude=target --exclude=.git --human-readable  --progress --delete -r ./ pickandplace-legacy:~/pick-and-put/",
-    }, {
+      "cmd": "rsync --exclude=target --exclude=.git --human-readable --progress --delete -r ./ pickandplace:~/pick-and-put/",
+      }, {
       "match": ".*",
-      "cmd": "rsync --exclude=target --exclude=.git --human-readable  --progress --delete -r ./ pickandplace:~/pick-and-put/",
+      "cmd": "rsync --exclude=target --exclude=.git --human-readable --progress --delete -r ./ pickandplace-legacy:~/pick-and-put/",
     }]
   }
 }

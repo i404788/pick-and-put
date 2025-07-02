@@ -17,7 +17,7 @@ pub async fn main() {
   // let package = commands::Move::new(300.0, 300.0);
   let cmd = CameraCapture {
     side: CameraSide::Back,
-    brightness: 8,
+    brightness_prec: 50.0,
     flash_inner: true,
     flash_middle: true,
     flash_outer: true,

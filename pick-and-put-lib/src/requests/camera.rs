@@ -11,7 +11,7 @@ pub enum CameraSide {
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct CameraCapture {
   pub side: CameraSide,
-  pub brightness: u8,
+  pub brightness_prec: f32,
   pub flash_inner: bool,
   pub flash_middle: bool,
   pub flash_outer: bool,

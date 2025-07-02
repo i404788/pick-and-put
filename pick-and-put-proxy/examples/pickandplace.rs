@@ -32,7 +32,7 @@ pub async fn main() {
 
   let resp = ws
     .send_recv(CameraCapture {
-      brightness: 10,
+      brightness_prec: 10,
       flash_inner: true,
       flash_middle: true,
       flash_outer: true,
