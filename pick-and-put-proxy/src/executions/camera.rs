@@ -129,12 +129,6 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
   let udp_cmd = get_udp_socket(port_cmd); // Mostly for sending
   let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
 
-  udp_cmd
-    .send_to(&get_reset_cmd(neoden5_id().await), &udp_addr)
-    .await?;
-
-  let buff = udp_cmd.recv_timeout(TIMOUT).await?;
-  println!("Received reset response: {buff:?}");
   sleep(Duration::from_millis(100)).await; // Wait for camera to reset
   // ensure!(
   //   buff == [0x1, 0x1, 0x0, 0x1, 0x0, 0x0],
@@ -245,6 +239,10 @@ fn get_capture_cmd(id: u8, args: &CameraCapture, image_size: usize) -> [u8; 25] 
 
   out.push(id);
   out.push(0x04); // Command for image
+
+  out.push(0x00);
+  out.push(0x00);
+  out.push(0x00);
 
   // No clue what these values are.
   // But they're different between right/front

@@ -1,5 +1,3 @@
-#![feature(random)]
-
 use std::fs;
 use std::time::Duration;
 
