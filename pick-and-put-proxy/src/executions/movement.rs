@@ -1,11 +1,13 @@
 use core::panic;
 use std::time::Duration;
 
-use log::debug;
-use pick_and_put_lib::{PnpError, messages::PositionMsg, requests::CameraCapture};
+use log::{debug, info};
+use pick_and_put_lib::{PnpError, messages::PositionMsg};
 use tokio::time::sleep;
 
-use crate::{PacketBuilder, ensure, executions::camera, neoden5_id, udp::get_udp_socket};
+use crate::{
+  PacketBuilder, ensure, executions::camera, seq, udp::get_udp_socket, vision::find_fiducial_zero,
+};
 
 const ADDR: &str = "192.168.1.32:8032";
 const PORT: u16 = 8032;
@@ -72,7 +74,7 @@ pub async fn move_to(
   ensure!(ARG, x >= 0.0, "X must be non-negative");
   ensure!(ARG, x <= 615.0, "X must be no more than 615.0");
 
-  let id = neoden5_id().await;
+  let id = seq();
   let cmd = get_move_cmd(id, x, y, speed, acceleration);
 
   udp.send_to(ADDR, &cmd).await?;
@@ -88,7 +90,7 @@ pub async fn move_to(
 pub async fn get_position() -> Result<PositionMsg, PnpError> {
   let udp = get_udp_socket(PORT);
 
-  let id = neoden5_id().await;
+  let id = seq();
   let cmd = [id, 0];
 
   udp.send_to(ADDR, &cmd).await?;
@@ -103,84 +105,41 @@ pub async fn get_position() -> Result<PositionMsg, PnpError> {
 pub async fn initialize() -> Result<(), PnpError> {
   let udp = get_udp_socket(PORT);
 
-  move_to(32.0, 511.0, 150.0, 1500.0).await?;
-  wait_until_still().await?;
-  use pick_and_put_lib::requests::{CameraCapture, CameraSide};
-  let image = camera::capture_image(&CameraCapture::flash(CameraSide::Left)).await?;
-  image.save(format!("pics/init-pos.png"));
+  let buff = udp.send_recv(ADDR, &[seq(), 0x64]).await?;
+  println!("Response 0x64 {buff:?}");
 
-  panic!();
+  udp.send_recv(ADDR, &[seq(), 0x07, 0, 1, 0, 0]).await?;
+  println!("Response 0x07 {buff:?}");
 
-  let id = neoden5_id().await;
-  udp.send_to(ADDR, &[id, 0x64]).await?;
-  let buff = udp.recv().await?;
-  println!("Resposne {buff:?}");
-
-  let id = neoden5_id().await;
-  udp.send_to(ADDR, &[id, 0x7, 00, 1, 00, 00]).await?;
-
-  let buff = udp.recv().await?;
-  let resp = parse_move_resp(&buff)?;
-  dbg!(resp);
-
-  udp.send_to(ADDR, &[neoden5_id().await, 0x02]).await?;
+  // Reset the entire arm to 0; 0
+  udp.send_to(ADDR, &[seq(), 0x02]).await?;
   sleep(Duration::from_millis(100)).await;
   wait_until_still().await?;
 
-  let cmd = get_overwrite_position_cmd(neoden5_id().await, 0.0, 520.0);
-  udp.send_to(ADDR, &cmd).await?;
+  // Where we expected the fiducial to be
+  let mut expected_x = 34.0;
+  let mut expected_y = 513.0;
 
-  let mut i: f32 = 0.0;
+  info!("Searching for zero fiducial");
   loop {
-    let x = 28.0 + i;
-    let y = 515.0 - i;
-    println!("Snapped and saved");
-    move_to(x, y, 150.0, 1500.0).await?;
+    move_to(expected_x, expected_y, 150.0, 1500.0).await?;
     wait_until_still().await?;
 
     use pick_and_put_lib::requests::{CameraCapture, CameraSide};
     let image = camera::capture_image(&CameraCapture::flash(CameraSide::Left)).await?;
-    image.save(format!("pics/init-{x}-{y}.png"));
-    i += 2.0;
+    let resp = find_fiducial_zero(image.try_into()?)?;
+
+    if resp.x.abs() > 0.05 && resp.y.abs() > 0.05 {
+      info!("Found fiducial at {expected_x}; {expected_y}");
+      break;
+    }
+
+    expected_x += resp.x;
+    expected_y += resp.y;
   }
 
-  // udp
-  //   .send_to(
-  //     &[
-  //       neoden5_id().await,
-  //       0x03,
-  //       0x01,
-  //       0x01,
-  //       0x00,
-  //       0x4c,
-  //       0xfe,
-  //       0x03,
-  //       0x42,
-  //       0xe3,
-  //       0x7f,
-  //       0x01,
-  //       0x44,
-  //     ],
-  //     ADDR,
-  //   )
-  //   .await?;
-
-  // let buff = udp.recv_timeout().await?;
-  // println!("Resposne {buff:?}");
-
-  // ensure!(
-  //   buff == [0x64, 0x02, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00],
-  //   "Invalid initialization response: {:?}",
-  //   buff
-  // );
-
-  // let id = neoden5_id().await;
-  // udp.send_to(&[id, 7, 00, 1, 00, 00], ADDR).await?;
-
-  // let buff = udp.recv_timeout().await?;
-  // let resp = parse_move_resp(&buff)?;
-
-  // println!("{resp:?} init");
+  let cmd = get_overwrite_position_cmd(seq(), 30.0, 517.0);
+  udp.send_to(ADDR, &cmd).await?;
 
   Ok(())
 }

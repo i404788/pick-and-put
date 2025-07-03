@@ -1,6 +1,9 @@
 mod counter;
 pub use counter::*;
 
+mod raw_image;
+pub use raw_image::*;
+
 pub mod udp;
 
 mod executions;
@@ -10,3 +13,5 @@ mod utils;
 pub use utils::*;
 
 pub mod offsets;
+
+pub mod vision;

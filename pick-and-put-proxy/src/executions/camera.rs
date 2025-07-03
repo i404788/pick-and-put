@@ -1,5 +1,6 @@
 use std::{fs, path::Path, time::Duration};
 
+use imageproc::image;
 use log::{debug, warn};
 use pick_and_put_lib::{
   PnpError,
@@ -8,7 +9,7 @@ use pick_and_put_lib::{
 };
 use tokio::{select, time::sleep};
 
-use crate::{PacketBuilder, ensure, neoden5_id, udp::get_udp_socket};
+use crate::{PacketBuilder, RawImage, ensure, neoden5_id, udp::get_udp_socket};
 #[derive(Debug)]
 pub enum Neoden5CameraRecv {
   Ready,
@@ -41,54 +42,6 @@ enum CameraFlow {
   RequestedCapture,
   RequestedData,
   ReceivingData,
-}
-
-pub struct RawImage {
-  pub size: usize,
-  pub raw: Vec<u8>,
-}
-
-impl RawImage {
-  fn get_png(&self) -> Vec<u8> {
-    let mut output = Vec::new();
-
-    let mut encoder = png::Encoder::new(&mut output, self.size as u32, self.size as u32); // Width is 2 pixels and height is 1.
-    encoder.set_color(png::ColorType::Grayscale);
-    encoder.set_depth(png::BitDepth::Eight);
-    // encoder.set_source_gamma(png::ScaledFloat::from_scaled(45455)); // 1.0 / 2.2, scaled by 100000
-    // encoder.set_source_gamma(png::ScaledFloat::new(1.0 / 2.2)); // 1.0 / 2.2, unscaled, but rounded
-
-    // let source_chromaticities = png::SourceChromaticities::new(
-    //   // Using unscaled instantiation here
-    //   (0.31270, 0.32900),
-    //   (0.64000, 0.33000),
-    //   (0.30000, 0.60000),
-    //   (0.15000, 0.06000),
-    // );
-
-    // encoder.set_source_chromaticities(source_chromaticities);
-    let mut writer = encoder.write_header().unwrap();
-
-    writer.write_image_data(&self.raw).unwrap(); // Save
-    drop(writer);
-
-    output
-  }
-
-  pub fn save(&self, path: impl AsRef<Path>) {
-    let png = self.get_png();
-    fs::write(path, png).unwrap();
-  }
-}
-
-impl From<RawImage> for CapturedImage {
-  fn from(val: RawImage) -> Self {
-    CapturedImage {
-      width: val.size as u32,
-      height: val.size as u32,
-      png: val.get_png(),
-    }
-  }
 }
 
 const TIMOUT: Duration = Duration::from_millis(15);
