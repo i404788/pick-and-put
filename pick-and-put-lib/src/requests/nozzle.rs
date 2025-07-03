@@ -6,6 +6,7 @@ pub enum Nozzle {
   Rotate { id: u8, degrees: f32 },
 
   Blow { id: u8 },
+  Position { id: u8, pos: u64 },
   Down { id: u8 },
   Up { id: u8 },
 

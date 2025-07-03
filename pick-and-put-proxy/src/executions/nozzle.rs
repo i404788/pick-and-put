@@ -9,15 +9,15 @@ use pick_and_put_lib::{
 use crate::{ensure, neoden5_id, udp::get_udp_socket};
 
 const ADDR: &str = "192.168.1.31:8031";
-const TIMEOUT: Duration = Duration::from_millis(15);
 
-pub async fn nozzle_execute(cmd: &Nozzle) -> Result<NozzleStatusMsg, PnpError> {
-  let buf = get_nozzle_buf(cmd).await?;
+pub async fn nozzle_execute(cmd: &Nozzle) -> Result<(), PnpError> {
+  let cmd = get_nozzle_buf(cmd).await?;
   let socket = get_udp_socket(8031);
-  socket.send_to(&buf, ADDR).await?;
 
-  let resp = socket.recv_timeout(TIMEOUT).await?;
-  from_bytes(&resp)
+  socket.send_to(ADDR, &cmd).await?;
+  Ok(())
+  // let resp = socket.recv_timeout(TIMEOUT).await?;
+  // from_bytes(&resp)
 }
 
 fn new_pos_from(bytes: &[u8], target: usize, actual: usize) -> Result<NozzlePos, PnpError> {
@@ -31,17 +31,17 @@ fn new_pos_from(bytes: &[u8], target: usize, actual: usize) -> Result<NozzlePos,
 }
 
 fn from_bytes(bytes: &[u8]) -> Result<NozzleStatusMsg, PnpError> {
-  ensure!(
-    bytes[0] == 0x0,
-    "Expected first byte to be 0x0, got: {}",
-    bytes[0]
-  );
+  // ensure!(
+  //   bytes[0] == 0x0,
+  //   "Expected first byte to be 0x0, got: {}",
+  //   bytes[0]
+  // );
 
-  ensure!(
-    bytes.len() == 62,
-    "Expected exactly 62 bytes, got: {}",
-    bytes.len()
-  );
+  // ensure!(
+  //   bytes.len() == 62,
+  //   "Expected exactly 62 bytes, got: {}",
+  //   bytes.len()
+  // );
 
   Ok(NozzleStatusMsg {
     nozzle1: new_pos_from(bytes, 14, 46)?,
@@ -65,6 +65,7 @@ async fn get_nozzle_buf(cmd: &Nozzle) -> Result<Vec<u8>, PnpError> {
     | Nozzle::Rotate { id, .. }
     | Nozzle::Blow { id }
     | Nozzle::Down { id }
+    | Nozzle::Position { id, .. }
     | Nozzle::Up { id } => Some(*id),
 
     Nozzle::Status => None,
@@ -114,6 +115,17 @@ async fn get_nozzle_buf(cmd: &Nozzle) -> Result<Vec<u8>, PnpError> {
       // Padding maybe?
       out.push(0x0);
       out.extend_from_slice(&2006u64.to_le_bytes());
+    }
+    Nozzle::Position { id, pos } => {
+      out.push(0x06);
+      out.extend_from_slice(&(*id as u64).to_le_bytes());
+
+      // WHAT are these?
+      out.extend_from_slice(&72u64.to_le_bytes());
+      out.extend_from_slice(&21u64.to_le_bytes());
+      // Padding maybe?
+      out.push(0x0);
+      out.extend_from_slice(&pos.clamp(&0u64, &2600u64).to_le_bytes());
     }
     Nozzle::Blow { id } => {
       out.push(0x03);

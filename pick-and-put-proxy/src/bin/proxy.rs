@@ -1,7 +1,7 @@
 use futures_util::StreamExt;
 use log::*;
 use pick_and_put_lib::{MaybeTag, PnpError, requests::Request, utils::from_message};
-use pick_and_put_proxy::{SimpleUdp, SimpleWs, execute_command, udp::UDP_SOCKETS};
+use pick_and_put_proxy::{SimpleUdp, SimpleWs, execute_command, initialize, udp::UDP_SOCKETS};
 use tokio::net::{TcpListener, TcpStream};
 
 use tokio_tungstenite::accept_async;
@@ -56,6 +56,8 @@ async fn main() {
   }
 
   let _ = UDP_SOCKETS.set(map);
+
+  initialize().await.unwrap();
 
   while let Ok((stream, _)) = listener.accept().await {
     let peer = stream

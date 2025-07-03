@@ -1,5 +1,3 @@
-#![feature(random)]
-
 use std::fs;
 use std::time::Duration;
 
@@ -19,22 +17,18 @@ pub async fn main() {
     nozzle_ids: vec![0, 1, 2, 3, 4, 5, 6, 7],
     args: CameraCapture {
       side: CameraSide::Back,
-      brightness_prec: 8,
+      brightness_prec: 1.0,
       flash_inner: true,
       flash_middle: true,
       flash_outer: true,
     },
   };
 
-  loop {
-    let msg = ws.send_recv(cmd.clone()).await.unwrap();
-    if let AnyMessage::CapturedImage(CapturedImage { width, height, png }) = msg {
-      println!("Image captured with width: {width}x{height}");
-      fs::write("./output.png", png).unwrap();
-    } else {
-      println!("Received unexpected message: {:?}", msg);
-    }
-
-    sleep(Duration::from_millis(100)).await;
+  let msg = ws.send_recv(cmd.clone()).await.unwrap();
+  if let AnyMessage::CapturedImage(CapturedImage { width, height, png }) = msg {
+    println!("Image captured with width: {width}x{height}");
+    fs::write("./output.png", png).unwrap();
+  } else {
+    println!("Received unexpected message: {:?}", msg);
   }
 }

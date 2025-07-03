@@ -4,8 +4,6 @@ use pick_and_put_lib::{PnpError, requests::Feeder};
 
 use crate::{PacketBuilder, ensure, neoden5_id, udp::get_udp_socket};
 
-const TIMEOUT: Duration = Duration::from_millis(15);
-
 pub async fn feeder_execute(cmd: &Feeder) -> Result<(), PnpError> {
   ensure!(
     ARG,
@@ -28,7 +26,7 @@ pub async fn feeder_execute(cmd: &Feeder) -> Result<(), PnpError> {
 
   let socket = get_udp_socket(port);
   let buf = get_nozzle_buf(cmd).await?;
-  socket.send_to(&buf, addr).await?;
+  socket.send_to(addr, &buf).await?;
 
   Ok(())
 

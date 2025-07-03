@@ -17,6 +17,40 @@ pub struct CameraCapture {
   pub flash_outer: bool,
 }
 
+impl CameraCapture {
+  pub fn flash(side: CameraSide) -> Self {
+    Self {
+      side,
+      flash_inner: true,
+      flash_middle: true,
+      flash_outer: true,
+      ..Default::default()
+    }
+  }
+
+  pub fn no_flash(side: CameraSide) -> Self {
+    Self {
+      side,
+      flash_inner: false,
+      flash_middle: false,
+      flash_outer: false,
+      ..Default::default()
+    }
+  }
+}
+
+impl Default for CameraCapture {
+  fn default() -> Self {
+    Self {
+      brightness_prec: 0.6,
+      flash_inner: false,
+      flash_middle: false,
+      flash_outer: false,
+      side: CameraSide::Left,
+    }
+  }
+}
+
 impl From<CameraCapture> for super::Request {
   fn from(val: CameraCapture) -> Self {
     Self::CameraCapture(val)

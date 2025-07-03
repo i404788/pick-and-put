@@ -1,18 +1,14 @@
-use std::time::Duration;
-
 use pick_and_put_lib::{PnpError, messages::ConveryStatusMsg, requests::Conveyor};
 
 use crate::{ensure, neoden5_id, udp::get_udp_socket};
 
 const ADDR: &str = "192.168.1.35:8035";
-const T: Duration = Duration::from_millis(15);
 
 pub async fn conveyor_execute(cmd: &Conveyor) -> Result<ConveryStatusMsg, PnpError> {
-  let buf = get_conveyor_buf(cmd).await?;
+  let cmd = get_conveyor_buf(cmd).await?;
   let socket = get_udp_socket(8035);
-  socket.send_to(&buf, ADDR).await?;
+  let resp = socket.send_recv(ADDR, &cmd).await?;
 
-  let resp = socket.recv_timeout(T).await?;
   from_bytes(&resp)
 }
 

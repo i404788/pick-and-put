@@ -1,5 +1,3 @@
-#![feature(random)]
-
 use std::time::Duration;
 
 use pick_and_put_lib::TagFilteredWs;

@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::{fs, path::Path, time::Duration};
 
 use log::{debug, warn};
 use pick_and_put_lib::{
@@ -48,38 +48,45 @@ pub struct RawImage {
   pub raw: Vec<u8>,
 }
 
+impl RawImage {
+  fn get_png(&self) -> Vec<u8> {
+    let mut output = Vec::new();
+
+    let mut encoder = png::Encoder::new(&mut output, self.size as u32, self.size as u32); // Width is 2 pixels and height is 1.
+    encoder.set_color(png::ColorType::Grayscale);
+    encoder.set_depth(png::BitDepth::Eight);
+    // encoder.set_source_gamma(png::ScaledFloat::from_scaled(45455)); // 1.0 / 2.2, scaled by 100000
+    // encoder.set_source_gamma(png::ScaledFloat::new(1.0 / 2.2)); // 1.0 / 2.2, unscaled, but rounded
+
+    // let source_chromaticities = png::SourceChromaticities::new(
+    //   // Using unscaled instantiation here
+    //   (0.31270, 0.32900),
+    //   (0.64000, 0.33000),
+    //   (0.30000, 0.60000),
+    //   (0.15000, 0.06000),
+    // );
+
+    // encoder.set_source_chromaticities(source_chromaticities);
+    let mut writer = encoder.write_header().unwrap();
+
+    writer.write_image_data(&self.raw).unwrap(); // Save
+    drop(writer);
+
+    output
+  }
+
+  pub fn save(&self, path: impl AsRef<Path>) {
+    let png = self.get_png();
+    fs::write(path, png).unwrap();
+  }
+}
+
 impl From<RawImage> for CapturedImage {
   fn from(val: RawImage) -> Self {
-    let png = {
-      let mut output = Vec::new();
-
-      let mut encoder = png::Encoder::new(&mut output, val.size as u32, val.size as u32); // Width is 2 pixels and height is 1.
-      encoder.set_color(png::ColorType::Grayscale);
-      encoder.set_depth(png::BitDepth::Eight);
-      encoder.set_source_gamma(png::ScaledFloat::from_scaled(45455)); // 1.0 / 2.2, scaled by 100000
-      encoder.set_source_gamma(png::ScaledFloat::new(1.0 / 2.2)); // 1.0 / 2.2, unscaled, but rounded
-
-      let source_chromaticities = png::SourceChromaticities::new(
-        // Using unscaled instantiation here
-        (0.31270, 0.32900),
-        (0.64000, 0.33000),
-        (0.30000, 0.60000),
-        (0.15000, 0.06000),
-      );
-
-      encoder.set_source_chromaticities(source_chromaticities);
-      let mut writer = encoder.write_header().unwrap();
-
-      writer.write_image_data(&val.raw).unwrap(); // Save
-      drop(writer);
-
-      output
-    };
-
     CapturedImage {
       width: val.size as u32,
       height: val.size as u32,
-      png,
+      png: val.get_png(),
     }
   }
 }
@@ -122,8 +129,8 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
 
   ensure!(
     ARG,
-    args.brightness_prec.abs() <= 100.0,
-    "Brightness must be between 0 and 100"
+    args.brightness_prec.abs() <= 1.0,
+    "Brightness must be between 0 and 1"
   );
 
   let udp_cmd = get_udp_socket(port_cmd); // Mostly for sending
@@ -136,7 +143,7 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
   // );
 
   let capture_command = get_capture_cmd(neoden5_id().await, args, image_size);
-  udp_cmd.send_to(&capture_command, &udp_addr).await?;
+  udp_cmd.send_to(&udp_addr, &capture_command).await?;
 
   let mut image_raw: Vec<u8> = Vec::with_capacity(image_size * image_size);
 
@@ -146,19 +153,19 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
     let mut buff_data = [0u8; 960 + 4]; // max size of image + 4 bytes for header
 
     select! {
-      out = udp_data.recv_buff(&mut buff_data) => {
+      out = udp_data.recv_buff_no_timeout(&mut buff_data) => {
         let size = out?;
         let buff = &buff_data[..size];
 
         if size == image_size + 4 {
-          image_raw.extend_from_slice(&buff[4..size]);
+          image_raw.extend_from_slice(&buff[4..]);
         } else if buff[0..6] == [0x01, 0x00, 0x00, 0x01, 0x00, 0x00] {
           break;
         } else if buff[0..6] == [0x01, 0x01, 0x00, 0x01, 0x00, 0x00] {
           if state != CameraFlow::RequestedData {
             let id = neoden5_id().await;
             let receive_cmd = get_receive_cmd(id);
-            udp_cmd.send_to(&receive_cmd, &udp_addr).await?;
+            udp_cmd.send_to(&udp_addr, &receive_cmd).await?;
             state = CameraFlow::RequestedData;
           }
         } else {
@@ -168,7 +175,7 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
         }
       },
 
-      out = udp_cmd.recv_buff(&mut buff_cmd) => {
+      out = udp_cmd.recv_buff_no_timeout(&mut buff_cmd) => {
         let size = out?;
         let buff = &buff_cmd[..size];
 
@@ -181,7 +188,7 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
             debug!("Requested data from camera");
             let id = neoden5_id().await;
             let receive_cmd = get_receive_cmd(id);
-            udp_cmd.send_to(&receive_cmd, &udp_addr).await?;
+            udp_cmd.send_to(&udp_addr, &receive_cmd).await?;
             state = CameraFlow::RequestedData;
           }
 
@@ -232,7 +239,7 @@ fn get_capture_cmd(id: u8, args: &CameraCapture, image_size: usize) -> [u8; 25] 
   //  given the weird cut-off I'm thinking it may be failing due to current usage rather than firmware
   let brightness = match args.side {
     CameraSide::Left | CameraSide::Right => 15.0 * args.brightness_prec.abs(),
-    CameraSide::Front | CameraSide::Back => 800.0 * args.brightness_prec.abs(),
+    CameraSide::Front | CameraSide::Back => 850.0 * args.brightness_prec.abs(),
   };
 
   let mut out: PacketBuilder<25> = PacketBuilder::new();

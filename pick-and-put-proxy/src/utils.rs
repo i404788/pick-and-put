@@ -8,7 +8,9 @@ use tokio::{
 };
 use tokio_tungstenite::WebSocketStream;
 
-pub struct SimpleUdp(pub UdpSocket);
+const UDP_TIMEOUT: Duration = Duration::from_millis(30);
+
+pub struct SimpleUdp(UdpSocket);
 
 impl SimpleUdp {
   pub async fn new(port: u16) -> Self {
@@ -21,29 +23,22 @@ impl SimpleUdp {
     Self(tokio::net::UdpSocket::from_std(socket.into()).unwrap())
   }
 
-  pub async fn recv_buff_timeout(&self, buf: &mut [u8], t: Duration) -> Result<usize, PnpError> {
-    match timeout(t, self.recv_buff(buf)).await {
+  pub async fn recv_buff(&self, buf: &mut [u8]) -> Result<usize, PnpError> {
+    match timeout(UDP_TIMEOUT, self.recv_buff_no_timeout(buf)).await {
       Ok(resp) => resp,
       Err(_) => Err(PnpError::Recv(format!(
         "Timedout after {}ms",
-        t.as_millis()
+        UDP_TIMEOUT.as_millis()
       ))),
     }
   }
 
-  pub async fn recv_buff(&self, buf: &mut [u8]) -> Result<usize, PnpError> {
+  pub async fn recv_buff_no_timeout(&self, buf: &mut [u8]) -> Result<usize, PnpError> {
     self
       .0
       .recv(buf)
       .await
       .map_err(|e| PnpError::Recv(e.to_string()))
-  }
-
-  pub async fn recv_timeout(&self, t: Duration) -> Result<Vec<u8>, PnpError> {
-    let mut buf = vec![0u8; 1024];
-    let size = self.recv_buff_timeout(&mut buf, t).await?;
-    buf.truncate(size);
-    Ok(buf)
   }
 
   pub async fn recv(&self) -> Result<Vec<u8>, PnpError> {
@@ -53,12 +48,21 @@ impl SimpleUdp {
     Ok(buf)
   }
 
-  pub async fn send_to<A: ToSocketAddrs>(&self, buf: &[u8], addr: A) -> Result<usize, PnpError> {
+  pub async fn send_to<A: ToSocketAddrs>(&self, addr: A, buf: &[u8]) -> Result<usize, PnpError> {
     self
       .0
       .send_to(buf, addr)
       .await
       .map_err(|e| PnpError::Send(e.to_string()))
+  }
+
+  pub async fn send_recv<A: ToSocketAddrs>(
+    &self,
+    addr: A,
+    buf: &[u8],
+  ) -> Result<Vec<u8>, PnpError> {
+    self.send_to(addr, buf).await?;
+    self.recv().await
   }
 }
 

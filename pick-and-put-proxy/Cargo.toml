@@ -12,9 +12,14 @@ tokio  = {  workspace = true }
 tokio-tungstenite = {  workspace = true }
 futures-util = {  workspace = true }
 
+
 log = "0.4.27"
 env_logger = "0.11.8"
 
 pick-and-put-lib = { path = "../pick-and-put-lib" }
 socket2 = "0.5.10"
+
 png = "0.17.16"
+imageproc = "0.25.0"
+
+# TODO: Use deku for parsing and writing

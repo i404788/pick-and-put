@@ -3,7 +3,8 @@ mod conveyor;
 mod feeder;
 mod movement;
 mod nozzle;
-mod pickup;
+
+pub use movement::initialize;
 
 use std::ops::Deref;
 
@@ -13,8 +14,12 @@ use pick_and_put_lib::{
   messages::CapturedImage,
   requests::{MoveTo, PickUp, Position, Request},
 };
+use tokio::fs;
 
-use crate::SimpleWs;
+use crate::{
+  SimpleWs,
+  offsets::{BACK_CAM_POS, nozzle_offset_x},
+};
 
 pub async fn execute_command(
   mut ws: SimpleWs<'_>,
@@ -29,8 +34,9 @@ pub async fn execute_command(
     }
 
     Request::Nozzle(cmd) => {
-      let resp = nozzle::nozzle_execute(cmd).await?;
-      ws.respond_to(req, resp).await
+      nozzle::nozzle_execute(cmd).await?;
+      // ws.respond_to(req, resp).await
+      Ok(())
     }
 
     Request::Feeder(cmd) => {
@@ -41,14 +47,20 @@ pub async fn execute_command(
     Request::CameraCapture(args) => {
       let image = camera::capture_image(args).await?;
       let image: CapturedImage = image.into();
+      fs::write("./outf.png", &image.png).await.unwrap();
+
       ws.respond_to(req, image).await?;
       Ok(())
     }
 
     Request::CameraCaptureNozzles(args) => {
-      let start_x = pickup::nozzle_offset_x(30.0, 0)?;
-      movement::move_to_fast(start_x, 300f32).await?;
-      movement::wait_until_pos(start_x, 300f32).await?;
+      let start_x = nozzle_offset_x(BACK_CAM_POS.0, 1)?;
+      let end_x = nozzle_offset_x(BACK_CAM_POS.0, 8)?;
+
+      println!("From {start_x:?} to {end_x:?}");
+
+      movement::move_to_fast_wait(start_x, BACK_CAM_POS.1).await?;
+      movement::move_to_fast_wait(end_x, BACK_CAM_POS.1).await?;
 
       let image = camera::capture_image(&args.args).await?;
       let image: CapturedImage = image.into();
@@ -61,9 +73,16 @@ pub async fn execute_command(
       y,
       speed,
       acceleration,
+      wait_until,
     }) => {
       let initial_pos = movement::move_to(*x, *y, *speed, *acceleration).await?;
-      ws.respond_to(req, initial_pos).await?;
+      if *wait_until {
+        let position = movement::wait_until_pos(*x, *y).await?;
+        ws.respond_to(req, position).await?;
+      } else {
+        ws.respond_to(req, initial_pos).await?;
+      }
+
       Ok(())
     }
 
@@ -74,8 +93,7 @@ pub async fn execute_command(
     }
 
     Request::Position(Position::Initialize) => {
-      let initial_pos = movement::initialize().await?;
-      ws.respond_to(req, initial_pos).await?;
+      movement::initialize().await?;
       Ok(())
     }
 
@@ -85,7 +103,7 @@ pub async fn execute_command(
       x,
       y,
     }) => {
-      let transformed_x = pickup::nozzle_offset_x(*x, *nozzle_id)?;
+      let transformed_x = nozzle_offset_x(*x, *nozzle_id)?;
       let initial_pos = movement::move_to(transformed_x, *y, 150.0, 1500.0).await?;
       println!("Moving to pickup position: {initial_pos:?}");
 
