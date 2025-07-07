@@ -1,53 +1,54 @@
-use crate::impl_from_request;
-
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
-pub enum Nozzle {
-  Suck { id: u8 },
-  SuckStop { id: u8 },
-  Rotate { id: u8, degrees: f32 },
-  Blow { id: u8 },
-  Status,
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub enum NozzleActionType {
+  SuckStart,
+  SuckStop,
+  Blow,
 }
 
-impl Nozzle {
-  pub fn rotate(id: u8, degrees: f32) -> Self {
-    Self::Rotate { id, degrees }
-  }
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct NozzleAction {
+  pub id: u8,
+  pub action: NozzleActionType,
+}
 
-  pub fn suck(id: u8) -> Self {
-    Self::Suck { id }
+impl NozzleAction {
+  pub fn suck_start(id: u8) -> Self {
+    Self {
+      id,
+      action: NozzleActionType::SuckStart,
+    }
   }
 
   pub fn suck_stop(id: u8) -> Self {
-    Self::SuckStop { id }
+    Self {
+      id,
+      action: NozzleActionType::SuckStop,
+    }
   }
 
   pub fn blow(id: u8) -> Self {
-    Self::Blow { id }
+    Self {
+      id,
+      action: NozzleActionType::Blow,
+    }
   }
 }
 
-impl From<Nozzle> for super::Request {
-  fn from(val: Nozzle) -> Self {
-    Self::Nozzle(val)
-  }
-}
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct NozzleGetStatus {}
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-pub struct NozzleTo {
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct NozzleMoveTo {
   pub id: u8,
-  pub position: i16,
   pub speed: u8,
+  pub position: i16,
 }
 
-impl From<NozzleTo> for super::Request {
-  fn from(val: NozzleTo) -> Self {
-    Self::NozzleTo(val)
-  }
-}
-
-impl NozzleTo {
+impl NozzleMoveTo {
   pub fn down(id: u8) -> Self {
     Self {
       id,

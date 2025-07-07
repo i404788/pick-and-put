@@ -1,5 +1,3 @@
-use crate::impl_from_request;
-
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 pub enum CameraSide {
@@ -9,7 +7,7 @@ pub enum CameraSide {
   Back,
 }
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 pub struct CameraCapture {
   pub side: CameraSide,
@@ -53,15 +51,8 @@ impl Default for CameraCapture {
   }
 }
 
-impl From<CameraCapture> for super::Request {
-  fn from(val: CameraCapture) -> Self {
-    Self::CameraCapture(val)
-  }
-}
-
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-pub struct CameraCaptureNozzles {
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct CameraCaptureAllNozzles {
   pub args: CameraCapture,
 }
-
-impl_from_request!(CameraCapture, CameraCaptureNozzles);

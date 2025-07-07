@@ -1,6 +1,4 @@
-use crate::impl_from_request;
-
-#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 pub struct ConveyorMove {
   pub track: u8,
@@ -8,20 +6,18 @@ pub struct ConveyorMove {
   pub board_steps: f32,
 }
 
-#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
-pub struct ConveyorTrackSize {
-  pub board_size: f32,
+pub struct ConveyorSetTrackSize {
+  pub track_size: f32,
 }
 
-#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
-pub enum Conveyor {
+pub enum ConveyorAction {
   Raise,
   Lower,
   Block,
   Unblock,
   TrackZero,
 }
-
-impl_from_request!(ConveyorMove, ConveyorTrackSize, Conveyor);

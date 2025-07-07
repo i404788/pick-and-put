@@ -22,31 +22,29 @@ pub use conveyor::*;
 mod camera;
 pub use camera::*;
 
-use crate::maybe_tag::MaybeTag;
+use crate::create_enum_from;
 
-#[derive(Debug, serde::Deserialize, serde::Serialize)]
-pub enum Request {
-  Feeder(Feeder),
-  Nozzle(Nozzle),
-  NozzleTo(NozzleTo),
-  MoveTo(MoveTo),
-  Position(Position),
+create_enum_from!(
+  enum Request;
 
-  Conveyor(Conveyor),
-  ConveyorMove(ConveyorMove),
-  ConveyorTrackSize(ConveyorTrackSize),
+  FeederAction,
 
-  CameraCapture(CameraCapture),
-  CameraCaptureNozzles(CameraCaptureNozzles),
+  NozzleAction,
+  NozzleMoveTo,
+  NozzleGetStatus,
 
-  PickUpFeeder(PickUpFeeder),
-  PickUpPosition(PickUpPosition),
+  HeadMoveTo,
+  HeadGetPosition,
 
-  PlaceDown(PlaceDown),
-}
+  ConveyorAction,
+  ConveyorMove,
+  ConveyorSetTrackSize,
 
-impl From<Request> for MaybeTag<Request> {
-  fn from(val: Request) -> Self {
-    MaybeTag::untagged(val)
-  }
-}
+  CameraCapture,
+  CameraCaptureAllNozzles,
+
+  PickUpFromFeeder,
+  PickUpFromPosition,
+
+  PlaceDownAtPosition
+);

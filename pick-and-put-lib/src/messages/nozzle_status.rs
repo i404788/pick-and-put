@@ -1,11 +1,13 @@
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 pub struct NozzlePos {
   pub target: i16,
   pub actual: i16,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
-pub struct NozzleStatusMsg {
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct NozzleStatus {
   pub nozzle1: NozzlePos,
   pub nozzle2: NozzlePos,
   pub nozzle3: NozzlePos,
@@ -16,7 +18,7 @@ pub struct NozzleStatusMsg {
   pub nozzle8: NozzlePos,
 }
 
-impl NozzleStatusMsg {
+impl NozzleStatus {
   pub fn get_nozzle(&self, id: u8) -> &NozzlePos {
     match id {
       1 => &self.nozzle1,
@@ -29,11 +31,5 @@ impl NozzleStatusMsg {
       8 => &self.nozzle8,
       i => panic!("Nozzle {i} does not exist"),
     }
-  }
-}
-
-impl From<NozzleStatusMsg> for super::AnyMessage {
-  fn from(val: NozzleStatusMsg) -> Self {
-    super::AnyMessage::NozzleStatus(val)
   }
 }

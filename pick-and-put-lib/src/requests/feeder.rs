@@ -1,25 +1,33 @@
-use crate::impl_from_request;
-
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
-pub enum Feeder {
-  Open { id: u32 },
-  Close { id: u32 },
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub enum FeederActionType {
+  Open,
+  Close,
 }
 
-impl Feeder {
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct FeederAction {
+  pub id: u32,
+  pub action: FeederActionType,
+}
+
+impl FeederAction {
   pub fn open(id: u32) -> Self {
-    Feeder::Open { id }
+    FeederAction {
+      id,
+      action: FeederActionType::Open,
+    }
   }
 
   pub fn close(id: u32) -> Self {
-    Feeder::Close { id }
+    FeederAction {
+      id,
+      action: FeederActionType::Close,
+    }
   }
 
   pub fn get_id(&self) -> u32 {
-    match self {
-      Feeder::Open { id } | Feeder::Close { id } => *id,
-    }
+    self.id
   }
 }
-
-impl_from_request!(Feeder);

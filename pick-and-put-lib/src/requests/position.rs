@@ -1,12 +1,11 @@
-use crate::impl_from_request;
-
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
-pub enum Position {
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub enum HeadGetPosition {
   Retreive,
   Initialize,
 }
 
-impl Position {
+impl HeadGetPosition {
   pub fn get_position() -> Self {
     Self::Retreive
   }
@@ -15,5 +14,3 @@ impl Position {
     Self::Initialize
   }
 }
-
-impl_from_request!(Position);

@@ -1,6 +1,6 @@
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-pub struct PickUpFeeder {
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct PickUpFromFeeder {
   pub nozzle_id: u8,
   pub feeder_id: u8,
   pub offset_x: f32,
@@ -9,7 +9,7 @@ pub struct PickUpFeeder {
   pub nozzle_down_speed: u8,
 }
 
-impl PickUpFeeder {
+impl PickUpFromFeeder {
   pub fn new(nozzle_id: u8, feeder_id: u8) -> Self {
     Self {
       nozzle_id,
@@ -19,7 +19,7 @@ impl PickUpFeeder {
   }
 }
 
-impl Default for PickUpFeeder {
+impl Default for PickUpFromFeeder {
   fn default() -> Self {
     Self {
       nozzle_id: 0,
@@ -32,14 +32,9 @@ impl Default for PickUpFeeder {
   }
 }
 
-impl From<PickUpFeeder> for super::Request {
-  fn from(val: PickUpFeeder) -> Self {
-    Self::PickUpFeeder(val)
-  }
-}
-
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
-pub struct PickUpPosition {
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct PickUpFromPosition {
   pub nozzle_id: u8,
   pub x: f32,
   pub y: f32,
@@ -47,7 +42,7 @@ pub struct PickUpPosition {
   pub nozzle_down_speed: u8,
 }
 
-impl PickUpPosition {
+impl PickUpFromPosition {
   pub fn new(nozzle_id: u8, x: f32, y: f32) -> Self {
     Self {
       nozzle_id,
@@ -58,7 +53,7 @@ impl PickUpPosition {
   }
 }
 
-impl Default for PickUpPosition {
+impl Default for PickUpFromPosition {
   fn default() -> Self {
     Self {
       x: 0.0,
@@ -67,11 +62,5 @@ impl Default for PickUpPosition {
       nozzle_up_speed: 100,
       nozzle_down_speed: 80,
     }
-  }
-}
-
-impl From<PickUpPosition> for super::Request {
-  fn from(val: PickUpPosition) -> Self {
-    Self::PickUpPosition(val)
   }
 }

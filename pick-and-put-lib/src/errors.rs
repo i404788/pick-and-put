@@ -30,12 +30,6 @@ pub enum PnpError {
   Unreachable,
 }
 
-impl From<PnpError> for crate::messages::AnyMessage {
-  fn from(val: PnpError) -> Self {
-    Self::Error(val)
-  }
-}
-
 impl From<TryFromSliceError> for PnpError {
   fn from(err: TryFromSliceError) -> Self {
     PnpError::Deserialize(err.to_string())

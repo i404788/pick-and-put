@@ -1,28 +1,29 @@
-mod camera;
-pub use camera::*;
+mod captured_image;
+pub use captured_image::*;
 
-mod movement;
-pub use movement::*;
+mod head_position;
+pub use head_position::*;
 
-mod conveyor;
-pub use conveyor::*;
+mod conveyor_status;
+pub use conveyor_status::*;
 
-mod nozzle;
-pub use nozzle::*;
+mod nozzle_status;
+pub use nozzle_status::*;
 
-use crate::PnpError;
+use crate::{PnpError, create_enum_from};
 
-#[derive(Debug, serde::Deserialize, serde::Serialize)]
-pub enum AnyMessage {
-  Position(PositionMsg),
-  CapturedImage(CapturedImage),
-  NozzleStatus(NozzleStatusMsg),
-  ConveyorStatus(ConveryStatusMsg),
-  Error(PnpError),
-}
+create_enum_from!(
+  enum Message;
+  HeadPosition,
+  NozzleStatus,
+  ConveyorStatus,
 
-impl AnyMessage {
+  CapturedImage,
+  PnpError
+);
+
+impl Message {
   pub fn is_error(&self) -> bool {
-    matches!(self, AnyMessage::Error(_))
+    matches!(self, Message::PnpError(_))
   }
 }

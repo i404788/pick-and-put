@@ -1,13 +1,7 @@
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-pub struct PlaceDown {
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct PlaceDownAtPosition {
   pub nozzle_id: u8,
   pub x: u16,
   pub y: u16,
-}
-
-impl From<PlaceDown> for super::Request {
-  fn from(val: PlaceDown) -> Self {
-    Self::PlaceDown(val)
-  }
 }
