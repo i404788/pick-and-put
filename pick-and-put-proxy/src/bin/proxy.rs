@@ -57,8 +57,6 @@ async fn main() {
 
   let _ = UDP_SOCKETS.set(map);
 
-  initialize().await.unwrap();
-
   while let Ok((stream, _)) = listener.accept().await {
     let peer = stream
       .peer_addr()

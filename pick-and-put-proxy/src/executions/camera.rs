@@ -89,7 +89,7 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
   let udp_cmd = get_udp_socket(port_cmd); // Mostly for sending
   let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
 
-  sleep(Duration::from_millis(100)).await; // Wait for camera to reset
+  // sleep(Duration::from_millis(100)).await; // Wait for camera to reset
   // ensure!(
   //   buff == [0x1, 0x1, 0x0, 0x1, 0x0, 0x0],
   //   "Expected reset response, got: {buff:?}"

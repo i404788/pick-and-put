@@ -6,18 +6,19 @@ mod nozzle;
 
 pub use movement::initialize;
 
-use std::ops::Deref;
+use core::panic;
+use std::{ops::Deref, thread, time::Duration};
 
 use log::debug;
 use pick_and_put_lib::{
   MaybeTag, PnpError,
   messages::CapturedImage,
-  requests::{MoveTo, PickUp, Position, Request},
+  requests::{MoveTo, Nozzle, PickUp, Position, Request},
 };
-use tokio::fs;
+use tokio::{fs, time::sleep};
 
 use crate::{
-  SimpleWs,
+  RawImage, SimpleWs,
   offsets::{BACK_CAM_POS, nozzle_offset_x},
 };
 
@@ -59,12 +60,34 @@ pub async fn execute_command(
 
       println!("From {start_x:?} to {end_x:?}");
 
-      movement::move_to_fast_wait(start_x, BACK_CAM_POS.1).await?;
-      movement::move_to_fast_wait(end_x, BACK_CAM_POS.1).await?;
+      movement::move_to_fast(start_x + 5.0, BACK_CAM_POS.1).await?;
+      movement::wait_until_still().await?;
 
-      let image = camera::capture_image(&args.args).await?;
-      let image: CapturedImage = image.into();
-      ws.respond_to(req, image).await?;
+      movement::move_to(end_x, BACK_CAM_POS.1, 80.0, 1500.0).await?;
+
+      let mut images: [Option<RawImage>; 8] = [const { None }; 8];
+      for i in 0..=7 {
+        let id = i + 1;
+        if let Err(e) = nozzle::nozzle_execute(&Nozzle::Position { id, pos: 800 }).await {
+          log::error!("Error in nozzle down camera seq: {e:?}");
+        };
+
+        sleep(Duration::from_millis(60)).await;
+        match camera::capture_image(&args.args).await {
+          Err(e) => log::error!("Error in camera seq {i}: {e:?}"),
+          Ok(img) => {
+            images[i as usize] = Some(img);
+          }
+        };
+
+        nozzle::nozzle_execute(&Nozzle::Position { id, pos: 2600 }).await?;
+      }
+
+      for img in images {
+        let image: CapturedImage = img.unwrap().into();
+        ws.respond_to(req, image).await?;
+      }
+
       Ok(())
     }
 
@@ -77,7 +100,7 @@ pub async fn execute_command(
     }) => {
       let initial_pos = movement::move_to(*x, *y, *speed, *acceleration).await?;
       if *wait_until {
-        let position = movement::wait_until_pos(*x, *y).await?;
+        let position = movement::wait_until_still().await?;
         ws.respond_to(req, position).await?;
       } else {
         ws.respond_to(req, initial_pos).await?;

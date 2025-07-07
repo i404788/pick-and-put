@@ -24,11 +24,16 @@ pub async fn main() {
     },
   };
 
-  let msg = ws.send_recv(cmd.clone()).await.unwrap();
-  if let AnyMessage::CapturedImage(CapturedImage { width, height, png }) = msg {
-    println!("Image captured with width: {width}x{height}");
-    fs::write("./output.png", png).unwrap();
-  } else {
-    println!("Received unexpected message: {:?}", msg);
+  ws.send_ignore(cmd.clone()).await.unwrap();
+  let mut i: u8 = 0;
+  loop {
+    let msg = ws.next().await.unwrap();
+    if let AnyMessage::CapturedImage(CapturedImage { width, height, png }) = msg {
+      println!("Image captured with width: {width}x{height}");
+      fs::write(format!("./output-{i}.png"), png).unwrap();
+      i += 1;
+    } else {
+      println!("Received unexpected message: {:?}", msg);
+    }
   }
 }

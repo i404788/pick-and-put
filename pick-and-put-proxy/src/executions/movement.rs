@@ -13,29 +13,7 @@ const ADDR: &str = "192.168.1.32:8032";
 const PORT: u16 = 8032;
 
 pub async fn move_to_fast(x: f32, y: f32) -> Result<PositionMsg, PnpError> {
-  move_to(x, y, 150.0, 1500.0).await
-}
-
-pub async fn move_to_fast_wait(x: f32, y: f32) -> Result<PositionMsg, PnpError> {
-  move_to(x, y, 150.0, 1500.0).await?;
-  wait_until_pos(x, y).await
-}
-
-pub async fn wait_until_pos(x: f32, y: f32) -> Result<PositionMsg, PnpError> {
-  loop {
-    let msg = get_position().await?;
-
-    if msg.current_x < x - 0.2 || msg.current_x > x + 0.2 {
-      continue;
-    }
-
-    if msg.current_y < y - 0.2 || msg.current_y > y + 0.2 {
-      continue;
-    }
-
-    debug!("Reached position: {}, {}", msg.current_x, msg.current_y);
-    return Ok(msg);
-  }
+  move_to(x, y, 400.0, 1500.0).await
 }
 
 pub async fn wait_until_still() -> Result<PositionMsg, PnpError> {
@@ -74,8 +52,7 @@ pub async fn move_to(
   ensure!(ARG, x >= 0.0, "X must be non-negative");
   ensure!(ARG, x <= 615.0, "X must be no more than 615.0");
 
-  let id = seq();
-  let cmd = get_move_cmd(id, x, y, speed, acceleration);
+  let cmd = get_move_cmd(seq(), x, y, speed, acceleration);
 
   udp.send_to(ADDR, &cmd).await?;
   debug!("Sent move command: {x}:{y} (sp: {speed}) (acc: {acceleration})");
