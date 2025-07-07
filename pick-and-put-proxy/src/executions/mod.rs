@@ -4,16 +4,16 @@ mod feeder;
 mod movement;
 mod nozzle;
 
-pub use movement::initialize;
+pub use movement::initialize as movement_initialize;
+pub use nozzle::initialize as nozzle_initialize;
 
-use core::panic;
-use std::{ops::Deref, thread, time::Duration};
+use std::{ops::Deref, time::Duration};
 
 use log::debug;
 use pick_and_put_lib::{
   MaybeTag, PnpError,
   messages::CapturedImage,
-  requests::{MoveTo, Nozzle, PickUp, Position, Request},
+  requests::{MoveTo, Nozzle, NozzleTo, Position, Request},
 };
 use tokio::{fs, time::sleep};
 
@@ -35,9 +35,13 @@ pub async fn execute_command(
     }
 
     Request::Nozzle(cmd) => {
-      nozzle::nozzle_execute(cmd).await?;
-      // ws.respond_to(req, resp).await
-      Ok(())
+      let resp = nozzle::nozzle_execute(cmd).await?;
+      ws.respond_to(req, resp).await
+    }
+
+    Request::NozzleTo(cmd) => {
+      let resp = nozzle::nozzle_to_wait(cmd).await?;
+      ws.respond_to(req, resp).await
     }
 
     Request::Feeder(cmd) => {
@@ -58,34 +62,33 @@ pub async fn execute_command(
       let start_x = nozzle_offset_x(BACK_CAM_POS.0, 1)?;
       let end_x = nozzle_offset_x(BACK_CAM_POS.0, 8)?;
 
-      println!("From {start_x:?} to {end_x:?}");
-
-      movement::move_to_fast(start_x + 5.0, BACK_CAM_POS.1).await?;
-      movement::wait_until_still().await?;
-
+      movement::move_to_fast_wait(start_x + 5.0, BACK_CAM_POS.1).await?;
       movement::move_to(end_x, BACK_CAM_POS.1, 80.0, 1500.0).await?;
 
-      let mut images: [Option<RawImage>; 8] = [const { None }; 8];
+      let mut images: [Result<RawImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
       for i in 0..=7 {
         let id = i + 1;
-        if let Err(e) = nozzle::nozzle_execute(&Nozzle::Position { id, pos: 800 }).await {
+        if let Err(e) = nozzle::nozzle_to(&NozzleTo::to(id, 800)).await {
           log::error!("Error in nozzle down camera seq: {e:?}");
         };
 
         sleep(Duration::from_millis(60)).await;
-        match camera::capture_image(&args.args).await {
-          Err(e) => log::error!("Error in camera seq {i}: {e:?}"),
-          Ok(img) => {
-            images[i as usize] = Some(img);
-          }
-        };
-
-        nozzle::nozzle_execute(&Nozzle::Position { id, pos: 2600 }).await?;
+        images[i as usize] = camera::capture_image(&args.args).await;
+        nozzle::nozzle_to(&NozzleTo::up(id)).await?;
       }
 
-      for img in images {
-        let image: CapturedImage = img.unwrap().into();
-        ws.respond_to(req, image).await?;
+      for (index, result) in images.into_iter().enumerate() {
+        match result {
+          Ok(img) => {
+            let mut image: CapturedImage = img.into();
+            image.nozzle_id = Some(index as u8 + 1);
+            ws.respond_to(req, image).await?;
+          }
+          Err(e) => {
+            log::error!("Error capturing image for nozzle {index}: {e:?}");
+            ws.respond_to(req, e).await?;
+          }
+        }
       }
 
       Ok(())
@@ -98,12 +101,12 @@ pub async fn execute_command(
       acceleration,
       wait_until,
     }) => {
-      let initial_pos = movement::move_to(*x, *y, *speed, *acceleration).await?;
+      let position = movement::move_to(*x, *y, *speed, *acceleration).await?;
       if *wait_until {
-        let position = movement::wait_until_still().await?;
+        let position = movement::wait_until_position(*x, *y).await?;
         ws.respond_to(req, position).await?;
       } else {
-        ws.respond_to(req, initial_pos).await?;
+        ws.respond_to(req, position).await?;
       }
 
       Ok(())
@@ -120,19 +123,23 @@ pub async fn execute_command(
       Ok(())
     }
 
-    Request::PickUp(PickUp::Position {
-      nozzle_id,
-      rotation,
-      x,
-      y,
-    }) => {
-      let transformed_x = nozzle_offset_x(*x, *nozzle_id)?;
-      let initial_pos = movement::move_to(transformed_x, *y, 150.0, 1500.0).await?;
-      println!("Moving to pickup position: {initial_pos:?}");
+    Request::PickUpPosition(args) => {
+      let transformed_x = nozzle_offset_x(args.x, args.nozzle_id)?;
+      let initial_pos = movement::move_to_fast_wait(transformed_x, args.y).await?;
 
+      let cmd_down = NozzleTo::to(args.nozzle_id, 0).with_speed(args.nozzle_down_speed);
+      nozzle::nozzle_to(&cmd_down).await?;
+
+      nozzle::nozzle_execute(&Nozzle::suck(args.nozzle_id)).await?;
+
+      let cmd_up = NozzleTo::up(args.nozzle_id).with_speed(args.nozzle_up_speed);
+      nozzle::nozzle_to(&cmd_up).await?;
+
+      ws.respond_to(req, initial_pos).await?;
       Ok(())
     }
-    Request::PickUp(_cmd) => {
+
+    Request::PickUpFeeder(args) => {
       todo!()
     }
     Request::PlaceDown(_cmd) => {

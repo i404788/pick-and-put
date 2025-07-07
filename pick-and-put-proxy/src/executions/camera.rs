@@ -1,4 +1,4 @@
-use std::{fs, path::Path, time::Duration};
+use std::{fs, path::Path, sync::Arc, time::Duration};
 
 use imageproc::image;
 use log::{debug, warn};
@@ -9,7 +9,7 @@ use pick_and_put_lib::{
 };
 use tokio::{select, time::sleep};
 
-use crate::{PacketBuilder, RawImage, ensure, neoden5_id, udp::get_udp_socket};
+use crate::{PacketBuilder, RawImage, SimpleUdp, ensure, neoden5_id, seq, udp::get_udp_socket};
 #[derive(Debug)]
 pub enum Neoden5CameraRecv {
   Ready,
@@ -59,6 +59,48 @@ const TIMOUT: Duration = Duration::from_millis(15);
 /// Image received
 ///
 pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
+  let port_cmd = match args.side {
+    CameraSide::Left => 8040,
+    CameraSide::Right => 8041,
+    CameraSide::Front => 8042,
+    CameraSide::Back => 8043,
+  };
+
+  let udp_addr = match args.side {
+    CameraSide::Left => format!("192.168.1.40:{port_cmd}"),
+    CameraSide::Right => format!("192.168.1.41:{port_cmd}"),
+    CameraSide::Front => format!("192.168.1.42:{port_cmd}"),
+    CameraSide::Back => format!("192.168.1.43:{port_cmd}"),
+  };
+
+  ensure!(
+    ARG,
+    args.brightness_prec.abs() <= 1.0,
+    "Brightness must be between 0 and 1"
+  );
+
+  let udp_cmd = get_udp_socket(port_cmd); // Mostly for sending
+  let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
+
+  udp_data.drain();
+  udp_cmd.drain();
+
+  match capture_image_impl(args, udp_cmd, udp_data).await {
+    Ok(resp) => Ok(resp),
+    Err(e) => {
+      log::error!("Camera {:?} errored: {e}", args.side);
+      log::info!("Resetting camera");
+      udp_cmd.send_recv(udp_addr, &get_reset_cmd(seq())).await?;
+      Err(e)
+    }
+  }
+}
+
+async fn capture_image_impl(
+  args: &CameraCapture,
+  udp_cmd: &Arc<SimpleUdp>,
+  udp_data: &Arc<SimpleUdp>,
+) -> Result<RawImage, PnpError> {
   let side = args.side;
 
   let image_size = match side {
@@ -86,8 +128,7 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
     "Brightness must be between 0 and 1"
   );
 
-  let udp_cmd = get_udp_socket(port_cmd); // Mostly for sending
-  let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
+  let mut image_raw: Box<[[u8; 960]; 960]> = Box::new([[0u8; 960]; 960]);
 
   // sleep(Duration::from_millis(100)).await; // Wait for camera to reset
   // ensure!(
@@ -97,8 +138,6 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
 
   let capture_command = get_capture_cmd(neoden5_id().await, args, image_size);
   udp_cmd.send_to(&udp_addr, &capture_command).await?;
-
-  let mut image_raw: Vec<u8> = Vec::with_capacity(image_size * image_size);
 
   let mut state = CameraFlow::RequestedCapture;
   loop {
@@ -111,7 +150,8 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
         let buff = &buff_data[..size];
 
         if size == image_size + 4 {
-          image_raw.extend_from_slice(&buff[4..]);
+          let cursor = u16::from_le_bytes(buff[2..4].try_into()?) as usize;
+          image_raw[cursor][0..image_size].copy_from_slice(&buff[4..]);
         } else if buff[0..6] == [0x01, 0x00, 0x00, 0x01, 0x00, 0x00] {
           break;
         } else if buff[0..6] == [0x01, 0x01, 0x00, 0x01, 0x00, 0x00] {
@@ -166,12 +206,6 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
     };
   }
 
-  ensure!(
-    image_raw.len() == image_size * image_size,
-    "Image size mismatch: expected {image_size}x{image_size}, got {}",
-    image_raw.len()
-  );
-
   Ok(RawImage {
     size: image_size,
     raw: image_raw,
@@ -203,22 +237,6 @@ fn get_capture_cmd(id: u8, args: &CameraCapture, image_size: usize) -> [u8; 25] 
   out.push(0x00);
   out.push(0x00);
   out.push(0x00);
-
-  // No clue what these values are.
-  // But they're different between right/front
-  // And appearantly can be replaced by just 0x0 x3
-  // match side {
-  //   CameraSide::Left | CameraSide::Right => {
-  //     out.push(0xad);
-  //     out.push(0xc4);
-  //     out.push(0xb5);
-  //   }
-  //   CameraSide::Back | CameraSide::Front => {
-  //     out.push(0x32);
-  //     out.push(0xf9);
-  //     out.push(0xb4);
-  //   }
-  // };
 
   out.extend(&(image_size as u32).to_le_bytes());
   out.extend(&(image_size as u32).to_le_bytes());

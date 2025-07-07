@@ -1,18 +1,26 @@
 use std::path::Path;
 
 use imageproc::{
-  definitions::HasBlack,
   drawing::draw_line_segment_mut,
-  image::{DynamicImage, GrayImage, Luma, Rgb, RgbImage, Rgba},
+  image::{DynamicImage, GrayImage, Rgb, RgbImage},
 };
 use pick_and_put_lib::{PnpError, messages::CapturedImage};
 
 pub struct RawImage {
   pub size: usize,
-  pub raw: Vec<u8>,
+  pub raw: Box<[[u8; 960]; 960]>,
 }
 
 impl RawImage {
+  fn get_raw_vec(&self) -> Vec<u8> {
+    let mut out = Vec::new();
+    for cursor in 0..self.size {
+      out.extend_from_slice(&self.raw[cursor][0..self.size]);
+    }
+
+    out
+  }
+
   fn get_png(&self) -> Vec<u8> {
     let mut output = Vec::new();
 
@@ -33,17 +41,18 @@ impl RawImage {
     // encoder.set_source_chromaticities(source_chromaticities);
     let mut writer = encoder.write_header().unwrap();
 
-    writer.write_image_data(&self.raw).unwrap(); // Save
+    let raw = self.get_raw_vec();
+    writer.write_image_data(&raw).unwrap(); // Save
     drop(writer);
 
     output
   }
 
   pub fn save(&self, path: impl AsRef<Path>) {
-    let img: DynamicImage =
-      GrayImage::from_vec(self.size as u32, self.size as u32, self.raw.to_vec())
-        .unwrap()
-        .into();
+    let raw = self.get_raw_vec();
+    let img: DynamicImage = GrayImage::from_vec(self.size as u32, self.size as u32, raw)
+      .unwrap()
+      .into();
 
     let mut img: RgbImage = img.into();
 
@@ -59,9 +68,10 @@ impl RawImage {
 impl TryFrom<RawImage> for GrayImage {
   type Error = PnpError;
   fn try_from(value: RawImage) -> Result<Self, PnpError> {
-    GrayImage::from_vec(value.size as u32, value.size as u32, value.raw).ok_or(
-      PnpError::UnexpectedError("Wrong image size to convert".to_string()),
-    )
+    let vec = value.get_raw_vec();
+    GrayImage::from_vec(value.size as u32, value.size as u32, vec).ok_or(PnpError::UnexpectedError(
+      "Wrong image size to convert".to_string(),
+    ))
   }
 }
 
@@ -71,6 +81,7 @@ impl From<RawImage> for CapturedImage {
       width: val.size as u32,
       height: val.size as u32,
       png: val.get_png(),
+      nozzle_id: None,
     }
   }
 }

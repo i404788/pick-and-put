@@ -23,7 +23,10 @@ pub async fn main() {
 
   loop {
     let msg = ws.send_recv(cmd.clone()).await.unwrap();
-    if let AnyMessage::CapturedImage(CapturedImage { width, height, png }) = msg {
+    if let AnyMessage::CapturedImage(CapturedImage {
+      width, height, png, ..
+    }) = msg
+    {
       println!("Image captured with width: {width}x{height}");
       fs::write("./output.png", png).unwrap();
     } else {

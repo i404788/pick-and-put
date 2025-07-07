@@ -1,12 +1,9 @@
 use std::sync::LazyLock;
 
-use imageproc::{
-  image::{
-    GrayImage,
-    imageops::{FilterType, resize},
-    load_from_memory,
-  },
-  utils::load_image_or_panic,
+use imageproc::image::{
+  GrayImage,
+  imageops::{FilterType, resize},
+  load_from_memory,
 };
 use pick_and_put_lib::PnpError;
 

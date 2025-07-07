@@ -23,6 +23,13 @@ impl SimpleUdp {
     Self(tokio::net::UdpSocket::from_std(socket.into()).unwrap())
   }
 
+  pub fn drain(&self) {
+    let mut buf = [0u8; 128];
+    while let Ok(size) = self.0.try_recv(&mut buf) {
+      log::debug!("Drained {size} bytes")
+    }
+  }
+
   pub async fn recv_buff(&self, buf: &mut [u8]) -> Result<usize, PnpError> {
     match timeout(UDP_TIMEOUT, self.recv_buff_no_timeout(buf)).await {
       Ok(resp) => resp,
@@ -93,7 +100,7 @@ impl<const S: usize> PacketBuilder<S> {
     Self(0, [0; S])
   }
 
-  pub const fn push(&mut self, byte: u8) -> &mut Self {
+  pub fn push(&mut self, byte: u8) -> &mut Self {
     debug_assert!(self.0 <= S, "PacketBuilder did not fill the buffer");
 
     self.1[self.0] = byte;
@@ -104,7 +111,8 @@ impl<const S: usize> PacketBuilder<S> {
   pub fn extend(&mut self, bytes: &[u8]) -> &mut Self {
     debug_assert!(
       self.0 + bytes.len() <= S,
-      "PacketBuilder did not fill the buffer"
+      "PacketBuilder did not fill the buffer. ({} <= {S})",
+      self.0 + bytes.len()
     );
 
     for &byte in bytes {
@@ -114,8 +122,12 @@ impl<const S: usize> PacketBuilder<S> {
     self
   }
 
-  pub const fn build(self) -> [u8; S] {
-    debug_assert!(self.0 == S, "PacketBuilder did not fill the buffer");
+  pub fn build(self) -> [u8; S] {
+    debug_assert!(
+      self.0 == S,
+      "PacketBuilder did not fill the buffer {} != {S}",
+      self.0
+    );
     self.1
   }
 }

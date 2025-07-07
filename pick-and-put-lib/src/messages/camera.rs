@@ -4,6 +4,7 @@ pub struct CapturedImage {
   pub width: u32,
   pub height: u32,
   pub png: Vec<u8>,
+  pub nozzle_id: Option<u8>,
 }
 
 impl From<CapturedImage> for super::AnyMessage {

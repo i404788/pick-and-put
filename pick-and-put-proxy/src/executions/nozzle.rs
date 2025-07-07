@@ -3,45 +3,68 @@ use std::time::Duration;
 use pick_and_put_lib::{
   PnpError,
   messages::{NozzlePos, NozzleStatusMsg},
-  requests::Nozzle,
+  requests::{Nozzle, NozzleTo},
 };
+use tokio::time::sleep;
 
-use crate::{ensure, neoden5_id, udp::get_udp_socket};
+use crate::{PacketBuilder, ensure, neoden5_id, seq, udp::get_udp_socket};
 
 const ADDR: &str = "192.168.1.31:8031";
 
-pub async fn nozzle_execute(cmd: &Nozzle) -> Result<(), PnpError> {
+pub async fn nozzle_execute(cmd: &Nozzle) -> Result<NozzleStatusMsg, PnpError> {
   let cmd = get_nozzle_buf(cmd).await?;
   let socket = get_udp_socket(8031);
 
-  socket.send_to(ADDR, &cmd).await?;
-  Ok(())
-  // let resp = socket.recv_timeout(TIMEOUT).await?;
-  // from_bytes(&resp)
+  let resp = socket.send_recv(ADDR, &cmd).await?;
+  // TODO: Do something with the response
+
+  from_bytes(&resp)
+}
+
+pub async fn nozzle_to(args: &NozzleTo) -> Result<NozzleStatusMsg, PnpError> {
+  let socket = get_udp_socket(8031);
+
+  let cmd = get_nozzle_to_cmd(args);
+  let resp = socket.send_recv(ADDR, &cmd).await?;
+
+  from_bytes(&resp)
+}
+
+pub async fn nozzle_to_wait(args: &NozzleTo) -> Result<NozzleStatusMsg, PnpError> {
+  nozzle_to(args).await?;
+  println!("After send");
+
+  let socket = get_udp_socket(8031);
+  let status_cmd = get_nozzle_buf(&Nozzle::Status).await?;
+
+  loop {
+    println!("loop");
+    let resp = socket.send_recv(ADDR, &status_cmd).await?;
+    let pos = from_bytes(&resp)?;
+
+    let nozzle = pos.get_nozzle(args.id);
+    dbg!(&nozzle);
+
+    if nozzle.actual >= args.position - 10 && nozzle.actual <= args.position + 10 {
+      break Ok(pos);
+    }
+    sleep(Duration::from_millis(300)).await;
+  }
 }
 
 fn new_pos_from(bytes: &[u8], target: usize, actual: usize) -> Result<NozzlePos, PnpError> {
-  let target = f32::from_le_bytes(bytes[target..target + 2].try_into()?);
-  let actual = f32::from_le_bytes(bytes[actual..actual + 2].try_into()?);
+  let target = i16::from_le_bytes([bytes[target], bytes[target + 1]]);
+  let actual = i16::from_le_bytes([bytes[actual], bytes[actual + 1]]);
 
-  Ok(NozzlePos {
-    target: target as u16,
-    actual: actual as u16,
-  })
+  Ok(NozzlePos { target, actual })
 }
 
 fn from_bytes(bytes: &[u8]) -> Result<NozzleStatusMsg, PnpError> {
-  // ensure!(
-  //   bytes[0] == 0x0,
-  //   "Expected first byte to be 0x0, got: {}",
-  //   bytes[0]
-  // );
-
-  // ensure!(
-  //   bytes.len() == 62,
-  //   "Expected exactly 62 bytes, got: {}",
-  //   bytes.len()
-  // );
+  ensure!(
+    bytes[0] == 0x0,
+    "Expected first byte to be 0x0, got: {}",
+    bytes[0]
+  );
 
   Ok(NozzleStatusMsg {
     nozzle1: new_pos_from(bytes, 14, 46)?,
@@ -63,10 +86,7 @@ async fn get_nozzle_buf(cmd: &Nozzle) -> Result<Vec<u8>, PnpError> {
     Nozzle::Suck { id }
     | Nozzle::SuckStop { id }
     | Nozzle::Rotate { id, .. }
-    | Nozzle::Blow { id }
-    | Nozzle::Down { id }
-    | Nozzle::Position { id, .. }
-    | Nozzle::Up { id } => Some(*id),
+    | Nozzle::Blow { id } => Some(*id),
 
     Nozzle::Status => None,
   };
@@ -78,55 +98,17 @@ async fn get_nozzle_buf(cmd: &Nozzle) -> Result<Vec<u8>, PnpError> {
   match cmd {
     Nozzle::Suck { id } => {
       out.push(0x03);
-      out.push(*id);
+      out.push(*id - 1);
       out.push(0xff);
       out.push(0x05);
     }
     Nozzle::SuckStop { id } => {
-      ensure!(
-        ARG,
-        id > &0 && id <= &8,
-        "Nozzle ID must be between 1 and 8, got: {}",
-        id
-      );
       out.push(0x03);
-      out.push(*id);
+      out.push(*id - 1);
       out.push(0x00);
       out.push(0x05);
     }
-    Nozzle::Down { id, .. } => {
-      out.push(0x06);
-      out.extend_from_slice(&(*id as u64).to_le_bytes());
 
-      // WHAT are these?
-      out.extend_from_slice(&72u64.to_le_bytes());
-      out.extend_from_slice(&21u64.to_le_bytes());
-      // Padding maybe?
-      out.push(0x0);
-      out.extend_from_slice(&6u64.to_le_bytes());
-    }
-    Nozzle::Up { id, .. } => {
-      out.push(0x06);
-      out.extend_from_slice(&(*id as u64).to_le_bytes());
-
-      // WHAT are these?
-      out.extend_from_slice(&72u64.to_le_bytes());
-      out.extend_from_slice(&21u64.to_le_bytes());
-      // Padding maybe?
-      out.push(0x0);
-      out.extend_from_slice(&2006u64.to_le_bytes());
-    }
-    Nozzle::Position { id, pos } => {
-      out.push(0x06);
-      out.extend_from_slice(&(*id as u64).to_le_bytes());
-
-      // WHAT are these?
-      out.extend_from_slice(&72u64.to_le_bytes());
-      out.extend_from_slice(&21u64.to_le_bytes());
-      // Padding maybe?
-      out.push(0x0);
-      out.extend_from_slice(&pos.clamp(&0u64, &2600u64).to_le_bytes());
-    }
     Nozzle::Blow { id } => {
       out.push(0x03);
       out.push(id - 1);
@@ -152,8 +134,39 @@ async fn get_nozzle_buf(cmd: &Nozzle) -> Result<Vec<u8>, PnpError> {
       let degrees_bytes = degrees.to_le_bytes();
       out.extend_from_slice(&degrees_bytes);
     }
-    Nozzle::Status => out.extend_from_slice(&[0x01, 0xff, 0xff, 0xff]),
+    Nozzle::Status => out.extend_from_slice(&[0x01, 0x0, 0x0, 0x0]),
   };
 
   Ok(out)
+}
+
+pub async fn initialize() -> Result<(), PnpError> {
+  let socket = get_udp_socket(8031);
+
+  for id in 1..=8 {
+    let cmd = get_nozzle_to_cmd(&NozzleTo::to(id, 3600));
+    socket.send_to(ADDR, &cmd).await?;
+    sleep(Duration::from_millis(50)).await;
+  }
+
+  socket.send_recv(ADDR, &[seq(), 0x04]).await?;
+
+  Ok(())
+}
+
+fn get_nozzle_to_cmd(args: &NozzleTo) -> [u8; 35] {
+  let mut out = PacketBuilder::<35>::new();
+
+  out.push(seq());
+  out.push(0x06);
+  out.extend(&(args.id as u64).to_le_bytes());
+
+  out.extend(&(args.speed as u64).to_le_bytes());
+  // Possibly speed?
+  out.extend(&0u64.to_le_bytes());
+  // Padding maybe?
+  out.push(0x0);
+  out.extend(&(args.position as i64).clamp(-800i64, 2600i64).to_le_bytes());
+
+  out.build()
 }

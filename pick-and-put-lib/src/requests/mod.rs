@@ -1,5 +1,8 @@
-mod pickplace;
-pub use pickplace::*;
+mod pickup;
+pub use pickup::*;
+
+mod placedown;
+pub use placedown::*;
 
 mod nozzle;
 pub use nozzle::*;
@@ -26,6 +29,7 @@ use crate::maybe_tag::MaybeTag;
 pub enum Request {
   Feeder(Feeder),
   Nozzle(Nozzle),
+  NozzleTo(NozzleTo),
   MoveTo(MoveTo),
   Position(Position),
   Conveyor(Conveyor),
@@ -33,7 +37,9 @@ pub enum Request {
   CameraCapture(CameraCapture),
   CameraCaptureNozzles(CameraCaptureNozzles),
 
-  PickUp(PickUp),
+  PickUpFeeder(PickUpFeeder),
+  PickUpPosition(PickUpPosition),
+
   PlaceDown(PlaceDown),
 }
 

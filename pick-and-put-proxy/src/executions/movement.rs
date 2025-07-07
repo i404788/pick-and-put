@@ -16,26 +16,24 @@ pub async fn move_to_fast(x: f32, y: f32) -> Result<PositionMsg, PnpError> {
   move_to(x, y, 400.0, 1500.0).await
 }
 
-pub async fn wait_until_still() -> Result<PositionMsg, PnpError> {
-  let msg = get_position().await?;
-  let mut last_x = msg.current_x;
-  let mut last_y = msg.current_y;
-  sleep(Duration::from_millis(50)).await;
-  dbg!("Moving start", last_x, last_y);
+pub async fn move_to_fast_wait(x: f32, y: f32) -> Result<PositionMsg, PnpError> {
+  move_to(x, y, 400.0, 1500.0).await?;
+  wait_until_position(x, y).await
+}
 
+pub async fn wait_until_position(x: f32, y: f32) -> Result<PositionMsg, PnpError> {
   loop {
+    sleep(Duration::from_millis(100)).await;
     let msg = get_position().await?;
 
-    if msg.current_x == last_x && msg.current_y == last_y {
+    if msg.current_x >= x - 3.0
+      && msg.current_x <= x + 3.0
+      && msg.current_y >= y - 3.0
+      && msg.current_y <= y + 3.0
+    {
       debug!("Reached position: {}, {}", msg.current_x, msg.current_y);
-      sleep(Duration::from_millis(50)).await; // Wait for standstill
       return Ok(msg);
     }
-
-    last_x = msg.current_x;
-    last_y = msg.current_y;
-
-    sleep(Duration::from_millis(100)).await;
   }
 }
 
@@ -79,6 +77,28 @@ pub async fn get_position() -> Result<PositionMsg, PnpError> {
   parse_move_resp(&buff[..size])
 }
 
+// TODO: Discouraged to use
+async fn wait_until_still() -> Result<PositionMsg, PnpError> {
+  let msg = get_position().await?;
+  let mut last_x = msg.current_x;
+  let mut last_y = msg.current_y;
+  dbg!("Moving start", last_x, last_y);
+
+  loop {
+    sleep(Duration::from_millis(200)).await;
+    let msg = get_position().await?;
+
+    if msg.current_x == last_x && msg.current_y == last_y {
+      debug!("Reached position: {}, {}", msg.current_x, msg.current_y);
+      sleep(Duration::from_millis(50)).await; // Wait for standstill
+      return Ok(msg);
+    }
+
+    last_x = msg.current_x;
+    last_y = msg.current_y;
+  }
+}
+
 pub async fn initialize() -> Result<(), PnpError> {
   let udp = get_udp_socket(PORT);
 
@@ -100,7 +120,7 @@ pub async fn initialize() -> Result<(), PnpError> {
   info!("Searching for zero fiducial");
   loop {
     move_to(expected_x, expected_y, 150.0, 1500.0).await?;
-    wait_until_still().await?;
+    wait_until_position(expected_x, expected_y).await?;
 
     use pick_and_put_lib::requests::{CameraCapture, CameraSide};
     let image = camera::capture_image(&CameraCapture::flash(CameraSide::Left)).await?;

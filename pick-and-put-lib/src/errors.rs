@@ -26,6 +26,9 @@ pub enum PnpError {
 
   #[error("Bad request: {0}")]
   BadRequest(String),
+
+  #[error("Unreachable reached")]
+  Unreachable,
 }
 
 impl From<PnpError> for crate::messages::AnyMessage {

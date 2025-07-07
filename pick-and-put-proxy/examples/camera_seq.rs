@@ -14,7 +14,6 @@ pub async fn main() {
 
   // let package = commands::Move::new(300.0, 300.0);
   let cmd = CameraCaptureNozzles {
-    nozzle_ids: vec![0, 1, 2, 3, 4, 5, 6, 7],
     args: CameraCapture {
       side: CameraSide::Back,
       brightness_prec: 1.0,
@@ -25,13 +24,17 @@ pub async fn main() {
   };
 
   ws.send_ignore(cmd.clone()).await.unwrap();
-  let mut i: u8 = 0;
   loop {
     let msg = ws.next().await.unwrap();
-    if let AnyMessage::CapturedImage(CapturedImage { width, height, png }) = msg {
+    if let AnyMessage::CapturedImage(CapturedImage {
+      png,
+      width,
+      height,
+      nozzle_id: Some(nozzle_id),
+    }) = msg
+    {
       println!("Image captured with width: {width}x{height}");
-      fs::write(format!("./output-{i}.png"), png).unwrap();
-      i += 1;
+      fs::write(format!("./output-{nozzle_id}.png"), png).unwrap();
     } else {
       println!("Received unexpected message: {:?}", msg);
     }

@@ -60,7 +60,6 @@ impl From<CameraCapture> for super::Request {
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct CameraCaptureNozzles {
-  pub nozzle_ids: Vec<u8>,
   pub args: CameraCapture,
 }
 
