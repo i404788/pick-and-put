@@ -1,5 +1,4 @@
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct PositionMsg {
   pub current_x: f32,
   pub target_x: f32,

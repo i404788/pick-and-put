@@ -1,5 +1,6 @@
+use crate::impl_from_request;
+
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum Nozzle {
   Suck { id: u8 },
   SuckStop { id: u8 },

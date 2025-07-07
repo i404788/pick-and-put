@@ -4,7 +4,6 @@ use std::{
 };
 
 #[derive(serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum MaybeTag<T> {
   Tagged(u32, T),
   Untagged(T),

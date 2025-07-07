@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use futures_util::SinkExt;
-use pick_and_put_lib::{MaybeTag, PnpError, messages::AnyMessage, utils::into_message};
+use pick_and_put_lib::{MaybeTag, PnpError, messages::AnyMessage, tungstenite_utils::into_message};
 use tokio::{
   net::{TcpStream, ToSocketAddrs, UdpSocket},
   time::timeout,

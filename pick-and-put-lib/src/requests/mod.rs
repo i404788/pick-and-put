@@ -25,14 +25,16 @@ pub use camera::*;
 use crate::maybe_tag::MaybeTag;
 
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum Request {
   Feeder(Feeder),
   Nozzle(Nozzle),
   NozzleTo(NozzleTo),
   MoveTo(MoveTo),
   Position(Position),
+
   Conveyor(Conveyor),
+  ConveyorMove(ConveyorMove),
+  ConveyorTrackSize(ConveyorTrackSize),
 
   CameraCapture(CameraCapture),
   CameraCaptureNozzles(CameraCaptureNozzles),

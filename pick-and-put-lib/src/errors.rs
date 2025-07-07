@@ -1,7 +1,6 @@
 use std::array::TryFromSliceError;
 
 #[derive(thiserror::Error, Clone, Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum PnpError {
   #[error("Sending: {0}")]
   Send(String),

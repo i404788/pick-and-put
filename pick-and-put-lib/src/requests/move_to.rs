@@ -1,5 +1,6 @@
+use crate::impl_from_request;
+
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct MoveTo {
   pub x: f32,
   pub y: f32,
@@ -27,12 +28,6 @@ impl MoveTo {
   }
 }
 
-impl From<MoveTo> for super::Request {
-  fn from(val: MoveTo) -> Self {
-    Self::MoveTo(val)
-  }
-}
-
 impl Default for MoveTo {
   fn default() -> Self {
     Self {
@@ -44,3 +39,5 @@ impl Default for MoveTo {
     }
   }
 }
+
+impl_from_request!(MoveTo);

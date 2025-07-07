@@ -1,12 +1,10 @@
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct NozzlePos {
   pub target: i16,
   pub actual: i16,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct NozzleStatusMsg {
   pub nozzle1: NozzlePos,
   pub nozzle2: NozzlePos,

@@ -1,23 +1,12 @@
 "use client";
 
-import { AntdRegistry } from "@ant-design/nextjs-registry";
-import { Geist, Geist_Mono } from "next/font/google";
-
-import Navbar from "@/components/layouts/navbar";
+// biome-ignore assist/source/organizeImports: I duno
 import "@ant-design/v5-patch-for-react-19";
-import { Layout } from "antd";
-
 import "./globals.css";
 
-const geistSans = Geist({
-	variable: "--font-geist-sans",
-	subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-	variable: "--font-geist-mono",
-	subsets: ["latin"],
-});
+import Navbar from "@/components/layouts/navbar";
+import { AntdRegistry } from "@ant-design/nextjs-registry";
+import { Layout } from "antd";
 
 // export const metadata: Metadata = {
 // 	title: "Create Next App",
@@ -30,20 +19,16 @@ export default function RootLayout({
 	children: React.ReactNode;
 }>) {
 	return (
-		<html lang="en">
-			<body
-				className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-			>
-				<AntdRegistry>
-					<Layout>
-						<Layout.Header style={{ display: "flex", alignItems: "center" }}>
-							<Navbar />
-						</Layout.Header>
+		<AntdRegistry>
+			<Layout>
+				<Layout.Header style={{ display: "flex", alignItems: "center" }}>
+					<Navbar />
+				</Layout.Header>
 
-						<Layout.Content>{children}</Layout.Content>
-					</Layout>
-				</AntdRegistry>
-			</body>
-		</html>
+				<Layout.Content>
+					<div className="mx-4 my-6 h-[90svh] w-full">{children}</div>
+				</Layout.Content>
+			</Layout>
+		</AntdRegistry>
 	);
 }

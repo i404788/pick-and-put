@@ -1,5 +1,4 @@
 use serde::de::DeserializeOwned;
-use tokio_tungstenite::tungstenite::Message;
 
 use crate::PnpError;
 

@@ -1,5 +1,4 @@
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ConveryStatusMsg {
   // pcb_inside: bool,
   pub track_1_active: bool,

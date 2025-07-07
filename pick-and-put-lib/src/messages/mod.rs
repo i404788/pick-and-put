@@ -13,7 +13,6 @@ pub use nozzle::*;
 use crate::PnpError;
 
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum AnyMessage {
   Position(PositionMsg),
   CapturedImage(CapturedImage),

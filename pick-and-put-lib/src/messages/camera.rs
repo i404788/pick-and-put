@@ -1,5 +1,4 @@
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct CapturedImage {
   pub width: u32,
   pub height: u32,

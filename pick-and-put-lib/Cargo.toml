@@ -4,16 +4,18 @@ version = "0.0.6"
 edition = "2024"
 publish = ["devd"]
 
-[dependencies]
-specta = { version = "2.0.0-rc.22", optional = true }
+[lib]
+crate-type = ["cdylib", "rlib"]
 
+[dependencies]
 serde = { workspace = true }
 thiserror = {  workspace = true }
 ciborium = {  workspace = true }
 
-tokio  = {  workspace = true }
-tokio-tungstenite = {  workspace = true }
-futures-util = {  workspace = true }
+wasm-bindgen = { optional = true, version = "0.2.84" }
+
 [features]
-specta = ["dep:specta"]
+default = ["wasm"]
+wasm = ["dep:wasm-bindgen"]
+
 

@@ -7,7 +7,7 @@ export default function Navbar() {
 	const router = useRouter();
 	const routes: MenuItemType[] = [
 		{ key: "/", label: "Home", type: "item" },
-		{ key: "/about", label: "About", type: "item" },
+		{ key: "/testing", label: "Testing", type: "item" },
 	];
 
 	return (

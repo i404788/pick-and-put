@@ -1,23 +1,27 @@
+use crate::impl_from_request;
+
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct ConveyorMove {
+  pub track: u8,
+  pub board_size: u16,
+  pub board_steps: f32,
+}
+
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct ConveyorTrackSize {
+  pub board_size: f32,
+}
+
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 pub enum Conveyor {
-  Move {
-    track: u8,
-    board_size: u16,
-    board_steps: f32,
-  },
   Raise,
   Lower,
   Block,
   Unblock,
   TrackZero,
-  TrackSize {
-    size: f32,
-  },
 }
 
-impl From<Conveyor> for super::Request {
-  fn from(val: Conveyor) -> Self {
-    Self::Conveyor(val)
-  }
-}
+impl_from_request!(ConveyorMove, ConveyorTrackSize, Conveyor);

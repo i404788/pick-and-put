@@ -1,5 +1,6 @@
+use crate::impl_from_request;
+
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum Feeder {
   Open { id: u32 },
   Close { id: u32 },
@@ -21,8 +22,4 @@ impl Feeder {
   }
 }
 
-impl From<Feeder> for super::Request {
-  fn from(val: Feeder) -> Self {
-    Self::Feeder(val)
-  }
-}
+impl_from_request!(Feeder);

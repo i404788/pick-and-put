@@ -1,9 +1,24 @@
+"use client";
+
+import { Geist, Geist_Mono } from "next/font/google";
 import RootLayout from "../components/layouts/layout";
+
+const geistSans = Geist({
+	variable: "--font-geist-sans",
+	subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+	variable: "--font-geist-mono",
+	subsets: ["latin"],
+});
 
 export default function MyApp({ Component, pageProps }) {
 	return (
-		<RootLayout>
-			<Component {...pageProps} />
-		</RootLayout>
+		<div className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+			<RootLayout>
+				<Component {...pageProps} />
+			</RootLayout>
+		</div>
 	);
 }
