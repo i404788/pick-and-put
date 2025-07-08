@@ -13,6 +13,7 @@ pub struct NozzleAction {
   pub action: NozzleActionType,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 impl NozzleAction {
   pub fn suck_start(id: u8) -> Self {
     Self {
@@ -38,7 +39,12 @@ impl NozzleAction {
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
-pub struct NozzleGetStatus {}
+pub struct NozzleRotate {
+  pub id: u8,
+  pub speed: u32,
+  pub degrees: f32,
+  pub acceleration: u32,
+}
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
@@ -48,6 +54,7 @@ pub struct NozzleMoveTo {
   pub position: i16,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 impl NozzleMoveTo {
   pub fn down(id: u8) -> Self {
     Self {
@@ -78,3 +85,7 @@ impl NozzleMoveTo {
     self
   }
 }
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct NozzleGetStatus {}

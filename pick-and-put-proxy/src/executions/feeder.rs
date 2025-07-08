@@ -1,10 +1,11 @@
-use std::time::Duration;
-
-use pick_and_put_lib::{PnpError, requests::Feeder};
+use pick_and_put_lib::{
+  PnpError,
+  requests::{FeederAction, FeederActionType},
+};
 
 use crate::{PacketBuilder, ensure, neoden5_id, udp::get_udp_socket};
 
-pub async fn feeder_execute(cmd: &Feeder) -> Result<(), PnpError> {
+pub async fn feeder_action(cmd: &FeederAction) -> Result<(), PnpError> {
   ensure!(
     ARG,
     cmd.get_id() > 0 && cmd.get_id() <= 66,
@@ -25,7 +26,7 @@ pub async fn feeder_execute(cmd: &Feeder) -> Result<(), PnpError> {
   };
 
   let socket = get_udp_socket(port);
-  let buf = get_nozzle_buf(cmd).await?;
+  let buf = get_feeder_buff(cmd).await?;
   socket.send_to(addr, &buf).await?;
 
   Ok(())
@@ -33,7 +34,7 @@ pub async fn feeder_execute(cmd: &Feeder) -> Result<(), PnpError> {
   // let resp = socket.recv_timeout(TIMEOUT).await?;
 }
 
-async fn get_nozzle_buf(cmd: &Feeder) -> Result<[u8; 36], PnpError> {
+async fn get_feeder_buff(cmd: &FeederAction) -> Result<[u8; 36], PnpError> {
   let mut out = PacketBuilder::<36>::new();
   out.push(neoden5_id().await);
   out.push(0x1);
@@ -50,9 +51,9 @@ async fn get_nozzle_buf(cmd: &Feeder) -> Result<[u8; 36], PnpError> {
   };
 
   let mut bytes = [0u8; 34];
-  bytes[offset as usize] = match cmd {
-    Feeder::Open { .. } => 1,
-    Feeder::Close { .. } => 255,
+  bytes[offset as usize] = match cmd.action {
+    FeederActionType::Open => 1,
+    FeederActionType::Close => 255,
   };
 
   out.extend(&bytes);

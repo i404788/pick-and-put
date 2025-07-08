@@ -7,13 +7,20 @@ pub struct HeadMoveTo {
   pub acceleration: f32,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 impl HeadMoveTo {
-  pub fn xy(x: f32, y: f32) -> Self {
+  #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen(constructor))]
+  pub fn new(x: f32, y: f32) -> Self {
     Self {
       x,
       y,
       ..Default::default()
     }
+  }
+
+  pub fn with_speed(mut self, speed: f32) -> Self {
+    self.speed = speed;
+    self
   }
 }
 

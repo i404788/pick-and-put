@@ -12,6 +12,7 @@ pub struct FeederAction {
   pub action: FeederActionType,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 impl FeederAction {
   pub fn open(id: u32) -> Self {
     FeederAction {

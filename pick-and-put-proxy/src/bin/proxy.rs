@@ -1,8 +1,9 @@
 use futures_util::StreamExt;
 use log::*;
-use pick_and_put_lib::{MaybeTag, PnpError, requests::Request, utils::from_message};
+use pick_and_put_lib::{MaybeTag, PnpError, requests::Request};
 use pick_and_put_proxy::{
-  SimpleUdp, SimpleWs, execute_command, movement_initialize, nozzle_initialize, udp::UDP_SOCKETS,
+  SimpleUdp, SimpleWs, execute_command, nozzle_initialize, tungstenite_utils::from_message,
+  udp::UDP_SOCKETS,
 };
 use tokio::net::{TcpListener, TcpStream};
 

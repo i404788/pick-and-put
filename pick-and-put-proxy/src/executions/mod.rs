@@ -12,8 +12,8 @@ use std::{ops::Deref, time::Duration};
 use log::debug;
 use pick_and_put_lib::{
   MaybeTag, PnpError,
-  messages::CapturedImage,
-  requests::{MoveTo, Nozzle, NozzleTo, Position, Request},
+  messages::{CapturedImage, Errored},
+  requests::{HeadMoveTo, NozzleAction, NozzleMoveTo, Request},
 };
 use tokio::{fs, time::sleep};
 
@@ -29,24 +29,38 @@ pub async fn execute_command(
   debug!("Executing command: {req:?}");
 
   match req.deref() {
-    Request::Conveyor(cmd) => {
-      let resp = conveyor::conveyor_execute(cmd).await?;
-      ws.respond_to(req, resp).await
+    Request::ConveyorMove(cmd) => {
+      let resp = conveyor::conveyor_move(cmd).await?;
+      ws.respond_to(req, resp).await?;
+    }
+    Request::ConveyorSetTrackSize(cmd) => {
+      let resp = conveyor::conveyor_set_track_size(cmd).await?;
+      ws.respond_to(req, resp).await?;
+    }
+    Request::ConveyorAction(cmd) => {
+      let resp = conveyor::conveyor_action(cmd).await?;
+      ws.respond_to(req, resp).await?;
     }
 
-    Request::Nozzle(cmd) => {
-      let resp = nozzle::nozzle_execute(cmd).await?;
-      ws.respond_to(req, resp).await
+    Request::NozzleGetStatus(_cmd) => {
+      let resp = nozzle::get_status().await?;
+      ws.respond_to(req, resp).await?;
+    }
+    Request::NozzleRotate(cmd) => {
+      let resp = nozzle::rotate(cmd).await?;
+      ws.respond_to(req, resp).await?;
+    }
+    Request::NozzleAction(cmd) => {
+      let resp = nozzle::action(cmd).await?;
+      ws.respond_to(req, resp).await?;
+    }
+    Request::NozzleMoveTo(cmd) => {
+      let resp = nozzle::move_to_wait(cmd).await?;
+      ws.respond_to(req, resp).await?;
     }
 
-    Request::NozzleTo(cmd) => {
-      let resp = nozzle::nozzle_to_wait(cmd).await?;
-      ws.respond_to(req, resp).await
-    }
-
-    Request::Feeder(cmd) => {
-      feeder::feeder_execute(cmd).await?;
-      Ok(())
+    Request::FeederAction(cmd) => {
+      feeder::feeder_action(cmd).await?;
     }
 
     Request::CameraCapture(args) => {
@@ -55,10 +69,8 @@ pub async fn execute_command(
       fs::write("./outf.png", &image.png).await.unwrap();
 
       ws.respond_to(req, image).await?;
-      Ok(())
     }
-
-    Request::CameraCaptureNozzles(args) => {
+    Request::CameraCaptureAllNozzles(args) => {
       let start_x = nozzle_offset_x(BACK_CAM_POS.0, 1)?;
       let end_x = nozzle_offset_x(BACK_CAM_POS.0, 8)?;
 
@@ -68,13 +80,13 @@ pub async fn execute_command(
       let mut images: [Result<RawImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
       for i in 0..=7 {
         let id = i + 1;
-        if let Err(e) = nozzle::nozzle_to(&NozzleTo::to(id, 800)).await {
+        if let Err(e) = nozzle::move_to(&NozzleMoveTo::to(id, 800)).await {
           log::error!("Error in nozzle down camera seq: {e:?}");
         };
 
         sleep(Duration::from_millis(60)).await;
         images[i as usize] = camera::capture_image(&args.args).await;
-        nozzle::nozzle_to(&NozzleTo::up(id)).await?;
+        nozzle::move_to(&NozzleMoveTo::up(id)).await?;
       }
 
       for (index, result) in images.into_iter().enumerate() {
@@ -86,64 +98,49 @@ pub async fn execute_command(
           }
           Err(e) => {
             log::error!("Error capturing image for nozzle {index}: {e:?}");
-            ws.respond_to(req, e).await?;
+            ws.respond_to(req, Errored::from(e)).await?;
           }
         }
       }
-
-      Ok(())
     }
-
-    Request::MoveTo(MoveTo {
+    Request::HeadMoveTo(HeadMoveTo {
       x,
       y,
       speed,
       acceleration,
-      wait_until,
     }) => {
-      let position = movement::move_to(*x, *y, *speed, *acceleration).await?;
-      if *wait_until {
-        let position = movement::wait_until_position(*x, *y).await?;
-        ws.respond_to(req, position).await?;
-      } else {
-        ws.respond_to(req, position).await?;
+      movement::move_to(*x, *y, *speed, *acceleration).await?;
+      let position = movement::wait_until_position(*x, *y).await?;
+      ws.respond_to(req, position).await?;
+    }
+    Request::HeadGetPosition(args) => {
+      if args.initialize {
+        movement::initialize().await?;
       }
 
-      Ok(())
-    }
-
-    Request::Position(Position::Retreive) => {
       let initial_pos = movement::get_position().await?;
       ws.respond_to(req, initial_pos).await?;
-      Ok(())
     }
-
-    Request::Position(Position::Initialize) => {
-      movement::initialize().await?;
-      Ok(())
-    }
-
-    Request::PickUpPosition(args) => {
+    Request::PickUpFromPosition(args) => {
       let transformed_x = nozzle_offset_x(args.x, args.nozzle_id)?;
       let initial_pos = movement::move_to_fast_wait(transformed_x, args.y).await?;
 
-      let cmd_down = NozzleTo::to(args.nozzle_id, 0).with_speed(args.nozzle_down_speed);
-      nozzle::nozzle_to(&cmd_down).await?;
+      let cmd_down = NozzleMoveTo::to(args.nozzle_id, 0).with_speed(args.nozzle_down_speed);
+      nozzle::move_to(&cmd_down).await?;
+      nozzle::action(&NozzleAction::suck_start(args.nozzle_id)).await?;
 
-      nozzle::nozzle_execute(&Nozzle::suck(args.nozzle_id)).await?;
-
-      let cmd_up = NozzleTo::up(args.nozzle_id).with_speed(args.nozzle_up_speed);
-      nozzle::nozzle_to(&cmd_up).await?;
+      let cmd_up = NozzleMoveTo::up(args.nozzle_id).with_speed(args.nozzle_up_speed);
+      nozzle::move_to(&cmd_up).await?;
 
       ws.respond_to(req, initial_pos).await?;
-      Ok(())
     }
-
-    Request::PickUpFeeder(args) => {
+    Request::PickUpFromFeeder(_args) => {
       todo!()
     }
-    Request::PlaceDown(_cmd) => {
+    Request::PlaceDownAtPosition(_cmd) => {
       todo!()
     }
   }
+
+  Ok(())
 }

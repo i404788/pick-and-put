@@ -1,0 +1,1 @@
+wasm-pack build --out-dir ../pick-and-put-app/src/pnp-lib

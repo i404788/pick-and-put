@@ -15,3 +15,5 @@ pub use utils::*;
 pub mod offsets;
 
 pub mod vision;
+
+pub mod tungstenite_utils;

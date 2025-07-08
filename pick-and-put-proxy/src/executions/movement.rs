@@ -1,8 +1,7 @@
-use core::panic;
 use std::time::Duration;
 
 use log::{debug, info};
-use pick_and_put_lib::{PnpError, messages::PositionMsg};
+use pick_and_put_lib::{PnpError, messages::HeadPosition};
 use tokio::time::sleep;
 
 use crate::{
@@ -12,16 +11,12 @@ use crate::{
 const ADDR: &str = "192.168.1.32:8032";
 const PORT: u16 = 8032;
 
-pub async fn move_to_fast(x: f32, y: f32) -> Result<PositionMsg, PnpError> {
-  move_to(x, y, 400.0, 1500.0).await
-}
-
-pub async fn move_to_fast_wait(x: f32, y: f32) -> Result<PositionMsg, PnpError> {
+pub async fn move_to_fast_wait(x: f32, y: f32) -> Result<HeadPosition, PnpError> {
   move_to(x, y, 400.0, 1500.0).await?;
   wait_until_position(x, y).await
 }
 
-pub async fn wait_until_position(x: f32, y: f32) -> Result<PositionMsg, PnpError> {
+pub async fn wait_until_position(x: f32, y: f32) -> Result<HeadPosition, PnpError> {
   loop {
     sleep(Duration::from_millis(100)).await;
     let msg = get_position().await?;
@@ -42,7 +37,7 @@ pub async fn move_to(
   y: f32,
   speed: f32,
   acceleration: f32,
-) -> Result<PositionMsg, PnpError> {
+) -> Result<HeadPosition, PnpError> {
   let udp = get_udp_socket(PORT);
 
   ensure!(ARG, y >= 0.0, "Y must be non-negative");
@@ -62,7 +57,7 @@ pub async fn move_to(
   parse_move_resp(&buff[..size])
 }
 
-pub async fn get_position() -> Result<PositionMsg, PnpError> {
+pub async fn get_position() -> Result<HeadPosition, PnpError> {
   let udp = get_udp_socket(PORT);
 
   let id = seq();
@@ -78,7 +73,7 @@ pub async fn get_position() -> Result<PositionMsg, PnpError> {
 }
 
 // TODO: Discouraged to use
-async fn wait_until_still() -> Result<PositionMsg, PnpError> {
+async fn wait_until_still() -> Result<HeadPosition, PnpError> {
   let msg = get_position().await?;
   let mut last_x = msg.current_x;
   let mut last_y = msg.current_y;
@@ -141,7 +136,7 @@ pub async fn initialize() -> Result<(), PnpError> {
   Ok(())
 }
 
-fn parse_move_resp(bytes: &[u8]) -> Result<PositionMsg, PnpError> {
+fn parse_move_resp(bytes: &[u8]) -> Result<HeadPosition, PnpError> {
   ensure!(bytes[0] == 0x0, "Invalid response header: {}", bytes[0]);
   // let _a = u8::from_le_bytes([bytes[0]]); // does not change
   // let _b = u8::from_le_bytes([bytes[1]]); // 1,2 value
@@ -158,7 +153,7 @@ fn parse_move_resp(bytes: &[u8]) -> Result<PositionMsg, PnpError> {
   let _unknown = f32::from_le_bytes(bytes[28..32].try_into().unwrap());
   let _unknown = f32::from_le_bytes(bytes[32..36].try_into().unwrap());
 
-  Ok(PositionMsg {
+  Ok(HeadPosition {
     target_x,
     current_x,
     target_y,

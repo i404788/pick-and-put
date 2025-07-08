@@ -22,7 +22,7 @@ pub use conveyor::*;
 mod camera;
 pub use camera::*;
 
-use crate::create_enum_from;
+use crate::{create_enum_from, impl_into_serialized};
 
 create_enum_from!(
   enum Request;
@@ -31,6 +31,7 @@ create_enum_from!(
 
   NozzleAction,
   NozzleMoveTo,
+  NozzleRotate,
   NozzleGetStatus,
 
   HeadMoveTo,
@@ -46,5 +47,23 @@ create_enum_from!(
   PickUpFromFeeder,
   PickUpFromPosition,
 
+  PlaceDownAtPosition
+);
+
+impl_into_serialized!(
+  FeederAction,
+  NozzleAction,
+  NozzleMoveTo,
+  NozzleRotate,
+  NozzleGetStatus,
+  HeadMoveTo,
+  HeadGetPosition,
+  ConveyorAction,
+  ConveyorMove,
+  ConveyorSetTrackSize,
+  CameraCapture,
+  CameraCaptureAllNozzles,
+  PickUpFromFeeder,
+  PickUpFromPosition,
   PlaceDownAtPosition
 );

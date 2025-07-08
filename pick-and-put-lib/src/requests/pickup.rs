@@ -9,7 +9,9 @@ pub struct PickUpFromFeeder {
   pub nozzle_down_speed: u8,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 impl PickUpFromFeeder {
+  #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen(constructor))]
   pub fn new(nozzle_id: u8, feeder_id: u8) -> Self {
     Self {
       nozzle_id,
@@ -42,7 +44,9 @@ pub struct PickUpFromPosition {
   pub nozzle_down_speed: u8,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 impl PickUpFromPosition {
+  #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen(constructor))]
   pub fn new(nozzle_id: u8, x: f32, y: f32) -> Self {
     Self {
       nozzle_id,

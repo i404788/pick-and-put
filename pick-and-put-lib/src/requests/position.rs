@@ -1,16 +1,17 @@
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Default, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
-pub enum HeadGetPosition {
-  Retreive,
-  Initialize,
+pub struct HeadGetPosition {
+  pub initialize: bool,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 impl HeadGetPosition {
-  pub fn get_position() -> Self {
-    Self::Retreive
+  #[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen(constructor))]
+  pub fn new() -> Self {
+    Self { initialize: false }
   }
 
-  pub fn initialize() -> Self {
-    Self::Initialize
+  pub fn and_initialize() -> Self {
+    Self { initialize: true }
   }
 }

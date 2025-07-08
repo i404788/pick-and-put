@@ -10,7 +10,10 @@ pub use conveyor_status::*;
 mod nozzle_status;
 pub use nozzle_status::*;
 
-use crate::{PnpError, create_enum_from};
+mod errored;
+pub use errored::*;
+
+use crate::{create_enum_from, impl_from_serialized};
 
 create_enum_from!(
   enum Message;
@@ -19,11 +22,19 @@ create_enum_from!(
   ConveyorStatus,
 
   CapturedImage,
-  PnpError
+  Errored
 );
 
 impl Message {
   pub fn is_error(&self) -> bool {
-    matches!(self, Message::PnpError(_))
+    matches!(self, Message::Errored(_))
   }
 }
+
+impl_from_serialized!(
+  HeadPosition,
+  NozzleStatus,
+  ConveyorStatus,
+  CapturedImage,
+  Errored
+);

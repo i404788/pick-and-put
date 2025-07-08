@@ -20,6 +20,9 @@ importers:
       next:
         specifier: 15.3.5
         version: 15.3.5(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+      pick-and-put-lib:
+        specifier: workspace:*
+        version: link:../pick-and-put-lib/pkg
       react:
         specifier: ^19.0.0
         version: 19.1.0
@@ -48,6 +51,8 @@ importers:
       typescript:
         specifier: ^5
         version: 5.8.3
+
+  ../pick-and-put-lib/pkg: {}
 
 packages:
 

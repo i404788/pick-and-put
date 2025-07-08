@@ -52,7 +52,6 @@ macro_rules! create_enum_from {
         }
       }
 
-
       impl TryInto<$name> for $enum_name {
         type Error = $crate::PnpError;
 
@@ -67,7 +66,6 @@ macro_rules! create_enum_from {
           }
         }
       }
-
 
     )+
   };

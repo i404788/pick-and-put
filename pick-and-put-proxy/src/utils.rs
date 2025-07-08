@@ -1,12 +1,14 @@
 use std::time::Duration;
 
 use futures_util::SinkExt;
-use pick_and_put_lib::{MaybeTag, PnpError, messages::AnyMessage, tungstenite_utils::into_message};
+use pick_and_put_lib::{MaybeTag, PnpError, messages::Message};
 use tokio::{
   net::{TcpStream, ToSocketAddrs, UdpSocket},
   time::timeout,
 };
 use tokio_tungstenite::WebSocketStream;
+
+use crate::{seq, tungstenite_utils::into_message};
 
 const UDP_TIMEOUT: Duration = Duration::from_millis(30);
 
@@ -79,9 +81,9 @@ impl SimpleWs<'_> {
   pub async fn respond_to<T>(
     &mut self,
     req: &MaybeTag<T>,
-    resp: impl Into<AnyMessage>,
+    resp: impl Into<Message>,
   ) -> Result<(), PnpError> {
-    let response: AnyMessage = resp.into();
+    let response: Message = resp.into();
     let tagged = MaybeTag::from_request(req, response);
     let message = into_message(&tagged)?;
 
@@ -98,6 +100,11 @@ pub struct PacketBuilder<const S: usize>(usize, [u8; S]);
 impl<const S: usize> PacketBuilder<S> {
   pub const fn new() -> Self {
     Self(0, [0; S])
+  }
+
+  pub fn push_seq(&mut self) -> &mut Self {
+    self.push(seq());
+    self
   }
 
   pub fn push(&mut self, byte: u8) -> &mut Self {

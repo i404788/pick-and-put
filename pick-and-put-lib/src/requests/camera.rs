@@ -17,6 +17,7 @@ pub struct CameraCapture {
   pub flash_outer: bool,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
 impl CameraCapture {
   pub fn flash(side: CameraSide) -> Self {
     Self {

@@ -1,10 +1,8 @@
-use std::{fs, path::Path, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 
-use imageproc::image;
 use log::{debug, warn};
 use pick_and_put_lib::{
   PnpError,
-  messages::CapturedImage,
   requests::{CameraCapture, CameraSide},
 };
 use tokio::{select, time::sleep};
@@ -43,8 +41,6 @@ enum CameraFlow {
   RequestedData,
   ReceivingData,
 }
-
-const TIMOUT: Duration = Duration::from_millis(15);
 
 /// Goes through the flow of capturing an image from the camera.
 ///
