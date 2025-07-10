@@ -22,10 +22,21 @@ pub use conveyor::*;
 mod camera;
 pub use camera::*;
 
-use crate::{create_enum_from, impl_into_serialized};
+mod program;
+pub use program::*;
+
+use crate::{create_enum_from, impl_serialize};
 
 create_enum_from!(
   enum Request;
+
+  ActiveProgramSet,
+  ActiveProgramGetSteps,
+  ActiveProgramGetStatus,
+  ActiveProgramStart,
+  ActiveProgramPause,
+  ActiveProgramToStep,
+  ActiveProgramStepOnce,
 
   FeederAction,
 
@@ -43,6 +54,8 @@ create_enum_from!(
 
   CameraCapture,
   CameraCaptureAllNozzles,
+  CameraCaptureFeeder,
+  CameraCaptureAllFeederQr,
 
   PickUpFromFeeder,
   PickUpFromPosition,
@@ -50,7 +63,14 @@ create_enum_from!(
   PlaceDownAtPosition
 );
 
-impl_into_serialized!(
+impl_serialize!(
+  ActiveProgramSet,
+  ActiveProgramGetSteps,
+  ActiveProgramGetStatus,
+  ActiveProgramStart,
+  ActiveProgramPause,
+  ActiveProgramToStep,
+  ActiveProgramStepOnce,
   FeederAction,
   NozzleAction,
   NozzleMoveTo,
@@ -63,6 +83,8 @@ impl_into_serialized!(
   ConveyorSetTrackSize,
   CameraCapture,
   CameraCaptureAllNozzles,
+  CameraCaptureFeeder,
+  CameraCaptureAllFeederQr,
   PickUpFromFeeder,
   PickUpFromPosition,
   PlaceDownAtPosition

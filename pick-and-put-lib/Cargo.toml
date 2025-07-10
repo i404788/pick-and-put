@@ -12,10 +12,13 @@ serde = { workspace = true }
 thiserror = {  workspace = true }
 ciborium = {  workspace = true }
 
+kicad-parser-rs = { version = "0.0.1", registry = "devd" }
+
 wasm-bindgen = { optional = true, version = "0.2.84" }
+tsify = { optional = true, version = "0.5.5" }
 
 [features]
 default = ["wasm"]
-wasm = ["dep:wasm-bindgen"]
+wasm = ["dep:wasm-bindgen", "dep:tsify"]
 
 

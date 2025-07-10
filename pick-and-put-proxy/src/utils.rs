@@ -84,7 +84,7 @@ impl SimpleWs<'_> {
     resp: impl Into<Message>,
   ) -> Result<(), PnpError> {
     let response: Message = resp.into();
-    let tagged = MaybeTag::from_request(req, response);
+    let tagged = MaybeTag::new_same_as(req, response);
     let message = into_message(&tagged)?;
 
     self

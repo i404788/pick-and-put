@@ -13,13 +13,20 @@ pub use nozzle_status::*;
 mod errored;
 pub use errored::*;
 
-use crate::{create_enum_from, impl_from_serialized};
+mod program;
+pub use program::*;
+
+use crate::create_enum_from;
 
 create_enum_from!(
   enum Message;
   HeadPosition,
   NozzleStatus,
   ConveyorStatus,
+
+  ActiveProgramSteps,
+  ActiveProgramStatus,
+  ActiveProgramErrored,
 
   CapturedImage,
   Errored
@@ -30,11 +37,3 @@ impl Message {
     matches!(self, Message::Errored(_))
   }
 }
-
-impl_from_serialized!(
-  HeadPosition,
-  NozzleStatus,
-  ConveyorStatus,
-  CapturedImage,
-  Errored
-);

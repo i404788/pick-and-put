@@ -28,6 +28,9 @@ pub enum PnpError {
 
   #[error("Unreachable reached")]
   Unreachable,
+
+  #[error("No active program set")]
+  ActiveProgramNotSet,
 }
 
 impl From<TryFromSliceError> for PnpError {

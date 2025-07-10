@@ -116,7 +116,7 @@ pub async fn initialize() -> Result<(), PnpError> {
 async fn get_nozzle_buf(args: &NozzleAction) -> Result<Vec<u8>, PnpError> {
   let mut out = Vec::with_capacity(16);
   out.push(neoden5_id().await);
-  let id = args.id as u8;
+  let id = args.id;
 
   ensure!(ARG, id > 0 && id <= 8, "Nozzle ID must be 1-8, got: {id}");
 

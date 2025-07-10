@@ -57,3 +57,16 @@ impl Default for CameraCapture {
 pub struct CameraCaptureAllNozzles {
   pub args: CameraCapture,
 }
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct CameraCaptureFeeder {
+  pub feeder_id: u32,
+  pub args: CameraCapture,
+}
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+pub struct CameraCaptureAllFeederQr {
+  pub args: CameraCapture,
+}

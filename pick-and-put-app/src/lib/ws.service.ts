@@ -1,0 +1,86 @@
+import { deserializeMessage, MaybeTag, Message } from '@/pnp-lib/pick_and_put_lib';
+import { useEffect as ReactUseEffect } from 'react';
+
+const WS_URL = 'ws://192.168.185:8000'; // Update this URL as needed
+
+export class WebSocketService {
+  private $websocket: WebSocket | null = null as any;
+  private $listeners: Array<(msg: MaybeTag<Message>) => void> = [];
+  
+  private initialize() {
+    this.$websocket = new WebSocket(WS_URL);
+    this.$websocket.binaryType = 'arraybuffer'
+    this.$websocket.onmessage = (event) => {
+      if (!(event.data instanceof ArrayBuffer)) {
+        throw new Error('Expected binary data. Received non-binary data.');
+      }
+  
+      const data = new Uint8Array(event.data);
+      const message: MaybeTag<Message> = deserializeMessage(data);
+      this.$listeners.forEach(on => on(message));
+    };
+    this.$websocket.onopen = () => {
+      console.log('WebSocket connection established');
+    };
+
+    this.$websocket.onerror = (error) => {
+      console.error('WebSocket error:', error);
+    };
+
+    this.$websocket.onclose = async () => {
+      console.log('WebSocket connection closed, attempting to reconnect in 3s...');
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      this.initialize();
+    };
+  }
+
+  public sendUntagged<T extends  { serialize(): Uint8Array<ArrayBufferLike> }>(data: T): void {
+    if (this.$websocket?.readyState !== WebSocket.OPEN) {
+      throw new Error('WebSocket is not open. Cannot send data.');
+    }
+
+    this.$websocket.send(data.serialize());
+  }
+
+  public sendRecv<T extends  { serializeTagged(id: number): Uint8Array<ArrayBufferLike> }>(data: T): Promise<Message> {
+    const tag = Math.floor(Math.random() * 1000000); // Generate a random tag
+    if (this.$websocket?.readyState !== WebSocket.OPEN) {
+      throw new Error('WebSocket is not open. Cannot send data.');
+    }
+
+    const promise = Promise.withResolvers<Message>();
+    const timeout = setTimeout(() => {
+      promise.reject(new Error(`Timeout waiting for response with tag ${tag}`));
+    }, 5000);
+    const unsubscribe = this.listen((msg: MaybeTag<Message>) => {
+      if (msg.type !== 'Tagged') {
+        return;
+      }
+      if (msg.tag !== tag) {
+        return;
+      }
+
+      promise.resolve(msg.inner);
+    });
+
+    this.$websocket.send(data.serializeTagged(tag));
+    return promise.promise.finally(() => {
+      clearTimeout(timeout); 
+      unsubscribe(); 
+    })
+  }
+
+  public listen(on: (msg: MaybeTag<Message>) => void): () => void {
+    this.$listeners.push(on);
+    return () => {
+      this.$listeners = this.$listeners.filter(listener => listener !== on);
+    };
+  }
+
+  public useEffect(on: (msg: MaybeTag<Message>) => void) {
+    ReactUseEffect(() => {
+      const unsubscribe = this.listen(on);
+      return unsubscribe;
+    })
+  }
+}

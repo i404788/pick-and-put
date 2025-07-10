@@ -38,6 +38,12 @@
 macro_rules! create_enum_from {
   (enum $enum_name: ident; $($name: ident),+) => {
     #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+    #[serde(tag = "type")]
+    #[cfg_attr(
+      feature = "wasm",
+      derive(tsify::Tsify),
+      tsify(into_wasm_abi, from_wasm_abi)
+    )]
     pub enum $enum_name {
       $(
         $name($name),

@@ -3,6 +3,7 @@ mod conveyor;
 mod feeder;
 mod movement;
 mod nozzle;
+mod program;
 
 pub use movement::initialize as movement_initialize;
 pub use nozzle::initialize as nozzle_initialize;
@@ -23,7 +24,7 @@ use crate::{
 };
 
 pub async fn execute_command(
-  mut ws: SimpleWs<'_>,
+  ws: &mut SimpleWs<'_>,
   req: &MaybeTag<Request>,
 ) -> Result<(), PnpError> {
   debug!("Executing command: {req:?}");
@@ -41,7 +42,6 @@ pub async fn execute_command(
       let resp = conveyor::conveyor_action(cmd).await?;
       ws.respond_to(req, resp).await?;
     }
-
     Request::NozzleGetStatus(_cmd) => {
       let resp = nozzle::get_status().await?;
       ws.respond_to(req, resp).await?;
@@ -58,11 +58,9 @@ pub async fn execute_command(
       let resp = nozzle::move_to_wait(cmd).await?;
       ws.respond_to(req, resp).await?;
     }
-
     Request::FeederAction(cmd) => {
       feeder::feeder_action(cmd).await?;
     }
-
     Request::CameraCapture(args) => {
       let image = camera::capture_image(args).await?;
       let image: CapturedImage = image.into();
@@ -139,6 +137,37 @@ pub async fn execute_command(
     }
     Request::PlaceDownAtPosition(_cmd) => {
       todo!()
+    }
+
+    Request::ActiveProgramSet(program) => {
+      program::replace_program(program).await?;
+      let resp = program::get_status().await?;
+      ws.respond_to(req, resp).await?;
+    }
+    Request::ActiveProgramGetStatus(..) => {
+      let resp = program::get_status().await?;
+      ws.respond_to(req, resp).await?;
+    }
+    Request::ActiveProgramGetSteps(..) => {
+      let resp = program::get_steps().await?;
+      ws.respond_to(req, resp).await?;
+    }
+    Request::ActiveProgramToStep(arg) => {
+      program::set_current_step(arg.step).await?;
+      let resp = program::get_status().await?;
+      ws.respond_to(req, resp).await?;
+    }
+
+    Request::ActiveProgramStart(_cmd) => {
+      program::set_paused(false).await?;
+      program::program_run(ws, req).await?;
+    }
+    Request::ActiveProgramPause(..) => todo!(),
+
+    Request::ActiveProgramStepOnce(..) => {
+      program::set_paused(false).await?;
+      program::program_step_once(ws, req).await?;
+      program::set_paused(true).await?;
     }
   }
 

@@ -1,61 +1,23 @@
-import { Button, Card, InputNumber, Radio } from "antd";
-import { useState } from "react";
-import { CameraCapture, CameraSide } from '../pnp-lib';
+import { TestingCamera } from "@/components/pages/testing-camera";
+import { TestingConveyor } from "@/components/pages/testing-conveyor";
+import { TestingHead } from "@/components/pages/testing-head";
+import { TestingNozzles } from "@/components/pages/testing-nozzles";
+import { useContext } from "react";
+import { WsContext } from "./_app";
 
 export default function TestingPage() {
-	const [moveArgs, $args] = useState({ x: 0, y: 0 });
-	const [nozzleArgs, $nozzle] = useState({ nozzle: 1 });
+	const ws = useContext(WsContext);
 
-	function capture() {
-		let serialzied = CameraCapture.flash(CameraSide.Back).serialize();
-		console.log(serialzied);
-	}
+	ws.useEffect((msg) => {
+		console.log("Received message:", msg);
+	});
 
 	return (
 		<div className="grid grid-cols-3 gap-4">
-			<Card title="Movement">
-				<div className="grid gap-2">
-					<InputNumber
-						addonBefore="x"
-						onChange={(x) => $args({ ...moveArgs, x: x ?? 0 })}
-						value={moveArgs.x}
-						max={600}
-						min={0}
-					/>
-					<InputNumber
-						addonBefore="y"
-						onChange={(y) => $args({ ...moveArgs, y: y ?? 0 })}
-						value={moveArgs.y}
-						max={515}
-						min={0}
-					/>
-					<Button type="primary" className="w-full" onClick={capture}>
-						Test movement
-					</Button>
-				</div>
-			</Card>
-
-			<Card title="Nozzles">
-				<div className="grid gap-2">
-					<Radio.Group
-						block
-						value={nozzleArgs.nozzle}
-						optionType="button"
-						buttonStyle="solid"
-						onChange={(nozzle) =>
-							$nozzle({ ...nozzleArgs, nozzle: +nozzle.target.value })
-						}
-						options={Array.from({ length: 8 }, (_, i) => ({
-							label: i + 1,
-							value: i + 1,
-						}))}
-					/>
-
-					<Button type="primary" className="w-full">
-						Test nozzle
-					</Button>
-				</div>
-			</Card>
+			<TestingHead ws={ws} />
+			<TestingNozzles ws={ws} />
+			<TestingCamera ws={ws} />
+			<TestingConveyor ws={ws} />
 		</div>
 	);
 }

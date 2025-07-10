@@ -26,7 +26,7 @@ export default function RootLayout({
 				</Layout.Header>
 
 				<Layout.Content>
-					<div className="mx-4 my-6 h-[90svh] w-full">{children}</div>
+					<div className="mx-4 my-6 h-[90svh]">{children}</div>
 				</Layout.Content>
 			</Layout>
 		</AntdRegistry>
