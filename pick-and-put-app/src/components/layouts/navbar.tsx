@@ -1,10 +1,11 @@
+"use client";
+
 import { Menu } from "antd";
 import type { MenuItemType } from "antd/es/menu/interface";
-
-import { useRouter } from "next/router";
+import { usePathname } from "next/navigation";
 
 export default function Navbar() {
-	const router = useRouter();
+	const pathname = usePathname();
 	const routes: MenuItemType[] = [
 		{ key: "/", label: "Home", type: "item" },
 		{ key: "/testing", label: "Testing", type: "item" },
@@ -14,8 +15,8 @@ export default function Navbar() {
 		<Menu
 			theme="dark"
 			mode="horizontal"
-			selectedKeys={[router.pathname]}
-			onSelect={({ key }) => router.push(key)}
+			selectedKeys={[pathname]}
+			onSelect={({ key }) => window.history.pushState(null, "", key)}
 			items={routes}
 			style={{ flex: 1, minWidth: 0 }}
 		/>

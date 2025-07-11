@@ -1,8 +1,5 @@
-"use client";
-
-import { WebSocketService } from '@/lib/ws.service';
 import { Geist, Geist_Mono } from "next/font/google";
-import { createContext } from 'react';
+import { ContextProvider } from "../components/layouts/context-provider";
 import RootLayout from "../components/layouts/layout";
 
 const geistSans = Geist({
@@ -15,15 +12,13 @@ const geistMono = Geist_Mono({
 	subsets: ["latin"],
 });
 
-export const WsContext = createContext<WebSocketService>(null!);
-
 export default function MyApp({ Component, pageProps }) {
 	return (
 		<div className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
 			<RootLayout>
-				<WsContext.Provider value={new WebSocketService()}>
+				<ContextProvider>
 					<Component {...pageProps} />
-				</WsContext.Provider>
+				</ContextProvider>
 			</RootLayout>
 		</div>
 	);

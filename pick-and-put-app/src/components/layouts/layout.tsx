@@ -1,5 +1,3 @@
-"use client";
-
 // biome-ignore assist/source/organizeImports: I duno
 import "@ant-design/v5-patch-for-react-19";
 import "./globals.css";
