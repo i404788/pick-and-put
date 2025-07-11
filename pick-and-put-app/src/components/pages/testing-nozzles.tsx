@@ -1,3 +1,4 @@
+"use client";
 import { WebSocketService } from "@/lib/ws.service";
 import { NozzleAction, NozzleMoveTo } from "@/pnp-lib/pick_and_put_lib";
 import { Button, Card, Radio } from "antd";

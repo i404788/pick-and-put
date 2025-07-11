@@ -12,8 +12,7 @@ pub use maybe_tag::MaybeTag;
 
 pub mod utils;
 
-pub mod components;
-pub mod program;
+pub mod common;
 
 #[cfg(feature = "wasm")]
 pub mod web;

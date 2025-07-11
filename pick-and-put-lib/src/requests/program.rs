@@ -1,4 +1,4 @@
-use crate::{impl_new_for_wasm, program::Program};
+use crate::{common::Program, impl_new_for_wasm};
 
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;

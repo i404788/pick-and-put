@@ -20,14 +20,7 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"recommended": true,
-			"nursery": {
-				"useSortedClasses": {
-					"options": {},
-					"level": "warn",
-					"fix": "unsafe"
-				}
-			}
+			"recommended": true
 		}
 	},
 	"javascript": {
@@ -39,9 +32,7 @@
 	"assist": {
 		"enabled": true,
 		"actions": {
-			"source": {
-				"organizeImports": "on"
-			}
+			"recommended": true
 		}
 	}
 }

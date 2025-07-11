@@ -791,9 +791,9 @@ dependencies = [
 
 [[package]]
 name = "kicad-parser-rs"
-version = "0.0.1"
+version = "0.0.2"
 source = "sparse+https://crates.devd.pw/api/v1/crates/"
-checksum = "8a06dd4709bdd60f69df2143f2b3eca3af57e606dcb337175baf785e24ca5d55"
+checksum = "28eed9617eb3d097d56df45d9b470b0cd3a6903e12e218b0f296f2ce09c5f77d"
 dependencies = [
  "anyhow",
  "backtrace",

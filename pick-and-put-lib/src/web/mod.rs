@@ -1,2 +1,2 @@
-mod component_db;
-pub use component_db::*;
+mod database;
+mod pcb_file_components;

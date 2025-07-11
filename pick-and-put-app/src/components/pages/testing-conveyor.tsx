@@ -1,3 +1,4 @@
+"use client";
 import { WebSocketService } from "@/lib/ws.service";
 import { ConveyorAction, ConveyorMove } from "@/pnp-lib/pick_and_put_lib";
 import { Button, Card, Divider, Radio } from "antd";

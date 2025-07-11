@@ -1,3 +1,5 @@
+"use client";
+import "@ant-design/v5-patch-for-react-19";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ContextProvider } from "../components/layouts/context-provider";
 import RootLayout from "../components/layouts/layout";
@@ -12,14 +14,18 @@ const geistMono = Geist_Mono({
 	subsets: ["latin"],
 });
 
-export default function MyApp({ Component, pageProps }) {
+export default function MyApp({ children }) {
 	return (
-		<div className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-			<RootLayout>
-				<ContextProvider>
-					<Component {...pageProps} />
-				</ContextProvider>
-			</RootLayout>
-		</div>
+		<html lang="en">
+			<body>
+				<div
+					className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+				>
+					<RootLayout>
+						<ContextProvider>{children}</ContextProvider>
+					</RootLayout>
+				</div>
+			</body>
+		</html>
 	);
 }
