@@ -1,10 +1,8 @@
-#[cfg(feature = "wasm")]
+use kicad_parser_rs::pcb_file::PcbFile;
 use wasm_bindgen::prelude::*;
 
-use kicad_parser_rs::pcb_file::PcbFile;
-
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "wasm", wasm_bindgen(getter_with_clone))]
+#[wasm_bindgen(getter_with_clone)]
 pub struct KicadPcbFile {
   pub name: String,
 
@@ -13,7 +11,6 @@ pub struct KicadPcbFile {
 }
 
 #[wasm_bindgen]
-#[cfg(feature = "wasm")]
 impl KicadPcbFile {
   #[wasm_bindgen(constructor)]
   pub fn new(name: String, bytes: &[u8]) -> Result<Self, String> {

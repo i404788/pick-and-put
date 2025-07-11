@@ -1,4 +1,3 @@
-use kicad_parser_rs::common::Footprint;
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;
 
@@ -27,45 +26,5 @@ impl Component {
       name,
       ..Default::default()
     }
-  }
-}
-
-impl TryFrom<Footprint> for Component {
-  type Error = String;
-
-  fn try_from(footprint: Footprint) -> Result<Self, Self::Error> {
-    let footprint_id = footprint
-      .library_link
-      .clone()
-      .ok_or("Footprint `library_link` is missing")?;
-
-    let value = footprint
-      .properties
-      .get("Value")
-      .or_else(|| footprint.properties.get("value"))
-      .cloned();
-
-    let id = if let Some(value) = &value {
-      format!("{footprint_id}__{value}")
-    } else {
-      footprint_id.clone()
-    };
-
-    let name = footprint_id
-      .split(":")
-      .nth(1)
-      .unwrap_or(&footprint_id)
-      .to_string();
-
-    Ok(Self {
-      id,
-      name,
-      value,
-
-      description: footprint.description,
-
-      kicad_footprint: Some(footprint_id),
-      ..Default::default()
-    })
   }
 }

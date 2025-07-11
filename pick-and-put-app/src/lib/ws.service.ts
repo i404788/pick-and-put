@@ -7,7 +7,7 @@ export class WebSocketService {
   private $websocket: WebSocket | null = null as any;
   private $listeners: Array<(msg: MaybeTag<Message>) => void> = [];
   
-  private initialize() {
+  public initialize() {
     this.$websocket = new WebSocket(WS_URL);
     this.$websocket.binaryType = 'arraybuffer'
     this.$websocket.onmessage = (event) => {

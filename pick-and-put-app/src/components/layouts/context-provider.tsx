@@ -15,6 +15,9 @@ export function ContextProvider(props: { children: React.ReactNode }) {
 	const [WsService] = useState(new WebSocketService());
 	const database = useDatabase();
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+	useEffect(() => WsService.initialize(), []);
+
 	return (
 		<WsContext value={WsService}>
 			<CompDbContext value={database}>
