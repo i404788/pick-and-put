@@ -3,10 +3,7 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite};
 
 use pick_and_put_lib::{
-  MaybeTag, PnpError,
-  messages::Message,
-  requests::Request,
-  utils::{deserialize_message_js, serialize_request_tagged},
+  MaybeTag, PnpError, messages::Message, requests::Request, utils::serialize_request_tagged,
 };
 
 pub struct TagFilteredWs {
@@ -67,7 +64,9 @@ impl TagFilteredWs {
       .ok_or(PnpError::Tungstenite("WebSocket closed".to_string()))?
       .map_err(|e| PnpError::Tungstenite(e.to_string()))?;
 
-    let msg = deserialize_message_js(&resp.into_data())
+    let data = &resp.into_data();
+    let msg = ciborium::from_reader(&data[..])
+      .map_err(|e| e.to_string())
       .map_err(|e| PnpError::Deserialize(e.to_string()))?;
 
     // if msg.inner().is_error() {

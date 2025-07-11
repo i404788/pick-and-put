@@ -103,6 +103,12 @@ pub async fn initialize() -> Result<(), PnpError> {
   udp.send_recv(ADDR, &[seq(), 0x07, 0, 1, 0, 0]).await?;
   println!("Response 0x07 {buff:?}");
 
+  let pos = get_position().await?;
+  if pos.current_x != 0.0 && pos.current_y != 0.0 {
+    println!("Movement already initialized");
+    return Ok(());
+  }
+
   // Reset the entire arm to 0; 0
   udp.send_to(ADDR, &[seq(), 0x02]).await?;
   sleep(Duration::from_millis(100)).await;

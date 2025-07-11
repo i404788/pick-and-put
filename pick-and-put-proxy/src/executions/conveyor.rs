@@ -24,8 +24,8 @@ pub async fn conveyor_set_track_size(
     "Size must be between 50 and 150"
   );
 
-  let cmd: [u8; 19] = {
-    let mut out = PacketBuilder::<19>::new();
+  let cmd: [u8; 17] = {
+    let mut out = PacketBuilder::<17>::new();
     out.push_seq();
     out.push(0x04);
     out.extend(&25u8.to_le_bytes());
@@ -51,8 +51,8 @@ pub async fn conveyor_move(arg: &ConveyorMove) -> Result<ConveyorStatus, PnpErro
     "Track must be between 1 and 4"
   );
 
-  let cmd: [u8; 19] = {
-    let mut out = PacketBuilder::<19>::new();
+  let cmd: [u8; 17] = {
+    let mut out = PacketBuilder::<17>::new();
     out.push_seq();
     out.push(0x06);
     out.push(arg.track - 1);
