@@ -1111,11 +1111,13 @@ name = "pick-and-put-lib"
 version = "0.0.6"
 dependencies = [
  "ciborium",
+ "js-sys",
  "kicad-parser-rs",
  "serde",
  "thiserror 2.0.12",
  "tsify",
  "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

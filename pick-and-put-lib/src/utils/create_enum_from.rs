@@ -14,22 +14,6 @@
 /// - `From<T>` implementations for each type, allowing conversion into the enum.
 /// - `TryInto<T>` implementations for each type, allowing attempted extraction of the inner value, returning a `PnpError` if the variant does not match.
 ///
-/// # Example
-/// ```rust
-/// # use your_crate::create_enum_from;
-/// struct Foo;
-/// struct Bar;
-///
-/// create_enum_from! {
-///     enum MyEnum;
-///     Foo, Bar
-/// }
-///
-/// let foo = Foo;
-/// let my_enum: MyEnum = foo.into();
-/// let extracted: Result<Foo, _> = my_enum.try_into();
-/// ```
-///
 /// # Errors
 /// The `TryInto<T>` implementation returns a `PnpError::UnexpectedError` if the enum variant does not match the requested type.
 ///

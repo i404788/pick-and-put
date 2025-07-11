@@ -1,4 +1,3 @@
-use kicad_parser_rs::common::{FootprintType, GetBoundingBox};
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;
 
