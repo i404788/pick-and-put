@@ -10,6 +10,6 @@ pub use error_js::JsError;
 mod maybe_tag;
 pub use maybe_tag::MaybeTag;
 
-mod utils;
+pub mod utils;
 
 pub mod program;

@@ -101,6 +101,10 @@ pub async fn execute_command(
         }
       }
     }
+
+    Request::CameraCaptureFeeder(camera_capture_feeder) => todo!(),
+    Request::CameraCaptureAllFeederQr(camera_capture_all_feeder_qr) => todo!(),
+
     Request::HeadMoveTo(HeadMoveTo {
       x,
       y,
@@ -138,7 +142,6 @@ pub async fn execute_command(
     Request::PlaceDownAtPosition(_cmd) => {
       todo!()
     }
-
     Request::ActiveProgramSet(program) => {
       program::replace_program(program).await?;
       let resp = program::get_status().await?;
@@ -157,13 +160,11 @@ pub async fn execute_command(
       let resp = program::get_status().await?;
       ws.respond_to(req, resp).await?;
     }
-
     Request::ActiveProgramStart(_cmd) => {
       program::set_paused(false).await?;
       program::program_run(ws, req).await?;
     }
     Request::ActiveProgramPause(..) => todo!(),
-
     Request::ActiveProgramStepOnce(..) => {
       program::set_paused(false).await?;
       program::program_step_once(ws, req).await?;

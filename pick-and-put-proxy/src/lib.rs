@@ -1,4 +1,5 @@
 mod counter;
+pub mod tagged_ws;
 pub use counter::*;
 
 mod raw_image;

@@ -2,8 +2,8 @@ use futures_util::StreamExt;
 use log::*;
 use pick_and_put_lib::{MaybeTag, PnpError, requests::Request};
 use pick_and_put_proxy::{
-  SimpleUdp, SimpleWs, execute_command, nozzle_initialize, tungstenite_utils::from_message,
-  udp::UDP_SOCKETS,
+  SimpleUdp, SimpleWs, execute_command, movement_initialize, nozzle_initialize,
+  tungstenite_utils::from_message, udp::UDP_SOCKETS,
 };
 use tokio::net::{TcpListener, TcpStream};
 
@@ -33,9 +33,9 @@ async fn handle_connection(stream: TcpStream) -> Result<(), PnpError> {
   while let Some(msg) = ws_stream.next().await {
     let bymses = msg.map_err(|e| PnpError::Tungstenite(e.to_string()))?;
     let command: MaybeTag<Request> = from_message(bymses)?;
-    let ws = SimpleWs(&mut ws_stream);
+    let mut ws = SimpleWs(&mut ws_stream);
 
-    execute_command(ws, &command).await?;
+    execute_command(&mut ws, &command).await?;
   }
 
   Ok(())
@@ -60,7 +60,7 @@ async fn main() {
 
   let _ = UDP_SOCKETS.set(map);
 
-  // initialize().await.unwrap();
+  movement_initialize().await.unwrap();
   nozzle_initialize().await.unwrap();
 
   while let Ok((stream, _)) = listener.accept().await {

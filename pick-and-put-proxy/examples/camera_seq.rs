@@ -1,9 +1,9 @@
 use std::fs;
 use std::time::Duration;
 
-use pick_and_put_lib::TagFilteredWs;
-use pick_and_put_lib::messages::{AnyMessage, CapturedImage};
-use pick_and_put_lib::requests::{CameraCapture, CameraCaptureNozzles, CameraSide};
+use pick_and_put_lib::messages::CapturedImage;
+use pick_and_put_lib::requests::{CameraCapture, CameraCaptureAllNozzles, CameraSide};
+use pick_and_put_proxy::tagged_ws::TagFilteredWs;
 use tokio::time::sleep;
 
 const URI: &str = env!("WEBSOCKET_URI");
@@ -13,7 +13,7 @@ pub async fn main() {
   let mut ws = TagFilteredWs::new(88, URI).await.unwrap();
 
   // let package = commands::Move::new(300.0, 300.0);
-  let cmd = CameraCaptureNozzles {
+  let cmd = CameraCaptureAllNozzles {
     args: CameraCapture {
       side: CameraSide::Back,
       brightness_prec: 1.0,
