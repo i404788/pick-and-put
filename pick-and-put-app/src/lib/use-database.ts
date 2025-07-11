@@ -1,11 +1,11 @@
 /** biome-ignore-all lint/correctness/useExhaustiveDependencies: We handle this manually now! */
 
 import { Database } from '@/pnp-lib/pick_and_put_lib';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, } from 'react';
 import { getDatabaseData, setDatabaseData } from './database.server';
 
 
-export interface DatabaseContext extends Omit<Database, 'free' | 'set_data' | 'get_data' | 'on_change'> {
+export interface DatabaseContext extends Omit<Database, 'free' | 'setData' | 'getData' | 'onChange'> {
   loading: boolean;
   changed: number;
 }
@@ -18,13 +18,13 @@ export function useDatabase(): DatabaseContext {
 
   async function initialize() {
     const data = await getDatabaseData()
-    if (data) db.current.set_data(data);
+    if (data) db.current.setData(data);
   }
 
   async function save() {
     try {
       console.log("Saving database data");
-      const data = db.current.get_data();
+      const data = db.current.getData();
       await setDatabaseData(data);
     } catch (error) {
       console.error("Error saving database data:", error);
@@ -35,7 +35,7 @@ export function useDatabase(): DatabaseContext {
 
   useEffect(() => {
     // Always replace the listeners
-    db.current.on_change(async () => $changed(changed + 1));
+    db.current.onChange(async () => $changed(changed + 1));
 
     // Do not save on the first change / onmounted
     if (changed === 0) return;
@@ -54,14 +54,20 @@ export function useDatabase(): DatabaseContext {
     loading,
     changed,
     
-    get_component: db.current.get_component.bind(db.current),
-    get_components: db.current.get_components.bind(db.current),
-    put_component: db.current.put_component.bind(db.current),
-    remove_component: db.current.remove_component.bind(db.current),
-    exists_component: db.current.exists_component.bind(db.current),
+    compPut: db.current.compPut.bind(db.current),
+    compGet: db.current.compGet.bind(db.current),
+    compGetAll: db.current.compGetAll.bind(db.current),
+    compExists: db.current.compExists.bind(db.current),
+    compRemove: db.current.compRemove.bind(db.current),
 
-    put_param: db.current.put_param.bind(db.current),
-    get_param: db.current.get_param.bind(db.current),
+    paramPut: db.current.paramPut.bind(db.current),
+    paramGet: db.current.paramGet.bind(db.current),
+    paramGetAll: db.current.paramGetAll.bind(db.current),
+    paramExists: db.current.paramExists.bind(db.current),
+    paramRemove: db.current.paramRemove.bind(db.current),
+    paramCreate: db.current.paramCreate.bind(db.current),
+    
+    compSetParamId: db.current.compSetParamId.bind(db.current),
   }
 }
 

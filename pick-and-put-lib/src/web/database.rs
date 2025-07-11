@@ -8,7 +8,7 @@ use crate::common::{Component, FeederParams};
 #[derive(Default, serde::Deserialize, serde::Serialize)]
 pub struct DatabaseData {
   components: HashMap<String, Component>,
-  params: HashMap<String, FeederParams>,
+  params: HashMap<u32, FeederParams>,
 }
 
 #[wasm_bindgen]
@@ -33,11 +33,13 @@ impl Database {
     }
   }
 
+  #[wasm_bindgen(js_name = "setData")]
   pub fn set_data(&mut self, data: &[u8]) -> Result<(), String> {
     self.inner = ciborium::from_reader(data).map_err(|e| format!("Deserialize error: {e:?}"))?;
     Ok(())
   }
 
+  #[wasm_bindgen(js_name = "getData")]
   pub fn get_data(&self) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     ciborium::into_writer(&self.inner, &mut bytes)
@@ -46,31 +48,35 @@ impl Database {
     Ok(bytes)
   }
 
+  #[wasm_bindgen(js_name = "onChange")]
   pub fn on_change(&mut self, callback: Function) {
     self.hook = Some(callback);
   }
 
-  pub fn get_component(&self, id: &str) -> Option<Component> {
+  #[wasm_bindgen(js_name = "compGet")]
+  pub fn comp_get(&self, id: &str) -> Option<Component> {
     self.inner.components.get(id).cloned()
   }
 
-  pub fn exists_component(&self, id: &str) -> bool {
+  #[wasm_bindgen(js_name = "compExists")]
+  pub fn comp_exists(&self, id: &str) -> bool {
     self.inner.components.contains_key(id)
   }
 
-  pub fn remove_component(&mut self, id: &str) -> Option<Component> {
-    let component = self.inner.components.remove(id);
-    if component.is_some() {
+  #[wasm_bindgen(js_name = "compRemove")]
+  pub fn comp_remove(&mut self, id: &str) {
+    if self.inner.components.remove(id).is_some() {
       self.notify_changed();
     }
-    component
   }
 
-  pub fn get_components(&mut self) -> Vec<Component> {
+  #[wasm_bindgen(js_name = "compGetAll")]
+  pub fn comp_get_all(&mut self) -> Vec<Component> {
     self.inner.components.values().cloned().collect()
   }
 
-  pub fn put_component(&mut self, component: &Component) {
+  #[wasm_bindgen(js_name = "compPut")]
+  pub fn comp_put(&mut self, component: &Component) {
     self
       .inner
       .components
@@ -79,13 +85,53 @@ impl Database {
     self.notify_changed();
   }
 
-  pub fn get_param(&self, id: &str) -> Option<FeederParams> {
-    self.inner.params.get(id).cloned()
+  #[wasm_bindgen(js_name = "compSetParamId")]
+  pub fn comp_set_param_id(&mut self, component_id: &str, param_id: u32) {
+    if let Some(comp) = self.inner.components.get_mut(component_id) {
+      comp.feeder_param_id = Some(param_id);
+      self.notify_changed();
+    }
   }
 
-  pub fn put_param(&mut self, params: &FeederParams) {
-    self.inner.params.insert(params.id.clone(), params.clone());
+  #[wasm_bindgen(js_name = "paramGet")]
+  pub fn param_get(&self, id: u32) -> Option<FeederParams> {
+    self.inner.params.get(&id).cloned()
+  }
+
+  #[wasm_bindgen(js_name = "paramGetAll")]
+  pub fn param_get_all(&mut self) -> Vec<FeederParams> {
+    self.inner.params.values().cloned().collect()
+  }
+
+  #[wasm_bindgen(js_name = "paramCreate")]
+  pub fn param_new(&mut self) -> FeederParams {
+    let id = self.param_next_id();
+    let params = FeederParams::new(id);
+    self.inner.params.insert(params.id, params.clone());
 
     self.notify_changed();
+    params
+  }
+
+  #[wasm_bindgen(js_name = "paramPut")]
+  pub fn param_put(&mut self, param: &FeederParams) {
+    self.inner.params.insert(param.id, param.clone());
+    self.notify_changed();
+  }
+
+  #[wasm_bindgen(js_name = "paramRemove")]
+  pub fn param_remove(&mut self, id: u32) {
+    if self.inner.params.remove(&id).is_some() {
+      self.notify_changed();
+    };
+  }
+
+  #[wasm_bindgen(js_name = "paramExists")]
+  pub fn param_exists(&self, id: u32) -> bool {
+    self.inner.params.contains_key(&id)
+  }
+
+  fn param_next_id(&mut self) -> u32 {
+    self.inner.params.keys().max().map_or(1, |id| id + 1)
   }
 }

@@ -1,4 +1,4 @@
-use std::{collections::HashMap, hash::Hash};
+use std::collections::HashMap;
 
 use kicad_parser_rs::common::FootprintType;
 use wasm_bindgen::prelude::wasm_bindgen;

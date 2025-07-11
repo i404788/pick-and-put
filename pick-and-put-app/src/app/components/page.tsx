@@ -1,8 +1,8 @@
 "use client";
 
 import { CompDbContext } from "@/components/layouts/context-provider";
-import { DatabaseContext } from "@/lib/use-database";
-import { Component } from "@/pnp-lib/pick_and_put_lib";
+import type { DatabaseContext } from "@/lib/use-database";
+import { type Component, FeederParams } from "@/pnp-lib/pick_and_put_lib";
 import {
 	DeleteOutlined,
 	EllipsisOutlined,
@@ -11,10 +11,11 @@ import {
 	TagOutlined,
 } from "@ant-design/icons";
 import { Button, Dropdown, List, Space } from "antd";
-import { ItemType } from "antd/es/menu/interface";
-import { MessageInstance } from "antd/es/message/interface";
+import type { ItemType } from "antd/es/menu/interface";
+import type { MessageInstance } from "antd/es/message/interface";
 import useMessage from "antd/es/message/useMessage";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import React, { useContext, useMemo } from "react";
 
 const IconText = ({ icon, text }: { icon: React.FC; text: string }) => (
@@ -29,16 +30,29 @@ function ComponentItem(props: {
 	db: DatabaseContext;
 	msg: MessageInstance;
 }): React.ReactNode {
+	const router = useRouter();
 	const { item, db, msg } = props;
 	const actions: React.ReactNode[] = [];
 
 	const items: ItemType[] = [
 		{
+			key: "params",
+			label: "Create Feeder Params",
+			icon: <SlidersOutlined />,
+			disabled: !!item.feeder_param_id,
+			onClick: () => {
+				const params = db.paramCreate();
+				db.compSetParamId(item.id, params.id);
+				msg.success(`Created & Connected feeder params`);
+				router.push(`/feeder-params/${params.id}`);
+			},
+		},
+		{
 			key: "remove",
 			label: "Remove",
 			icon: <DeleteOutlined />,
 			onClick: () => {
-				db.remove_component(item.id);
+				db.compRemove(item.id);
 				msg.success(`Removed component ${item.name}`);
 			},
 		},
@@ -79,7 +93,7 @@ function ComponentItem(props: {
 export default function TestingPage() {
 	const [msg, ConsumeContext] = useMessage();
 	const db = useContext(CompDbContext);
-	const items = useMemo(() => db.get_components(), [db]);
+	const items = useMemo(() => db.compGetAll(), [db]);
 
 	return (
 		<div className="grid max-w-6xl mx-auto">

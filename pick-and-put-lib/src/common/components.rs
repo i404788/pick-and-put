@@ -10,7 +10,7 @@ pub struct Component {
   pub description: Option<String>,
   pub value: Option<String>,
 
-  pub feeder_param_id: Option<String>,
+  pub feeder_param_id: Option<u32>,
   pub kicad_footprint: Option<String>,
 
   /// This is the ID of the feeder that this component is expected to be in.

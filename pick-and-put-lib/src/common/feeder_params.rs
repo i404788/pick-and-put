@@ -4,7 +4,7 @@ use wasm_bindgen::prelude::*;
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen(getter_with_clone))]
 pub struct FeederParams {
-  pub id: String,
+  pub id: u32,
 
   // TODO: What is z-size?
   pub z_size: Option<f64>,
@@ -23,7 +23,7 @@ pub struct FeederParams {
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
 impl FeederParams {
   #[cfg_attr(feature = "wasm", wasm_bindgen(constructor))]
-  pub fn new(id: String) -> Self {
+  pub fn new(id: u32) -> Self {
     Self {
       id,
       ..Default::default()

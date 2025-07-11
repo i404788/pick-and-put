@@ -101,14 +101,14 @@ export default function TestingPage() {
 	];
 
 	function exists(id: string) {
-		return db.exists_component(id);
+		return db.compExists(id);
 	}
 
 	function submitImport() {
 		const filtered = components?.filter((comp) => !exists(comp.id));
 		for (const component of filtered ?? []) {
 			if (exists(component.id)) continue;
-			db.put_component(component);
+			db.compPut(component);
 		}
 
 		$msg.success(`${filtered?.length} components imported`);

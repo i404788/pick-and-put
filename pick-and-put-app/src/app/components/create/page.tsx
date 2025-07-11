@@ -2,16 +2,7 @@
 
 import { CompDbContext } from "@/components/layouts/context-provider";
 import { Component } from "@/pnp-lib/pick_and_put_lib";
-import {
-	Button,
-	Card,
-	Collapse,
-	type CollapseProps,
-	Form,
-	FormProps,
-	Input,
-	Table,
-} from "antd";
+import { Button, Card, Form, type FormProps, Input } from "antd";
 import FormItem from "antd/es/form/FormItem";
 import { useContext } from "react";
 
@@ -26,7 +17,7 @@ export default function TestingPage() {
 
 	const submit: FormProps<ComponentForm>["onFinish"] = (value) => {
 		const component = new Component(value.id, value.name);
-		db.put_component(component);
+		db.compPut(component);
 	};
 
 	return (
