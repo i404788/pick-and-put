@@ -10,7 +10,12 @@ export default function TestingPage() {
 	const ws = useContext(WsContext);
 
 	ws.useEffect((msg) => {
-		console.log("Received message:", msg);
+		if (msg.type === "Errored") {
+			const error = msg.intoErrored();
+			console.error("Received error:", error.message);
+		} else {
+			console.log(`Received ${msg.type}:`, msg.toJSON());
+		}
 	});
 
 	return (

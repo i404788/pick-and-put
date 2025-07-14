@@ -8,13 +8,13 @@ mod program;
 pub use movement::initialize as movement_initialize;
 pub use nozzle::initialize as nozzle_initialize;
 
-use std::{collections::BTreeMap, ops::Deref, time::Duration};
+use std::{collections::BTreeMap, time::Duration};
 
 use log::debug;
 use pick_and_put_lib::{
-  MaybeTag, PnpError,
+  PnpError,
   messages::{CapturedImage, CapturedNozzles, Errored},
-  requests::{HeadMoveTo, NozzleAction, NozzleMoveTo, Request},
+  requests::{HeadMoveTo, NozzleAction, NozzleMoveTo, ReqInner, Request},
 };
 use tokio::time::sleep;
 
@@ -23,50 +23,47 @@ use crate::{
   offsets::{BACK_CAM_POS, nozzle_offset_x},
 };
 
-pub async fn execute_command(
-  ws: &mut SimpleWs<'_>,
-  req: &MaybeTag<Request>,
-) -> Result<(), PnpError> {
+pub async fn execute_command(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(), PnpError> {
   debug!("Executing command: {req:?}");
 
-  match req.deref() {
-    Request::ConveyorMove(cmd) => {
+  match req.inner() {
+    ReqInner::ConveyorMove(cmd) => {
       let resp = conveyor::conveyor_move(cmd).await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::ConveyorSetTrackSize(cmd) => {
+    ReqInner::ConveyorSetTrackSize(cmd) => {
       let resp = conveyor::conveyor_set_track_size(cmd).await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::ConveyorAction(cmd) => {
+    ReqInner::ConveyorAction(cmd) => {
       let resp = conveyor::conveyor_action(cmd).await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::NozzleGetStatus(_cmd) => {
+    ReqInner::NozzleGetStatus(_cmd) => {
       let resp = nozzle::get_status().await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::NozzleRotate(cmd) => {
+    ReqInner::NozzleRotate(cmd) => {
       let resp = nozzle::rotate(cmd).await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::NozzleAction(cmd) => {
+    ReqInner::NozzleAction(cmd) => {
       let resp = nozzle::action(cmd).await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::NozzleMoveTo(cmd) => {
+    ReqInner::NozzleMoveTo(cmd) => {
       let resp = nozzle::move_to_wait(cmd).await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::FeederAction(cmd) => {
+    ReqInner::FeederAction(cmd) => {
       feeder::feeder_action(cmd).await?;
     }
-    Request::CameraCapture(args) => {
+    ReqInner::CameraCapture(args) => {
       let image = camera::capture_image(args).await?;
       let image: CapturedImage = image.try_into()?;
       ws.respond_to(req, image).await?;
     }
-    Request::CameraCaptureAllNozzles(args) => {
+    ReqInner::CameraCaptureAllNozzles(args) => {
       let start_x = nozzle_offset_x(BACK_CAM_POS.0, 1)?;
       let end_x = nozzle_offset_x(BACK_CAM_POS.0, 8)?;
 
@@ -103,10 +100,10 @@ pub async fn execute_command(
       ws.respond_to(req, CapturedNozzles::new(map)).await?
     }
 
-    Request::CameraCaptureFeeder(_camera_capture_feeder) => todo!(),
-    Request::CameraCaptureAllFeederQr(_camera_capture_all_feeder_qr) => todo!(),
+    ReqInner::CameraCaptureFeeder(_camera_capture_feeder) => todo!(),
+    ReqInner::CameraCaptureAllFeederQr(_camera_capture_all_feeder_qr) => todo!(),
 
-    Request::HeadMoveTo(HeadMoveTo {
+    ReqInner::HeadMoveTo(HeadMoveTo {
       x,
       y,
       speed,
@@ -116,7 +113,7 @@ pub async fn execute_command(
       let position = movement::wait_until_position(*x, *y).await?;
       ws.respond_to(req, position).await?;
     }
-    Request::HeadGetPosition(args) => {
+    ReqInner::HeadGetPosition(args) => {
       if args.initialize {
         movement::initialize().await?;
       }
@@ -124,7 +121,7 @@ pub async fn execute_command(
       let initial_pos = movement::get_position().await?;
       ws.respond_to(req, initial_pos).await?;
     }
-    Request::PickUpFromPosition(args) => {
+    ReqInner::PickUpFromPosition(args) => {
       let transformed_x = nozzle_offset_x(args.x, args.nozzle_id)?;
       let initial_pos = movement::move_to_fast_wait(transformed_x, args.y).await?;
 
@@ -137,36 +134,36 @@ pub async fn execute_command(
 
       ws.respond_to(req, initial_pos).await?;
     }
-    Request::PickUpFromFeeder(_args) => {
+    ReqInner::PickUpFromFeeder(_args) => {
       todo!()
     }
-    Request::PlaceDownAtPosition(_cmd) => {
+    ReqInner::PlaceDownAtPosition(_cmd) => {
       todo!()
     }
-    Request::ActiveProgramSet(program) => {
+    ReqInner::ActiveProgramSet(program) => {
       program::replace_program(program).await?;
       let resp = program::get_status().await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::ActiveProgramGetStatus(..) => {
+    ReqInner::ActiveProgramGetStatus(..) => {
       let resp = program::get_status().await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::ActiveProgramGetSteps(..) => {
+    ReqInner::ActiveProgramGetSteps(..) => {
       let resp = program::get_steps().await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::ActiveProgramToStep(arg) => {
+    ReqInner::ActiveProgramToStep(arg) => {
       program::set_current_step(arg.step).await?;
       let resp = program::get_status().await?;
       ws.respond_to(req, resp).await?;
     }
-    Request::ActiveProgramStart(_cmd) => {
+    ReqInner::ActiveProgramStart(_cmd) => {
       program::set_paused(false).await?;
       program::program_run(ws, req).await?;
     }
-    Request::ActiveProgramPause(..) => todo!(),
-    Request::ActiveProgramStepOnce(..) => {
+    ReqInner::ActiveProgramPause(..) => todo!(),
+    ReqInner::ActiveProgramStepOnce(..) => {
       program::set_paused(false).await?;
       program::program_step_once(ws, req).await?;
       program::set_paused(true).await?;

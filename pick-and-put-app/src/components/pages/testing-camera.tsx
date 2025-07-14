@@ -6,7 +6,8 @@ import {
 	CameraCaptureAllNozzles,
 	CameraSide,
 } from "@/pnp-lib/pick_and_put_lib";
-import { Button, Card, Radio } from "antd";
+import { Button, Card, Image, Radio } from "antd";
+import InternalPreviewGroup from "antd/es/image/PreviewGroup";
 import { useState } from "react";
 
 export function TestingCamera({ ws }: { ws: WebSocketService }) {
@@ -25,9 +26,9 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 		try {
 			$loading(true);
 			const resp = await ws.sendRecv(CameraCapture.flash(side));
+			const image = resp.intoCapturedImage();
 
-			if (resp.type !== "CapturedImage") return void console.error(resp);
-			setUrls([resp.png.absolute_path.split("/public/")[1]]);
+			setUrls([image.public_path]);
 		} finally {
 			$loading(false);
 		}
@@ -39,8 +40,10 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 				CameraCapture.flash(CameraSide.Back),
 			);
 			const resp = await ws.sendRecv(arg);
-			if (resp.type !== "CapturedNozzles") return void console.error(resp);
-			setUrls(resp.png.absolute_path.split("/public/")[1]);
+			const image = resp.intoCapturedNozzles();
+			const files = image.all_nozzles();
+
+			setUrls(files.map((file) => file.public_path));
 		} finally {
 			$loading(false);
 		}
@@ -76,15 +79,18 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 					Capture all
 				</Button>
 
-				{urls && (
-					<div className="flex justify-center">
-						<img
-							src={urls}
-							alt="Captured"
-							className="max-w-full max-h-[60vh] object-contain"
-						/>
-					</div>
-				)}
+				<div className="flex justify-center gap-1">
+					<InternalPreviewGroup>
+						{urls?.map((url, index) => (
+							<Image
+								key={url}
+								src={url}
+								alt={`Captured nozzle ${index + 1}`}
+								className="aspect-square bg-red-100 flex-1 object-contain"
+							/>
+						))}
+					</InternalPreviewGroup>
+				</div>
 			</div>
 		</Card>
 	);

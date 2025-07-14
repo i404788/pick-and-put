@@ -1,3 +1,6 @@
+#[cfg(feature = "wasm")]
+use wasm_bindgen::prelude::*;
+
 mod pickup;
 pub use pickup::*;
 
@@ -25,13 +28,11 @@ pub use camera::*;
 mod program;
 pub use program::*;
 
-#[cfg(feature = "wasm")]
-use wasm_bindgen::prelude::*;
-
 use crate::{create_enum_from, impl_serialize};
 
 create_enum_from!(
-  enum Request;
+  struct Request;
+  enum ReqInner;
 
   ActiveProgramSet,
   ActiveProgramGetSteps,

@@ -12,11 +12,13 @@ pub struct NozzlePos {
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-pub struct NozzleStatus(BTreeMap<u8, NozzlePos>);
+pub struct NozzleStatus {
+  nozzles: BTreeMap<u8, NozzlePos>,
+}
 
 impl NozzleStatus {
-  pub fn new(map: BTreeMap<u8, NozzlePos>) -> Self {
-    Self(map)
+  pub fn new(nozzles: BTreeMap<u8, NozzlePos>) -> Self {
+    Self { nozzles }
   }
 }
 
@@ -24,6 +26,11 @@ impl NozzleStatus {
 impl NozzleStatus {
   #[cfg_attr(feature = "wasm", wasm_bindgen)]
   pub fn get_nozzle(&self, id: u8) -> NozzlePos {
-    self.0.get(&id).expect("Invalid nozzle id").clone()
+    self.nozzles.get(&id).expect("Invalid nozzle id").clone()
+  }
+
+  #[cfg_attr(feature = "wasm", wasm_bindgen)]
+  pub fn all_nozzles(&self) -> Vec<NozzlePos> {
+    self.nozzles.clone().into_values().collect()
   }
 }

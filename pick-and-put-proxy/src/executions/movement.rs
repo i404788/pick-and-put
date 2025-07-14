@@ -28,6 +28,7 @@ pub async fn wait_until_position(x: f32, y: f32) -> Result<HeadPosition, PnpErro
       && msg.current_y <= y + 3.0
     {
       debug!("Reached position: {}, {}", msg.current_x, msg.current_y);
+      sleep(Duration::from_millis(100)).await;
       return Ok(msg);
     }
   }

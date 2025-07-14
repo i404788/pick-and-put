@@ -1,8 +1,8 @@
 use log::warn;
 use pick_and_put_lib::{
-  MaybeTag, PnpError,
+  PnpError,
   messages::{ActiveProgramErrored, ActiveProgramStatus, ActiveProgramSteps},
-  requests::{ActiveProgramSet, Request},
+  requests::{ActiveProgramSet, ReqInner, Request},
 };
 use tokio::sync::{MappedMutexGuard, MutexGuard};
 
@@ -86,7 +86,7 @@ pub async fn get_steps() -> Result<ActiveProgramSteps, PnpError> {
   )
 }
 
-pub async fn program_run(ws: &mut SimpleWs<'_>, req: &MaybeTag<Request>) -> Result<(), PnpError> {
+pub async fn program_run(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(), PnpError> {
   *RUNNING.blocking_lock() = true;
   loop {
     if get_program().await?.paused {
@@ -103,10 +103,7 @@ pub async fn program_run(ws: &mut SimpleWs<'_>, req: &MaybeTag<Request>) -> Resu
   Ok(())
 }
 
-pub async fn program_step_once(
-  ws: &mut SimpleWs<'_>,
-  req: &MaybeTag<Request>,
-) -> Result<(), PnpError> {
+pub async fn program_step_once(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(), PnpError> {
   *RUNNING.blocking_lock() = true;
   let result = Box::pin(program_step_once_impl(ws, req)).await;
   *RUNNING.blocking_lock() = false;
@@ -114,10 +111,7 @@ pub async fn program_step_once(
   result
 }
 
-async fn program_step_once_impl(
-  ws: &mut SimpleWs<'_>,
-  req: &MaybeTag<Request>,
-) -> Result<(), PnpError> {
+async fn program_step_once_impl(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(), PnpError> {
   let step = {
     let program = get_program().await?;
 
@@ -132,14 +126,14 @@ async fn program_step_once_impl(
     };
 
     if matches!(
-      step,
-      Request::ActiveProgramGetStatus(_)
-        | Request::ActiveProgramGetSteps(_)
-        | Request::ActiveProgramPause(_)
-        | Request::ActiveProgramSet(_)
-        | Request::ActiveProgramStart(_)
-        | Request::ActiveProgramStepOnce(_)
-        | Request::ActiveProgramToStep(_)
+      step.inner(),
+      ReqInner::ActiveProgramGetStatus(_)
+        | ReqInner::ActiveProgramGetSteps(_)
+        | ReqInner::ActiveProgramPause(_)
+        | ReqInner::ActiveProgramSet(_)
+        | ReqInner::ActiveProgramStart(_)
+        | ReqInner::ActiveProgramStepOnce(_)
+        | ReqInner::ActiveProgramToStep(_)
     ) {
       warn!("Program control request inside active program. Ignoring.");
       return Ok(());
@@ -148,7 +142,7 @@ async fn program_step_once_impl(
     step.clone()
   };
 
-  match super::execute_command(ws, &MaybeTag::new_same_as(req, step)).await {
+  match super::execute_command(ws, &step.same_tag(req.tag())).await {
     Ok(()) => {
       let mut program = get_program().await?;
       program.current_step += 1;

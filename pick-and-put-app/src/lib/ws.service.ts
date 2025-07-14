@@ -1,4 +1,4 @@
-import { deserializeMessage, MaybeTag, Message } from '@/pnp-lib/pick_and_put_lib';
+import { deserializeMessage, Message } from '@/pnp-lib/pick_and_put_lib';
 import { useEffect as ReactUseEffect } from 'react';
 
 const WS_URL = 'ws://192.168.3.168:8000'; // Update this URL as needed
@@ -10,7 +10,7 @@ export interface WsServiceEvent {
 export class WebSocketService {
   private $websocket: WebSocket | null = null as any;
 
-  private $listenMessage: Array<(msg: MaybeTag<Message>) => void> = [];
+  private $listenMessage: Array<(msg: Message) => void> = [];
   private $listenInternal: Array<(msg: WsServiceEvent) => void> = [];
 
   private $internalEvent(event: WsServiceEvent) {
@@ -30,7 +30,7 @@ export class WebSocketService {
       }
   
       const data = new Uint8Array(event.data);
-      const message: MaybeTag<Message> = deserializeMessage(data);
+      const message: Message = deserializeMessage(data);
       this.$listenMessage.forEach(on => on(message));
     };
 
@@ -56,7 +56,6 @@ export class WebSocketService {
       throw new Error('WebSocket is not open. Cannot send data.');
     }
 
-    this.$websocket.send(data.serialize());
   }
 
   public sendRecv<T extends  { serializeTagged(id: number): Uint8Array<ArrayBufferLike> }>(data: T): Promise<Message> {
@@ -69,15 +68,12 @@ export class WebSocketService {
     const timeout = setTimeout(() => {
       promise.reject(new Error(`Timeout waiting for response with tag ${tag}`));
     }, 5000);
-    const unsubscribe = this.listen((msg: MaybeTag<Message>) => {
-      if (msg.type !== 'Tagged') {
-        return;
-      }
+    const unsubscribe = this.listen((msg: Message) => {
       if (msg.tag !== tag) {
         return;
       }
 
-      promise.resolve(msg.inner);
+      promise.resolve(msg);
     });
 
     this.$websocket.send(data.serializeTagged(tag));
@@ -87,7 +83,7 @@ export class WebSocketService {
     })
   }
 
-  public listen(on: (msg: MaybeTag<Message>) => void): () => void {
+  public listen(on: (msg: Message) => void): () => void {
     this.$listenMessage.push(on);
     return () => {
       this.$listenMessage = this.$listenMessage.filter(listener => listener !== on);
@@ -101,7 +97,7 @@ export class WebSocketService {
     };
   }
 
-  public useEffect(on: (msg: MaybeTag<Message>) => void) {
+  public useEffect(on: (msg: Message) => void) {
     ReactUseEffect(() => {
       const unsubscribe = this.listen(on);
       return unsubscribe;

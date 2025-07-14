@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use futures_util::SinkExt;
-use pick_and_put_lib::{MaybeTag, PnpError, messages::Message};
+use pick_and_put_lib::{PnpError, messages::Message, requests::Request};
 use tokio::{
   net::{TcpStream, ToSocketAddrs, UdpSocket},
   time::timeout,
@@ -78,14 +78,22 @@ impl SimpleUdp {
 pub struct SimpleWs<'a>(pub &'a mut WebSocketStream<TcpStream>);
 
 impl SimpleWs<'_> {
-  pub async fn respond_to<T>(
+  pub async fn send_all(&mut self, resp: impl Into<Message>) -> Result<(), PnpError> {
+    let message = into_message(&resp.into())?;
+
+    self
+      .0
+      .send(message)
+      .await
+      .map_err(|e| PnpError::Tungstenite(e.to_string()))?;
+    Ok(())
+  }
+  pub async fn respond_to(
     &mut self,
-    req: &MaybeTag<T>,
+    req: &Request,
     resp: impl Into<Message>,
   ) -> Result<(), PnpError> {
-    let response: Message = resp.into();
-    let tagged = MaybeTag::new_same_as(req, response);
-    let message = into_message(&tagged)?;
+    let message = into_message(&resp.into().same_tag(req.tag()))?;
 
     self
       .0

@@ -3,7 +3,10 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite};
 
 use pick_and_put_lib::{
-  MaybeTag, PnpError, messages::Message, requests::Request, utils::serialize_request_tagged,
+  PnpError,
+  messages::{Message, MsgInner},
+  requests::Request,
+  utils::serialize_request_tagged,
 };
 
 pub struct TagFilteredWs {
@@ -41,7 +44,7 @@ impl TagFilteredWs {
     Ok(())
   }
 
-  pub async fn send_recv(&mut self, request: impl Into<Request>) -> Result<Message, PnpError> {
+  pub async fn send_recv(&mut self, request: impl Into<Request>) -> Result<MsgInner, PnpError> {
     let unique_tag = self.tag.wrapping_mul(self.counter);
     self.counter = self.counter.wrapping_add(1);
 
@@ -56,7 +59,7 @@ impl TagFilteredWs {
     self.next_tagged(unique_tag).await
   }
 
-  pub async fn next_any(&mut self) -> Result<MaybeTag<Message>, PnpError> {
+  pub async fn next_any(&mut self) -> Result<Message, PnpError> {
     let resp = self
       .ws
       .next()
@@ -80,17 +83,17 @@ impl TagFilteredWs {
     Ok(msg)
   }
 
-  pub async fn next_tagged(&mut self, tag: u32) -> Result<Message, PnpError> {
+  pub async fn next_tagged(&mut self, tag: u32) -> Result<MsgInner, PnpError> {
     loop {
       let msg = self.next_any().await?;
 
-      if msg.is_tagged_with(tag) {
+      if msg.tag() == Some(tag) {
         return Ok(msg.into_inner());
       }
     }
   }
 
-  pub async fn next(&mut self) -> Result<Message, PnpError> {
+  pub async fn next(&mut self) -> Result<MsgInner, PnpError> {
     self.next_tagged(self.tag).await
   }
 }

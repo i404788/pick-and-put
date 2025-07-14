@@ -15,11 +15,14 @@ pub struct PngFile {
 }
 
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-pub fn get_public_path(img: &PngFile) -> String {
-  img
-    .absolute_path
-    .split("/public/")
-    .nth(1)
-    .unwrap()
-    .to_string()
+impl PngFile {
+  #[cfg_attr(feature = "wasm", wasm_bindgen(getter))]
+  pub fn public_path(&self) -> String {
+    self
+      .absolute_path
+      .split("/public/")
+      .nth(1)
+      .unwrap()
+      .to_string()
+  }
 }

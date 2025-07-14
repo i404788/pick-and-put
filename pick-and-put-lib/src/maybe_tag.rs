@@ -1,33 +1,34 @@
+#[cfg(feature = "wasm")]
+use wasm_bindgen::prelude::*;
+
 use std::{
   fmt::{Debug, Display},
   ops::Deref,
 };
 
 #[derive(serde::Deserialize, serde::Serialize)]
-#[serde(tag = "type")]
-#[cfg_attr(
-  feature = "wasm",
-  derive(tsify::Tsify),
-  tsify(into_wasm_abi, from_wasm_abi)
-)]
-pub enum MaybeTag<T> {
-  Tagged { tag: u32, inner: T },
-  Untagged { inner: T },
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+pub struct MaybeTag<T> {
+  pub tag: Option<u32>,
+  pub inner: T,
 }
 
 impl<T> MaybeTag<T> {
   pub fn tagged(tag: u32, inner: T) -> Self {
-    MaybeTag::Tagged { tag, inner }
+    MaybeTag {
+      tag: Some(tag),
+      inner,
+    }
   }
 
   pub fn untagged(inner: T) -> Self {
-    MaybeTag::Untagged { inner }
+    MaybeTag { tag: None, inner }
   }
 
   pub fn new_same_as<K>(req: &MaybeTag<K>, inner: T) -> Self {
-    match req {
-      MaybeTag::Tagged { tag, .. } => MaybeTag::Tagged { tag: *tag, inner },
-      MaybeTag::Untagged { .. } => MaybeTag::Untagged { inner },
+    Self {
+      tag: req.tag,
+      inner,
     }
   }
 
@@ -40,25 +41,20 @@ impl<T> MaybeTag<T> {
   pub fn is_untagged(&self) -> bool {
     self.tag().is_none()
   }
+
+  #[inline(always)]
   pub fn tag(&self) -> Option<u32> {
-    match self {
-      MaybeTag::Tagged { tag, .. } => Some(*tag),
-      MaybeTag::Untagged { .. } => None,
-    }
+    self.tag
   }
 
+  #[inline(always)]
   pub fn inner(&self) -> &T {
-    match self {
-      MaybeTag::Tagged { inner, .. } => inner,
-      MaybeTag::Untagged { inner } => inner,
-    }
+    &self.inner
   }
 
+  #[inline(always)]
   pub fn into_inner(self) -> T {
-    match self {
-      MaybeTag::Tagged { inner, .. } => inner,
-      MaybeTag::Untagged { inner } => inner,
-    }
+    self.inner
   }
 }
 

@@ -1,7 +1,7 @@
-mod captured_image;
-
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;
+
+mod captured_image;
 
 pub use captured_image::*;
 
@@ -23,7 +23,9 @@ pub use program::*;
 use crate::create_enum_from;
 
 create_enum_from!(
-  enum Message;
+  struct Message;
+  enum MsgInner;
+
   HeadPosition,
   NozzleStatus,
   ConveyorStatus,
@@ -36,14 +38,3 @@ create_enum_from!(
   CapturedNozzles,
   Errored
 );
-
-#[cfg_attr(feature = "wasm", wasm_bindgen)]
-impl Message {
-  #[cfg_attr(feature = "wasm", wasm_bindgen)]
-  pub fn into_image(self) -> CapturedImage {
-    match self {
-      Self::CapturedImage(img) => img,
-      _ => panic!("Not an img"),
-    }
-  }
-}
