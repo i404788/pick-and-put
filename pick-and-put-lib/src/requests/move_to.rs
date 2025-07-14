@@ -23,16 +23,8 @@ impl HeadMoveTo {
     self
   }
 
-  pub fn new_feeder(feeder_id: u32) -> Self {
-    //
-    // This is a placeholder implementation. The actual logic to determine the position
-    // based on the feeder ID should be implemented here.
-    Self {
-      x: 0.0, // Replace with actual logic to get feeder X position
-      y: 0.0, // Replace with actual logic to get feeder Y position
-      speed: 150.0,
-      acceleration: 1500.0,
-    }
+  pub fn new_feeder(_feeder_id: u32) -> Self {
+    todo!("Who is responsible for determining the position of the feeder?");
   }
 }
 

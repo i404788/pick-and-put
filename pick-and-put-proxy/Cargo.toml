@@ -21,5 +21,6 @@ socket2 = "0.5.10"
 
 png = "0.17.16"
 imageproc = "0.25.0"
+uuid = { version = "1.17.0", features = ["v4"] }
 
 # TODO: Use deku for parsing and writing

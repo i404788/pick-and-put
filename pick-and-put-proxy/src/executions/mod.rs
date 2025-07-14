@@ -16,7 +16,7 @@ use pick_and_put_lib::{
   messages::{CapturedImage, Errored},
   requests::{HeadMoveTo, NozzleAction, NozzleMoveTo, Request},
 };
-use tokio::{fs, time::sleep};
+use tokio::time::sleep;
 
 use crate::{
   RawImage, SimpleWs,
@@ -63,9 +63,7 @@ pub async fn execute_command(
     }
     Request::CameraCapture(args) => {
       let image = camera::capture_image(args).await?;
-      let image: CapturedImage = image.into();
-      fs::write("./outf.png", &image.png).await.unwrap();
-
+      let image: CapturedImage = image.try_into()?;
       ws.respond_to(req, image).await?;
     }
     Request::CameraCaptureAllNozzles(args) => {
@@ -90,7 +88,7 @@ pub async fn execute_command(
       for (index, result) in images.into_iter().enumerate() {
         match result {
           Ok(img) => {
-            let mut image: CapturedImage = img.into();
+            let mut image: CapturedImage = img.try_into()?;
             image.nozzle_id = Some(index as u8 + 1);
             ws.respond_to(req, image).await?;
           }
@@ -102,8 +100,8 @@ pub async fn execute_command(
       }
     }
 
-    Request::CameraCaptureFeeder(camera_capture_feeder) => todo!(),
-    Request::CameraCaptureAllFeederQr(camera_capture_all_feeder_qr) => todo!(),
+    Request::CameraCaptureFeeder(_camera_capture_feeder) => todo!(),
+    Request::CameraCaptureAllFeederQr(_camera_capture_all_feeder_qr) => todo!(),
 
     Request::HeadMoveTo(HeadMoveTo {
       x,
