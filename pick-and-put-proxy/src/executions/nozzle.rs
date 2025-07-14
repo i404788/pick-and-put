@@ -163,7 +163,7 @@ fn nozzle_status_from_bytes(bytes: &[u8]) -> Result<NozzleStatus, PnpError> {
   map.insert(7, new_pos_from(bytes, 26, 58)?);
   map.insert(8, new_pos_from(bytes, 28, 60)?);
 
-  Ok(NozzleStatus(map))
+  Ok(NozzleStatus::new(map))
 }
 
 fn new_pos_from(bytes: &[u8], target: usize, actual: usize) -> Result<NozzlePos, PnpError> {

@@ -4,7 +4,7 @@ use wasm_bindgen::prelude::*;
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen(getter_with_clone))]
 pub struct ActiveProgramSteps {
-  // pub steps: Vec<Request>,
+  pub steps: Vec<crate::requests::Request>,
 }
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]

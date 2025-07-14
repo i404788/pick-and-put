@@ -27,8 +27,7 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 			const resp = await ws.sendRecv(CameraCapture.flash(side));
 
 			if (resp.type !== "CapturedImage") return void console.error(resp);
-
-			setUrls(resp.png.absolute_path.split("/public/")[1]);
+			setUrls([resp.png.absolute_path.split("/public/")[1]]);
 		} finally {
 			$loading(false);
 		}
@@ -40,10 +39,7 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 				CameraCapture.flash(CameraSide.Back),
 			);
 			const resp = await ws.sendRecv(arg);
-
-			if (resp.type !== "CapturedImage") return void console.error(resp);
-
-			const urls = resp;
+			if (resp.type !== "CapturedNozzles") return void console.error(resp);
 			setUrls(resp.png.absolute_path.split("/public/")[1]);
 		} finally {
 			$loading(false);

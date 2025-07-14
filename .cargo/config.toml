@@ -3,3 +3,4 @@
 # WEBSOCKET_URI = "ws://192.168.3.199:8000"
 WEBSOCKET_URI = "ws://192.168.3.168:8000"
 RUST_LOG = 'info'
+PUBLIC_PATH = "/home/ryan/pick-and-put/pick-and-put-app/public/images"

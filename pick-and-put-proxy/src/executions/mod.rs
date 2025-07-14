@@ -8,7 +8,7 @@ mod program;
 pub use movement::initialize as movement_initialize;
 pub use nozzle::initialize as nozzle_initialize;
 
-use std::{ops::Deref, time::Duration};
+use std::{collections::BTreeMap, ops::Deref, time::Duration};
 
 use log::debug;
 use pick_and_put_lib::{
@@ -87,11 +87,11 @@ pub async fn execute_command(
         nozzle::move_to(&NozzleMoveTo::up(id)).await?;
       }
 
-      let mut resp = CapturedNozzles::default();
+      let mut map = BTreeMap::new();
       for (index, result) in images.into_iter().enumerate() {
         match result {
           Ok(img) => {
-            resp.0.insert(index as u8 + 1, img.try_into()?);
+            map.insert(index as u8 + 1, img.try_into()?);
           }
           Err(e) => {
             log::error!("Error capturing image for nozzle {index}: {e:?}");
@@ -100,7 +100,7 @@ pub async fn execute_command(
         }
       }
 
-      ws.respond_to(req, resp).await?
+      ws.respond_to(req, CapturedNozzles::new(map)).await?
     }
 
     Request::CameraCaptureFeeder(_camera_capture_feeder) => todo!(),

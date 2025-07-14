@@ -95,7 +95,9 @@ impl TryFrom<RawImage> for CapturedImage {
   type Error = PnpError;
 
   fn try_from(val: RawImage) -> Result<CapturedImage, PnpError> {
-    Ok(CapturedImage(val.try_into()?))
+    Ok(CapturedImage {
+      png: val.try_into()?,
+    })
   }
 }
 
