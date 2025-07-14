@@ -22,6 +22,18 @@ impl HeadMoveTo {
     self.speed = speed;
     self
   }
+
+  pub fn new_feeder(feeder_id: u32) -> Self {
+    //
+    // This is a placeholder implementation. The actual logic to determine the position
+    // based on the feeder ID should be implemented here.
+    Self {
+      x: 0.0, // Replace with actual logic to get feeder X position
+      y: 0.0, // Replace with actual logic to get feeder Y position
+      speed: 150.0,
+      acceleration: 1500.0,
+    }
+  }
 }
 
 impl Default for HeadMoveTo {

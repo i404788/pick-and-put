@@ -1,6 +1,7 @@
 "use client";
+import { saveImage } from "@/lib/image.server";
 import { WebSocketService } from "@/lib/ws.service";
-import { CameraSide, NozzleAction } from "@/pnp-lib/pick_and_put_lib";
+import { CameraCapture, CameraSide } from "@/pnp-lib/pick_and_put_lib";
 import { Button, Card, Radio } from "antd";
 import { useState } from "react";
 
@@ -13,9 +14,14 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 		{ label: "Right", value: CameraSide.Right },
 	];
 
-	function capture() {
-		const resp = ws.sendRecv(NozzleAction.suck_start(side));
-		console.log(resp);
+	const [png, setPng] = useState<string>();
+
+	async function capture() {
+		const resp = await ws.sendRecv(CameraCapture.flash(side));
+		if (resp.type !== "CapturedImage") return void console.error(resp);
+
+		const { path } = await saveImage(resp.png, "temp");
+		setPng(path);
 	}
 
 	return (
@@ -34,6 +40,16 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 					Capture image
 				</Button>
 			</div>
+
+			{png && (
+				<div className="flex justify-center">
+					<img
+						src={png}
+						alt="Captured"
+						className="max-w-full max-h-[60vh] object-contain"
+					/>
+				</div>
+			)}
 		</Card>
 	);
 }

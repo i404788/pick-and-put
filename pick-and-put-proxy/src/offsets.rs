@@ -13,3 +13,9 @@ pub fn nozzle_offset_x(x: f32, nozzle_id: u8) -> Result<f32, PnpError> {
 }
 
 pub const BACK_CAM_POS: (f32, f32) = (300.0, 515.0);
+
+pub fn feeder_offset_x(x: f32, feeder_id: u32) -> f32 {
+  // This is a placeholder implementation. The actual logic to determine the position
+  // based on the feeder ID should be implemented here.
+  x + (feeder_id as f32 * 10.0) // Example offset logic
+}

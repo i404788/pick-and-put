@@ -12,6 +12,10 @@ pub struct Component {
   pub feeder_param_id: Option<u32>,
   pub kicad_footprint: Option<String>,
 
+  /// Tested nozzle types for this component.
+  /// If none are specified, the component is compatible with all nozzle types.
+  pub nozzle_type_ids: Option<Vec<String>>,
+
   /// This is the ID of the feeder that this component is expected to be in.
   /// Only if the component was in the feeder last time it was used.
   pub expected_in_feeder_id: Option<u32>,

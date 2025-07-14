@@ -1,14 +1,18 @@
 import { deserializeMessage, MaybeTag, Message } from '@/pnp-lib/pick_and_put_lib';
 import { useEffect as ReactUseEffect } from 'react';
 
-const WS_URL = 'ws://192.168.185:8000'; // Update this URL as needed
+const WS_URL = 'ws://192.168.3.168:8000'; // Update this URL as needed
 
 export class WebSocketService {
   private $websocket: WebSocket | null = null as any;
-  private $listeners: Array<(msg: MaybeTag<Message>) => void> = [];
+
+  private $listenMessage: Array<(msg: MaybeTag<Message>) => void> = [];
+  private $listenErrors: Array<(msg: Event) => void> = [];
+
   
   public initialize() {
     this.$websocket = new WebSocket(WS_URL);
+    console.log('Initializing WebSocket connection to', WS_URL);
     this.$websocket.binaryType = 'arraybuffer'
     this.$websocket.onmessage = (event) => {
       if (!(event.data instanceof ArrayBuffer)) {
@@ -17,7 +21,7 @@ export class WebSocketService {
   
       const data = new Uint8Array(event.data);
       const message: MaybeTag<Message> = deserializeMessage(data);
-      this.$listeners.forEach(on => on(message));
+      this.$listenMessage.forEach(on => on(message));
     };
     this.$websocket.onopen = () => {
       console.log('WebSocket connection established');
@@ -25,6 +29,7 @@ export class WebSocketService {
 
     this.$websocket.onerror = (error) => {
       console.error('WebSocket error:', error);
+      this.$listenErrors.forEach(on => on(error));
     };
 
     this.$websocket.onclose = async () => {
@@ -71,9 +76,16 @@ export class WebSocketService {
   }
 
   public listen(on: (msg: MaybeTag<Message>) => void): () => void {
-    this.$listeners.push(on);
+    this.$listenMessage.push(on);
     return () => {
-      this.$listeners = this.$listeners.filter(listener => listener !== on);
+      this.$listenMessage = this.$listenMessage.filter(listener => listener !== on);
+    };
+  }
+
+  public listenErrors(on: (msg: Event) => void): () => void {
+    this.$listenErrors.push(on);
+    return () => {
+      this.$listenErrors = this.$listenErrors.filter(listener => listener !== on);
     };
   }
 
