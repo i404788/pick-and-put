@@ -23,6 +23,9 @@ pub enum PnpError {
   #[error("Unexpected: {0}")]
   UnexpectedError(String),
 
+  #[error("Png conversion: {0}")]
+  PngConversion(String),
+
   #[error("Bad request: {0}")]
   BadRequest(String),
 

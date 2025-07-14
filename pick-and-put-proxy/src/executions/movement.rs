@@ -21,6 +21,7 @@ pub async fn wait_until_position(x: f32, y: f32) -> Result<HeadPosition, PnpErro
     sleep(Duration::from_millis(100)).await;
     let msg = get_position().await?;
 
+    debug!("Waiting for pos {x}:{y}: {msg}");
     if msg.current_x >= x - 3.0
       && msg.current_x <= x + 3.0
       && msg.current_y >= y - 3.0
@@ -97,15 +98,13 @@ async fn wait_until_still() -> Result<HeadPosition, PnpError> {
 pub async fn initialize() -> Result<(), PnpError> {
   let udp = get_udp_socket(PORT);
 
-  let buff = udp.send_recv(ADDR, &[seq(), 0x64]).await?;
-  println!("Response 0x64 {buff:?}");
-
+  let _buff = udp.send_recv(ADDR, &[seq(), 0x64]).await?;
   udp.send_recv(ADDR, &[seq(), 0x07, 0, 1, 0, 0]).await?;
-  println!("Response 0x07 {buff:?}");
 
   let pos = get_position().await?;
-  if pos.current_x != 0.0 && pos.current_y != 0.0 {
-    println!("Movement already initialized");
+  if pos.current_x.round() != 0.0 && pos.current_y.round() != 0.0 {
+    debug!("Current pos: {pos}");
+    info!("Movement already initialized");
     return Ok(());
   }
 
@@ -139,6 +138,7 @@ pub async fn initialize() -> Result<(), PnpError> {
   let cmd = get_overwrite_position_cmd(seq(), 30.0, 517.0);
   udp.send_to(ADDR, &cmd).await?;
 
+  info!("Movement initialized");
   Ok(())
 }
 

@@ -25,6 +25,9 @@ pub use camera::*;
 mod program;
 pub use program::*;
 
+#[cfg(feature = "wasm")]
+use wasm_bindgen::prelude::*;
+
 use crate::{create_enum_from, impl_serialize};
 
 create_enum_from!(

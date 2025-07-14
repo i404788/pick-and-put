@@ -3,16 +3,26 @@ import { useEffect as ReactUseEffect } from 'react';
 
 const WS_URL = 'ws://192.168.3.168:8000'; // Update this URL as needed
 
+export interface WsServiceEvent {
+  type: 'ws-errored' | 'ws-opened' | 'initializing'
+}
+
 export class WebSocketService {
   private $websocket: WebSocket | null = null as any;
 
   private $listenMessage: Array<(msg: MaybeTag<Message>) => void> = [];
-  private $listenErrors: Array<(msg: Event) => void> = [];
+  private $listenInternal: Array<(msg: WsServiceEvent) => void> = [];
 
+  private $internalEvent(event: WsServiceEvent) {
+    this.$listenInternal.forEach(on => on(event));
+  }
   
   public initialize() {
+    this.$internalEvent({ type: 'initializing' })
+
     this.$websocket = new WebSocket(WS_URL);
-    console.log('Initializing WebSocket connection to', WS_URL);
+    console.info('Initializing WebSocket connection to', WS_URL);
+
     this.$websocket.binaryType = 'arraybuffer'
     this.$websocket.onmessage = (event) => {
       if (!(event.data instanceof ArrayBuffer)) {
@@ -23,17 +33,19 @@ export class WebSocketService {
       const message: MaybeTag<Message> = deserializeMessage(data);
       this.$listenMessage.forEach(on => on(message));
     };
+
     this.$websocket.onopen = () => {
-      console.log('WebSocket connection established');
+      console.info('WebSocket connection established');
+      this.$internalEvent({ type: 'ws-opened' })
     };
 
     this.$websocket.onerror = (error) => {
       console.error('WebSocket error:', error);
-      this.$listenErrors.forEach(on => on(error));
+      this.$internalEvent({ type: 'ws-errored' })
     };
 
     this.$websocket.onclose = async () => {
-      console.log('WebSocket connection closed, attempting to reconnect in 3s...');
+      console.info('WebSocket connection closed, attempting to reconnect in 3s...');
       await new Promise(resolve => setTimeout(resolve, 3000));
       this.initialize();
     };
@@ -82,10 +94,10 @@ export class WebSocketService {
     };
   }
 
-  public listenErrors(on: (msg: Event) => void): () => void {
-    this.$listenErrors.push(on);
+  public listenInternal(on: (msg: WsServiceEvent) => void): () => void {
+    this.$listenInternal.push(on);
     return () => {
-      this.$listenErrors = this.$listenErrors.filter(listener => listener !== on);
+      this.$listenInternal = this.$listenInternal.filter(listener => listener !== on);
     };
   }
 

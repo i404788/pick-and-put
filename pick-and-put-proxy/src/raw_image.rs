@@ -1,10 +1,26 @@
-use std::path::Path;
+use std::{
+  fs,
+  path::{Path, PathBuf},
+  sync::OnceLock,
+};
 
 use imageproc::{
   drawing::draw_line_segment_mut,
   image::{DynamicImage, GrayImage, Rgb, RgbImage},
 };
 use pick_and_put_lib::{PnpError, common::PngFile, messages::CapturedImage};
+
+static PUBLIC_PATH: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn set_public_path(path: impl Into<PathBuf>) {
+  let path = path.into();
+
+  PUBLIC_PATH
+    .set(path.clone())
+    .expect("Public path can only be set once");
+
+  println!("Set public path to: {}", path.display());
+}
 
 pub struct RawImage {
   pub size: usize,
@@ -79,10 +95,7 @@ impl TryFrom<RawImage> for CapturedImage {
   type Error = PnpError;
 
   fn try_from(val: RawImage) -> Result<CapturedImage, PnpError> {
-    Ok(CapturedImage {
-      png: PngFile::try_from(val)?,
-      nozzle_id: None,
-    })
+    Ok(CapturedImage(val.try_into()?))
   }
 }
 
@@ -93,7 +106,17 @@ impl TryFrom<RawImage> for PngFile {
     let png = val.get_png();
     let id = uuid::Uuid::new_v4().to_string();
 
-    PngFile::create(id, &png)
-      .map_err(|e| PnpError::UnexpectedError(format!("Failed to create PngFile: {}", e)))
+    let id = id.into();
+
+    let mut path = PUBLIC_PATH.get().unwrap().clone();
+    path.push(&id);
+    path.set_extension("png");
+
+    fs::write(&path, png).map_err(|e| PnpError::PngConversion(e.to_string()))?;
+
+    Ok(Self {
+      id,
+      absolute_path: path.to_string_lossy().into(),
+    })
   }
 }

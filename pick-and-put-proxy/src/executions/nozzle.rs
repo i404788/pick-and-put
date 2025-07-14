@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use pick_and_put_lib::{
   PnpError,
@@ -152,16 +152,18 @@ fn nozzle_status_from_bytes(bytes: &[u8]) -> Result<NozzleStatus, PnpError> {
     bytes[0]
   );
 
-  Ok(NozzleStatus {
-    nozzle1: new_pos_from(bytes, 14, 46)?,
-    nozzle2: new_pos_from(bytes, 16, 48)?,
-    nozzle3: new_pos_from(bytes, 18, 50)?,
-    nozzle4: new_pos_from(bytes, 20, 52)?,
-    nozzle5: new_pos_from(bytes, 22, 54)?,
-    nozzle6: new_pos_from(bytes, 24, 56)?,
-    nozzle7: new_pos_from(bytes, 26, 58)?,
-    nozzle8: new_pos_from(bytes, 28, 60)?,
-  })
+  let mut map = BTreeMap::new();
+
+  map.insert(1, new_pos_from(bytes, 14, 46)?);
+  map.insert(2, new_pos_from(bytes, 16, 48)?);
+  map.insert(3, new_pos_from(bytes, 18, 50)?);
+  map.insert(4, new_pos_from(bytes, 20, 52)?);
+  map.insert(5, new_pos_from(bytes, 22, 54)?);
+  map.insert(6, new_pos_from(bytes, 24, 56)?);
+  map.insert(7, new_pos_from(bytes, 26, 58)?);
+  map.insert(8, new_pos_from(bytes, 28, 60)?);
+
+  Ok(NozzleStatus(map))
 }
 
 fn new_pos_from(bytes: &[u8], target: usize, actual: usize) -> Result<NozzlePos, PnpError> {

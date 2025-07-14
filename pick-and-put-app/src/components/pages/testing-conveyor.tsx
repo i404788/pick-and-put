@@ -8,28 +8,23 @@ export function TestingConveyor({ ws }: { ws: WebSocketService }) {
 	const [trackId, $trackId] = useState(1);
 
 	function move() {
-		const resp = ws.sendRecv(new ConveyorMove(trackId, 300, 3));
-		console.log(resp);
+		ws.sendRecv(new ConveyorMove(trackId, 300, 3));
 	}
 
 	function raise() {
-		const resp = ws.sendRecv(ConveyorAction.raise());
-		console.log(resp);
+		ws.sendRecv(ConveyorAction.raise());
 	}
 
 	function lower() {
-		const resp = ws.sendRecv(ConveyorAction.lower());
-		console.log(resp);
+		ws.sendRecv(ConveyorAction.lower());
 	}
 
 	function unblock() {
-		const resp = ws.sendRecv(ConveyorAction.unblock());
-		console.log(resp);
+		ws.sendRecv(ConveyorAction.unblock());
 	}
 
 	function block() {
-		const resp = ws.sendRecv(ConveyorAction.block());
-		console.log(resp);
+		ws.sendRecv(ConveyorAction.block());
 	}
 
 	return (

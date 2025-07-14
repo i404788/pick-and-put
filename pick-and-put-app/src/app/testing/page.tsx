@@ -14,7 +14,7 @@ export default function TestingPage() {
 	});
 
 	return (
-		<div className="grid grid-cols-3 gap-4">
+		<div className="grid gi xl:grid-cols-3 grid-cols-2 gap-4">
 			<TestingHead ws={ws} />
 			<TestingNozzles ws={ws} />
 			<TestingCamera ws={ws} />

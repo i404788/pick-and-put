@@ -56,7 +56,6 @@ macro_rules! create_enum_from {
           }
         }
       }
-
     )+
   };
 }

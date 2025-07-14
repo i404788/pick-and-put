@@ -16,7 +16,8 @@ kicad-parser-rs = { optional = true, version = "0.0.2", registry = "devd" }
 wasm-bindgen = { optional = true, version = "0.2.84" }
 web-sys = { optional = true, version = "0.3.77", features = ["console"] }
 js-sys = { optional = true, version = "0.3.77" }
-tsify = { optional = true, version = "0.5.5" }
+tsify = { optional = true, version = "0.5.5", features = ["js"] }
+paste = "1.0.15"
 
 [features]
 wasm = ["dep:wasm-bindgen", "dep:web-sys", "dep:tsify", "dep:kicad-parser-rs", "dep:js-sys"]

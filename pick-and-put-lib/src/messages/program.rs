@@ -1,16 +1,14 @@
-use crate::requests::Request;
+#[cfg(feature = "wasm")]
+use wasm_bindgen::prelude::*;
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(
-  feature = "wasm",
-  wasm_bindgen::prelude::wasm_bindgen(getter_with_clone)
-)]
+#[cfg_attr(feature = "wasm", wasm_bindgen(getter_with_clone))]
 pub struct ActiveProgramSteps {
-  pub steps: Vec<Request>,
+  // pub steps: Vec<Request>,
 }
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub struct ActiveProgramStatus {
   // Wether any program is currently set
   pub set: bool,
@@ -20,10 +18,7 @@ pub struct ActiveProgramStatus {
 }
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(
-  feature = "wasm",
-  wasm_bindgen::prelude::wasm_bindgen(getter_with_clone)
-)]
+#[cfg_attr(feature = "wasm", wasm_bindgen(getter_with_clone))]
 pub struct ActiveProgramErrored {
   // Wether any program is currently set
   pub message: String,

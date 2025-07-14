@@ -10,7 +10,7 @@ use tokio_tungstenite::WebSocketStream;
 
 use crate::{seq, tungstenite_utils::into_message};
 
-const UDP_TIMEOUT: Duration = Duration::from_millis(30);
+const UDP_TIMEOUT: Duration = Duration::from_millis(50);
 
 pub struct SimpleUdp(UdpSocket);
 

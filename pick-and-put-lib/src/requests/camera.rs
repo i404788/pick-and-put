@@ -1,5 +1,8 @@
+#[cfg(feature = "wasm")]
+use wasm_bindgen::prelude::*;
+
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub enum CameraSide {
   Left,
   Right,
@@ -8,7 +11,7 @@ pub enum CameraSide {
 }
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub struct CameraCapture {
   pub side: CameraSide,
   pub brightness_prec: f32,
@@ -17,7 +20,7 @@ pub struct CameraCapture {
   pub flash_outer: bool,
 }
 
-#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
 impl CameraCapture {
   pub fn flash(side: CameraSide) -> Self {
     Self {
@@ -53,20 +56,44 @@ impl Default for CameraCapture {
 }
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub struct CameraCaptureAllNozzles {
   pub args: CameraCapture,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+impl CameraCaptureAllNozzles {
+  #[cfg_attr(feature = "wasm", wasm_bindgen(constructor))]
+  pub fn new(args: CameraCapture) -> Self {
+    Self { args }
+  }
+}
+
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub struct CameraCaptureFeeder {
   pub feeder_id: u32,
   pub args: CameraCapture,
 }
 
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+impl CameraCaptureFeeder {
+  #[cfg_attr(feature = "wasm", wasm_bindgen(constructor))]
+  pub fn new(feeder_id: u32, args: CameraCapture) -> Self {
+    Self { feeder_id, args }
+  }
+}
+
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub struct CameraCaptureAllFeederQr {
   pub args: CameraCapture,
+}
+
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+impl CameraCaptureAllFeederQr {
+  #[cfg_attr(feature = "wasm", wasm_bindgen(constructor))]
+  pub fn new(args: CameraCapture) -> Self {
+    Self { args }
+  }
 }

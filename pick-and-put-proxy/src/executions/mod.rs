@@ -13,7 +13,7 @@ use std::{ops::Deref, time::Duration};
 use log::debug;
 use pick_and_put_lib::{
   MaybeTag, PnpError,
-  messages::{CapturedImage, Errored},
+  messages::{CapturedImage, CapturedNozzles, Errored},
   requests::{HeadMoveTo, NozzleAction, NozzleMoveTo, Request},
 };
 use tokio::time::sleep;
@@ -70,7 +70,9 @@ pub async fn execute_command(
       let start_x = nozzle_offset_x(BACK_CAM_POS.0, 1)?;
       let end_x = nozzle_offset_x(BACK_CAM_POS.0, 8)?;
 
+      println!("Moveing to {start_x} {}", BACK_CAM_POS.1);
       movement::move_to_fast_wait(start_x + 5.0, BACK_CAM_POS.1).await?;
+      println!("Waiting");
       movement::move_to(end_x, BACK_CAM_POS.1, 80.0, 1500.0).await?;
 
       let mut images: [Result<RawImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
@@ -85,12 +87,11 @@ pub async fn execute_command(
         nozzle::move_to(&NozzleMoveTo::up(id)).await?;
       }
 
+      let mut resp = CapturedNozzles::default();
       for (index, result) in images.into_iter().enumerate() {
         match result {
           Ok(img) => {
-            let mut image: CapturedImage = img.try_into()?;
-            image.nozzle_id = Some(index as u8 + 1);
-            ws.respond_to(req, image).await?;
+            resp.0.insert(index as u8 + 1, img.try_into()?);
           }
           Err(e) => {
             log::error!("Error capturing image for nozzle {index}: {e:?}");
@@ -98,6 +99,8 @@ pub async fn execute_command(
           }
         }
       }
+
+      ws.respond_to(req, resp).await?
     }
 
     Request::CameraCaptureFeeder(_camera_capture_feeder) => todo!(),

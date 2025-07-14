@@ -1,4 +1,8 @@
 mod captured_image;
+
+#[cfg(feature = "wasm")]
+use wasm_bindgen::prelude::*;
+
 pub use captured_image::*;
 
 mod head_position;
@@ -29,11 +33,17 @@ create_enum_from!(
   ActiveProgramErrored,
 
   CapturedImage,
+  CapturedNozzles,
   Errored
 );
 
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
 impl Message {
-  pub fn is_error(&self) -> bool {
-    matches!(self, Message::Errored(_))
+  #[cfg_attr(feature = "wasm", wasm_bindgen)]
+  pub fn into_image(self) -> CapturedImage {
+    match self {
+      Self::CapturedImage(img) => img,
+      _ => panic!("Not an img"),
+    }
   }
 }

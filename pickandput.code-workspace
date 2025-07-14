@@ -1,0 +1,15 @@
+{
+  "folders": [{
+    "name": "App",
+    "path": "./pick-and-put-app"
+  }, {
+    "name": "Lib",
+    "path": "./pick-and-put-lib"
+  }, {
+    "name": "Proxy",
+    "path": "./pick-and-put-proxy"
+  }],
+
+  "rust-analyzer.cargo.features": ["wasm"],
+  "rust-analyzer.check.features": ["wasm"]
+}

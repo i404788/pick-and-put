@@ -2,7 +2,7 @@ use futures_util::StreamExt;
 use log::*;
 use pick_and_put_lib::{MaybeTag, PnpError, requests::Request};
 use pick_and_put_proxy::{
-  SimpleUdp, SimpleWs, execute_command, movement_initialize, nozzle_initialize,
+  SimpleUdp, SimpleWs, execute_command, movement_initialize, nozzle_initialize, set_public_path,
   tungstenite_utils::from_message, udp::UDP_SOCKETS,
 };
 use tokio::net::{TcpListener, TcpStream};
@@ -60,9 +60,12 @@ async fn main() {
 
   let _ = UDP_SOCKETS.set(map);
 
+  set_public_path(env!("PUBLIC_PATH"));
+
   movement_initialize().await.unwrap();
   nozzle_initialize().await.unwrap();
 
+  info!("Listening for WS");
   while let Ok((stream, _)) = listener.accept().await {
     let peer = stream
       .peer_addr()

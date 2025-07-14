@@ -1,35 +1,29 @@
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
+use std::collections::BTreeMap;
+
+#[cfg(feature = "wasm")]
+use wasm_bindgen::prelude::*;
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub struct NozzlePos {
   pub target: i16,
   pub actual: i16,
 }
 
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[cfg_attr(feature = "wasm", wasm_bindgen::prelude::wasm_bindgen)]
-pub struct NozzleStatus {
-  pub nozzle1: NozzlePos,
-  pub nozzle2: NozzlePos,
-  pub nozzle3: NozzlePos,
-  pub nozzle4: NozzlePos,
-  pub nozzle5: NozzlePos,
-  pub nozzle6: NozzlePos,
-  pub nozzle7: NozzlePos,
-  pub nozzle8: NozzlePos,
-}
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+pub struct NozzleStatus(BTreeMap<u8, NozzlePos>);
 
 impl NozzleStatus {
-  pub fn get_nozzle(&self, id: u8) -> &NozzlePos {
-    match id {
-      1 => &self.nozzle1,
-      2 => &self.nozzle2,
-      3 => &self.nozzle3,
-      4 => &self.nozzle4,
-      5 => &self.nozzle5,
-      6 => &self.nozzle6,
-      7 => &self.nozzle7,
-      8 => &self.nozzle8,
-      i => panic!("Nozzle {i} does not exist"),
-    }
+  pub fn new(map: BTreeMap<u8, NozzlePos>) -> Self {
+    Self(map)
+  }
+}
+
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+impl NozzleStatus {
+  #[cfg_attr(feature = "wasm", wasm_bindgen)]
+  pub fn get_nozzle(&self, id: u8) -> NozzlePos {
+    self.0.get(&id).expect("Invalid nozzle id").clone()
   }
 }

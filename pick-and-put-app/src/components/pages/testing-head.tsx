@@ -5,8 +5,8 @@ import { Button, Card, InputNumber } from "antd";
 import { useState } from "react";
 
 export function TestingHead({ ws }: { ws: WebSocketService }) {
-	const [x, $x] = useState(0);
-	const [y, $y] = useState(0);
+	const [x, $x] = useState(300);
+	const [y, $y] = useState(300);
 
 	function move() {
 		const resp = ws.sendRecv(new HeadMoveTo(x, y));
