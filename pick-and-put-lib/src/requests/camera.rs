@@ -57,15 +57,16 @@ impl Default for CameraCapture {
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-pub struct CameraCaptureAllNozzles {
+pub struct CameraCaptureNozzle {
+  pub nozzle_id: u8,
   pub args: CameraCapture,
 }
 
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-impl CameraCaptureAllNozzles {
+impl CameraCaptureNozzle {
   #[cfg_attr(feature = "wasm", wasm_bindgen(constructor))]
-  pub fn new(args: CameraCapture) -> Self {
-    Self { args }
+  pub fn new(nozzle_id: u8, args: CameraCapture) -> Self {
+    Self { nozzle_id, args }
   }
 }
 
@@ -81,6 +82,20 @@ impl CameraCaptureFeeder {
   #[cfg_attr(feature = "wasm", wasm_bindgen(constructor))]
   pub fn new(feeder_id: u32, args: CameraCapture) -> Self {
     Self { feeder_id, args }
+  }
+}
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+pub struct CameraCaptureAllNozzles {
+  pub args: CameraCapture,
+}
+
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+impl CameraCaptureAllNozzles {
+  #[cfg_attr(feature = "wasm", wasm_bindgen(constructor))]
+  pub fn new(args: CameraCapture) -> Self {
+    Self { args }
   }
 }
 

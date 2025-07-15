@@ -1,35 +1,55 @@
 use std::time::Duration;
 
 use log::{debug, info};
-use pick_and_put_lib::{PnpError, messages::HeadPosition};
+use pick_and_put_lib::{PnpError, messages::HeadPosition, requests::HeadAlign};
 use tokio::time::sleep;
 
 use crate::{
-  PacketBuilder, ensure, executions::camera, seq, udp::get_udp_socket, vision::find_fiducial_zero,
+  PacketBuilder, SimpleWs, ensure, executions::camera, seq, udp::get_udp_socket,
+  vision::find_fiducial_zero,
 };
 
 const ADDR: &str = "192.168.1.32:8032";
 const PORT: u16 = 8032;
 
-pub async fn move_to_fast_wait(x: f32, y: f32) -> Result<HeadPosition, PnpError> {
-  move_to(x, y, 400.0, 1500.0).await?;
-  wait_until_position(x, y).await
+pub async fn move_to_fast_wait(
+  x: f32,
+  y: f32,
+  align: HeadAlign,
+  mut ws: Option<&mut SimpleWs<'_>>,
+) -> Result<HeadPosition, PnpError> {
+  let pos = move_to(x, y, 400.0, 1500.0, align).await?;
+  if let Some(ref mut ws) = ws {
+    let _ = ws.send_all(pos).await;
+  }
+
+  wait_until_position(x, y, align, ws).await
 }
 
-pub async fn wait_until_position(x: f32, y: f32) -> Result<HeadPosition, PnpError> {
+pub async fn wait_until_position(
+  x: f32,
+  y: f32,
+  align: HeadAlign,
+  mut ws: Option<&mut SimpleWs<'_>>,
+) -> Result<HeadPosition, PnpError> {
+  let x = get_aligned_x(x, &align)?;
   loop {
     sleep(Duration::from_millis(100)).await;
-    let msg = get_position().await?;
+    let pos = get_position().await?;
 
-    debug!("Waiting for pos {x}:{y}: {msg}");
-    if msg.current_x >= x - 3.0
-      && msg.current_x <= x + 3.0
-      && msg.current_y >= y - 3.0
-      && msg.current_y <= y + 3.0
+    if let Some(ref mut ws) = ws {
+      let _ = ws.send_all(pos).await;
+    }
+
+    debug!("Waiting for pos {x}:{y}: {pos}");
+    if pos.current_x >= x - 4.0
+      && pos.current_x <= x + 4.0
+      && pos.current_y >= y - 4.0
+      && pos.current_y <= y + 4.0
     {
-      debug!("Reached position: {}, {}", msg.current_x, msg.current_y);
+      debug!("Reached position: {}, {}", pos.current_x, pos.current_y);
       sleep(Duration::from_millis(100)).await;
-      return Ok(msg);
+      return Ok(pos);
     }
   }
 }
@@ -39,9 +59,11 @@ pub async fn move_to(
   y: f32,
   speed: f32,
   acceleration: f32,
+  align: HeadAlign,
 ) -> Result<HeadPosition, PnpError> {
   let udp = get_udp_socket(PORT);
 
+  let x = get_aligned_x(x, &align)?;
   ensure!(ARG, y >= 0.0, "Y must be non-negative");
   ensure!(ARG, y <= 525.0, "Y must be no more than 525.0");
   ensure!(ARG, x >= 0.0, "X must be non-negative");
@@ -103,11 +125,7 @@ pub async fn initialize() -> Result<(), PnpError> {
   udp.send_recv(ADDR, &[seq(), 0x07, 0, 1, 0, 0]).await?;
 
   let pos = get_position().await?;
-  if pos.current_x.round() != 0.0 && pos.current_y.round() != 0.0 {
-    debug!("Current pos: {pos}");
-    info!("Movement already initialized");
-    return Ok(());
-  }
+  info!("Movement not yet initialized. Moving to zero");
 
   // Reset the entire arm to 0; 0
   udp.send_to(ADDR, &[seq(), 0x02]).await?;
@@ -116,31 +134,47 @@ pub async fn initialize() -> Result<(), PnpError> {
 
   // Where we expected the fiducial to be
   let mut expected_x = 34.0;
-  let mut expected_y = 513.0;
+  let mut expected_y = 518.0;
 
   info!("Searching for zero fiducial");
   loop {
-    move_to(expected_x, expected_y, 150.0, 1500.0).await?;
-    wait_until_position(expected_x, expected_y).await?;
+    move_to(expected_x, expected_y, 150.0, 1500.0, HeadAlign::Center).await?;
+
+    wait_until_position(expected_x, expected_y, HeadAlign::Center, None).await?;
 
     use pick_and_put_lib::requests::{CameraCapture, CameraSide};
     let image = camera::capture_image(&CameraCapture::flash(CameraSide::Left)).await?;
+
     let resp = find_fiducial_zero(image.try_into()?)?;
 
-    if resp.x.abs() > 0.05 && resp.y.abs() > 0.05 {
+    dbg!(&resp);
+    if let Some(resp) = &resp
+      && resp.x.abs() < 0.1
+      && resp.y.abs() < 0.1
+    {
       info!("Found fiducial at {expected_x}; {expected_y}");
       break;
     }
 
-    expected_x += resp.x;
-    expected_y += resp.y;
+    expected_x += resp.as_ref().map_or(2.0, |r| r.x);
+    expected_y += resp.as_ref().map_or(-2.0, |r| r.y);
   }
 
-  let cmd = get_overwrite_position_cmd(seq(), 30.0, 517.0);
+  let cmd = get_overwrite_position_cmd(seq(), 34.0, 518.0);
   udp.send_to(ADDR, &cmd).await?;
 
   info!("Movement initialized");
   Ok(())
+}
+
+fn get_aligned_x(x: f32, align: &HeadAlign) -> Result<f32, PnpError> {
+  use crate::offsets;
+  match align {
+    pick_and_put_lib::requests::HeadAlign::Center => Ok(x),
+    pick_and_put_lib::requests::HeadAlign::CamLeft => Ok(x - offsets::CAMERA_LEFT_OFFSET_X),
+    pick_and_put_lib::requests::HeadAlign::CamRight => Ok(x - offsets::CAMERA_RIGHT_OFFSET_X),
+    pick_and_put_lib::requests::HeadAlign::Nozzle(id) => offsets::nozzle_offset_x(x, *id),
+  }
 }
 
 fn parse_move_resp(bytes: &[u8]) -> Result<HeadPosition, PnpError> {

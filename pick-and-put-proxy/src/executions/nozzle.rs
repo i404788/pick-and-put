@@ -44,10 +44,8 @@ pub async fn move_to_wait(args: &NozzleMoveTo) -> Result<NozzleStatus, PnpError>
   move_to(args).await?;
 
   loop {
-    println!("loop");
     let pos = get_status().await?;
     let nozzle = pos.get_nozzle(args.id);
-    dbg!(&nozzle);
 
     if nozzle.actual >= args.position - 10 && nozzle.actual <= args.position + 10 {
       break Ok(pos);

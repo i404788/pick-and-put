@@ -23,7 +23,8 @@ static TEMPLATE: LazyLock<GrayImage> = LazyLock::new(|| {
   resized.into()
 });
 
-pub fn find_fiducial_zero(image: GrayImage) -> Result<ImagePos, PnpError> {
+const VALUE_CUTOFF: f32 = 52342120.0;
+pub fn find_fiducial_zero(image: GrayImage) -> Result<Option<ImagePos>, PnpError> {
   use imageproc::template_matching::{MatchTemplateMethod, find_extremes};
   let resized = resize(
     &image,
@@ -39,13 +40,17 @@ pub fn find_fiducial_zero(image: GrayImage) -> Result<ImagePos, PnpError> {
   );
 
   let extremes = find_extremes(&output);
+  if extremes.min_value > VALUE_CUTOFF {
+    return Ok(None);
+  }
 
   let x = (extremes.min_value_location.0) + TEMPLATE.width() / 2;
   let y = (extremes.min_value_location.1) + TEMPLATE.height() / 2;
+  dbg!(extremes);
 
-  Ok(ImagePos::topleft(
+  Ok(Some(ImagePos::topleft(
     (x * RESIZE) as f32,
     (y * RESIZE) as f32,
     image.width() as f32,
-  ))
+  )))
 }

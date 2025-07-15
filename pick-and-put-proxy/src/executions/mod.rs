@@ -14,13 +14,13 @@ use log::debug;
 use pick_and_put_lib::{
   PnpError,
   messages::{CapturedImage, CapturedNozzles, Errored},
-  requests::{HeadMoveTo, NozzleAction, NozzleMoveTo, ReqInner, Request},
+  requests::{CameraSide, HeadAlign, HeadMoveTo, NozzleAction, NozzleMoveTo, ReqInner, Request},
 };
 use tokio::time::sleep;
 
 use crate::{
   RawImage, SimpleWs,
-  offsets::{BACK_CAM_POS, nozzle_offset_x},
+  offsets::{BACK_CAM_POS, FRONT_CAM_POS, nozzle_offset_x},
 };
 
 pub async fn execute_command(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(), PnpError> {
@@ -63,14 +63,46 @@ pub async fn execute_command(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(),
       let image: CapturedImage = image.try_into()?;
       ws.respond_to(req, image).await?;
     }
-    ReqInner::CameraCaptureAllNozzles(args) => {
-      let start_x = nozzle_offset_x(BACK_CAM_POS.0, 1)?;
-      let end_x = nozzle_offset_x(BACK_CAM_POS.0, 8)?;
+    ReqInner::CameraCaptureNozzle(args) => {
+      let (cam_x, cam_y) = match args.args.side {
+        CameraSide::Back => BACK_CAM_POS,
+        CameraSide::Front => FRONT_CAM_POS,
+        side => {
+          return Err(PnpError::BadRequest(format!(
+            "Invalid {side:?} must be back/front"
+          )));
+        }
+      };
 
-      println!("Moveing to {start_x} {}", BACK_CAM_POS.1);
-      movement::move_to_fast_wait(start_x + 5.0, BACK_CAM_POS.1).await?;
-      println!("Waiting");
-      movement::move_to(end_x, BACK_CAM_POS.1, 80.0, 1500.0).await?;
+      let x = nozzle_offset_x(cam_x, args.nozzle_id)?;
+      movement::move_to_fast_wait(x, cam_y, HeadAlign::Center, Some(ws)).await?;
+
+      // Do not await the image result just yet. Always down and up the nozzle!
+      nozzle::move_to(&NozzleMoveTo::to(args.nozzle_id, 800)).await?;
+      sleep(Duration::from_millis(60)).await;
+      let image = camera::capture_image(&args.args).await;
+      nozzle::move_to(&NozzleMoveTo::up(args.nozzle_id)).await?;
+
+      let image: CapturedImage = image?.try_into()?;
+      ws.respond_to(req, image).await?;
+    }
+
+    ReqInner::CameraCaptureAllNozzles(args) => {
+      let (cam_x, cam_y) = match args.args.side {
+        CameraSide::Back => BACK_CAM_POS,
+        CameraSide::Front => FRONT_CAM_POS,
+        side => {
+          return Err(PnpError::BadRequest(format!(
+            "Invalid {side:?} must be back/front"
+          )));
+        }
+      };
+
+      let start_x = nozzle_offset_x(cam_x, 1)?;
+      let end_x = nozzle_offset_x(cam_x, 8)?;
+
+      movement::move_to_fast_wait(start_x, cam_y, HeadAlign::Center, Some(ws)).await?;
+      movement::move_to(end_x, cam_y, 80.0, 1500.0, HeadAlign::Center).await?;
 
       let mut images: [Result<RawImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
       for i in 0..=7 {
@@ -108,9 +140,10 @@ pub async fn execute_command(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(),
       y,
       speed,
       acceleration,
+      align,
     }) => {
-      movement::move_to(*x, *y, *speed, *acceleration).await?;
-      let position = movement::wait_until_position(*x, *y).await?;
+      movement::move_to(*x, *y, *speed, *acceleration, *align).await?;
+      let position = movement::wait_until_position(*x, *y, *align, Some(ws)).await?;
       ws.respond_to(req, position).await?;
     }
     ReqInner::HeadGetPosition(args) => {
@@ -123,7 +156,8 @@ pub async fn execute_command(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(),
     }
     ReqInner::PickUpFromPosition(args) => {
       let transformed_x = nozzle_offset_x(args.x, args.nozzle_id)?;
-      let initial_pos = movement::move_to_fast_wait(transformed_x, args.y).await?;
+      let initial_pos =
+        movement::move_to_fast_wait(transformed_x, args.y, HeadAlign::Center, Some(ws)).await?;
 
       let cmd_down = NozzleMoveTo::to(args.nozzle_id, 0).with_speed(args.nozzle_down_speed);
       nozzle::move_to(&cmd_down).await?;

@@ -49,8 +49,11 @@ export function TestingNozzles({ ws }: { ws: WebSocketService }) {
 					<Button className="w-full" onClick={suckStop}>
 						Suck stop
 					</Button>
-					<Button className="w-full" onMouseDown={down} onMouseUp={up}>
-						Suck down
+					<Button className="w-full" onMouseDown={down}>
+						Nozzle down
+					</Button>
+					<Button className="w-full" onMouseDown={up}>
+						Nozzle up
 					</Button>
 				</div>
 			</div>

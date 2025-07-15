@@ -1,21 +1,77 @@
 "use client";
 import { WebSocketService } from "@/lib/ws.service";
-import { HeadMoveTo } from "@/pnp-lib/pick_and_put_lib";
-import { Button, Card, InputNumber } from "antd";
-import { useState } from "react";
+import { HeadGetPosition, HeadMoveTo } from "@/pnp-lib/pick_and_put_lib";
+import { AimOutlined, CameraFilled } from "@ant-design/icons";
+import { Button, Card, InputNumber, Radio, Select } from "antd";
+import { useEffect, useState } from "react";
 
+type Align = "center" | "camleft" | "camright" | number;
 export function TestingHead({ ws }: { ws: WebSocketService }) {
 	const [x, $x] = useState(300);
 	const [y, $y] = useState(300);
 
+	const [align, $align] = useState<Align>("center");
+
+	useEffect(() => {
+		if (typeof window === "undefined") {
+			return;
+		}
+
+		ws.sendRecv(new HeadGetPosition()).then((resp) => {
+			const pos = resp.intoHeadPosition();
+			$x(Math.round(pos.current_x * 1000) / 1000);
+			$y(Math.round(pos.current_y * 1000) / 1000);
+		});
+	}, [ws.sendRecv]);
+
 	function move() {
-		const resp = ws.sendRecv(new HeadMoveTo(x, y));
+		let args = new HeadMoveTo(x, y);
+		if (align === "camleft") {
+			args = args.with_camera_left();
+		} else if (align === "camright") {
+			args = args.with_camera_right();
+		} else if (typeof align === "number") {
+			args = args.with_nozzle(align);
+		}
+
+		const resp = ws.sendRecv(args);
 		console.log(resp);
 	}
 
 	return (
 		<Card title="Head">
 			<div className="grid gap-2">
+				<Radio.Group
+					block
+					size="small"
+					value={align}
+					optionType="button"
+					buttonStyle="solid"
+					onChange={(nozzle) => $align(nozzle.target.value)}
+					options={[
+						{
+							label: <CameraFilled />,
+							value: "camleft",
+						},
+						...Array.from({ length: 4 }, (_, i) => ({
+							label: i + 1,
+							value: i + 1,
+						})),
+						{
+							label: <AimOutlined />,
+							value: "center",
+						},
+						...Array.from({ length: 4 }, (_, i) => ({
+							label: i + 5,
+							value: i + 5,
+						})),
+						{
+							label: <CameraFilled />,
+							value: "camright",
+						},
+					]}
+				/>
+
 				<InputNumber
 					addonBefore="x"
 					onChange={(x) => $x(x ?? 0)}
@@ -23,13 +79,15 @@ export function TestingHead({ ws }: { ws: WebSocketService }) {
 					max={600}
 					min={0}
 				/>
+
 				<InputNumber
 					addonBefore="y"
 					onChange={(y) => $y(y ?? 0)}
 					value={y}
-					max={515}
+					max={525}
 					min={0}
 				/>
+
 				<Button type="primary" className="w-full" onClick={move}>
 					Test movement
 				</Button>

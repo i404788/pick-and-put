@@ -21,9 +21,9 @@ export default function MyApp({ children }) {
 				<div
 					className={`${geistSans.variable} ${geistMono.variable} antialiased`}
 				>
-					<RootLayout>
-						<ContextProvider>{children}</ContextProvider>
-					</RootLayout>
+					<ContextProvider>
+						<RootLayout>{children}</RootLayout>
+					</ContextProvider>
 				</div>
 			</body>
 		</html>

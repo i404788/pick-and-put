@@ -57,8 +57,9 @@ create_enum_from!(
   ConveyorSetTrackSize,
 
   CameraCapture,
-  CameraCaptureAllNozzles,
+  CameraCaptureNozzle,
   CameraCaptureFeeder,
+  CameraCaptureAllNozzles,
   CameraCaptureAllFeederQr,
 
   PickUpFromFeeder,
@@ -86,8 +87,9 @@ impl_serialize!(
   ConveyorMove,
   ConveyorSetTrackSize,
   CameraCapture,
-  CameraCaptureAllNozzles,
+  CameraCaptureNozzle,
   CameraCaptureFeeder,
+  CameraCaptureAllNozzles,
   CameraCaptureAllFeederQr,
   PickUpFromFeeder,
   PickUpFromPosition,

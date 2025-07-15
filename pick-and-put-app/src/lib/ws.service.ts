@@ -51,11 +51,16 @@ export class WebSocketService {
     };
   }
 
+  public isOpen() {
+    return this.$websocket?.OPEN === 1
+  }
+
   public sendUntagged<T extends  { serialize(): Uint8Array<ArrayBufferLike> }>(data: T): void {
     if (this.$websocket?.readyState !== WebSocket.OPEN) {
       throw new Error('WebSocket is not open. Cannot send data.');
     }
 
+    this.$websocket.send(data.serialize());
   }
 
   public sendRecv<T extends  { serializeTagged(id: number): Uint8Array<ArrayBufferLike> }>(data: T): Promise<Message> {
@@ -89,6 +94,13 @@ export class WebSocketService {
       this.$listenMessage = this.$listenMessage.filter(listener => listener !== on);
     };
   }
+  
+  public useEffect(on: (msg: Message) => void) {
+    ReactUseEffect(() => {
+      const unsubscribe = this.listen(on);
+      return unsubscribe;
+    })
+  }
 
   public listenInternal(on: (msg: WsServiceEvent) => void): () => void {
     this.$listenInternal.push(on);
@@ -97,9 +109,10 @@ export class WebSocketService {
     };
   }
 
-  public useEffect(on: (msg: Message) => void) {
+
+  public useEffectInternal(on: (msg: WsServiceEvent) => void) {
     ReactUseEffect(() => {
-      const unsubscribe = this.listen(on);
+      const unsubscribe = this.listenInternal(on);
       return unsubscribe;
     })
   }

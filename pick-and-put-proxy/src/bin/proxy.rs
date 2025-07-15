@@ -1,10 +1,6 @@
 use futures_util::{StreamExt, stream::FusedStream};
 use log::*;
-use pick_and_put_lib::{
-  PnpError,
-  messages::{Errored, Message},
-  requests::Request,
-};
+use pick_and_put_lib::{PnpError, messages::Errored, requests::Request};
 use pick_and_put_proxy::{
   SimpleUdp, SimpleWs, execute_command, movement_initialize, nozzle_initialize, set_public_path,
   tungstenite_utils::from_message, udp::UDP_SOCKETS,

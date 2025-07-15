@@ -5,7 +5,7 @@ use std::{
 };
 
 use imageproc::{
-  drawing::draw_line_segment_mut,
+  drawing::{draw_line_segment_mut, draw_text_mut},
   image::{DynamicImage, GrayImage, Rgb, RgbImage},
 };
 use pick_and_put_lib::{PnpError, common::PngFile, messages::CapturedImage};
@@ -69,6 +69,7 @@ impl RawImage {
     let img: DynamicImage = GrayImage::from_vec(self.size as u32, self.size as u32, raw)
       .unwrap()
       .into();
+    let img = img.fliph();
 
     let mut img: RgbImage = img.into();
 
@@ -107,8 +108,6 @@ impl TryFrom<RawImage> for PngFile {
   fn try_from(val: RawImage) -> Result<PngFile, PnpError> {
     let png = val.get_png();
     let id = uuid::Uuid::new_v4().to_string();
-
-    let id = id.into();
 
     let mut path = PUBLIC_PATH.get().unwrap().clone();
     path.push(&id);
