@@ -2,26 +2,35 @@
 import { WebSocketService } from "@/lib/ws.service";
 import { HeadGetPosition, HeadMoveTo } from "@/pnp-lib/pick_and_put_lib";
 import { AimOutlined, CameraFilled } from "@ant-design/icons";
-import { Button, Card, InputNumber, Radio, Select } from "antd";
+import { Button, Card, InputNumber, Radio } from "antd";
 import { useEffect, useState } from "react";
 
 type Align = "center" | "camleft" | "camright" | number;
 export function TestingHead({ ws }: { ws: WebSocketService }) {
-	const [x, $x] = useState(300);
-	const [y, $y] = useState(300);
+	const [x, $x] = useState<number>();
+	const [y, $y] = useState<number>();
+	const [current_x, $current_x] = useState<number>();
+	const [current_y, $current_y] = useState<number>();
 
 	const [align, $align] = useState<Align>("center");
+
+	ws.useEffect((msg) => {
+		if (msg.type !== "HeadPosition") return;
+		const pos = msg.intoHeadPosition();
+		if (!x || !y) {
+			$x(Math.round(pos.current_x));
+			$y(Math.round(pos.current_y));
+		}
+		$current_x(Math.round(pos.current_x * 1000) / 1000);
+		$current_y(Math.round(pos.current_y * 1000) / 1000);
+	});
 
 	useEffect(() => {
 		if (typeof window === "undefined") {
 			return;
 		}
 
-		ws.sendRecv(new HeadGetPosition()).then((resp) => {
-			const pos = resp.intoHeadPosition();
-			$x(Math.round(pos.current_x * 1000) / 1000);
-			$y(Math.round(pos.current_y * 1000) / 1000);
-		});
+		ws.sendUntagged(new HeadGetPosition());
 	}, [ws.sendRecv]);
 
 	function move() {
@@ -74,18 +83,16 @@ export function TestingHead({ ws }: { ws: WebSocketService }) {
 
 				<InputNumber
 					addonBefore="x"
+					addonAfter={current_x}
 					onChange={(x) => $x(x ?? 0)}
 					value={x}
-					max={600}
-					min={0}
 				/>
 
 				<InputNumber
 					addonBefore="y"
+					addonAfter={current_y}
 					onChange={(y) => $y(y ?? 0)}
 					value={y}
-					max={525}
-					min={0}
 				/>
 
 				<Button type="primary" className="w-full" onClick={move}>

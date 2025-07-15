@@ -12,6 +12,12 @@ use pick_and_put_lib::{PnpError, common::PngFile, messages::CapturedImage};
 
 static PUBLIC_PATH: OnceLock<PathBuf> = OnceLock::new();
 
+pub fn empty_tmp() {
+  let mut path = PUBLIC_PATH.get().unwrap().clone();
+  path.push("tmp");
+  fs::remove_dir_all(path);
+}
+
 pub fn set_public_path(path: impl Into<PathBuf>) {
   let path = path.into();
 
@@ -111,6 +117,9 @@ impl TryFrom<RawImage> for PngFile {
 
     let mut path = PUBLIC_PATH.get().unwrap().clone();
     path.push(&id);
+    path.push("tmp");
+    fs::create_dir_all(&path);
+
     path.set_extension("png");
 
     fs::write(&path, png).map_err(|e| PnpError::PngConversion(e.to_string()))?;

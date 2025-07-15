@@ -2,6 +2,8 @@ use pick_and_put_lib::PnpError;
 
 use crate::ensure;
 
+// 6.57501;
+
 const NOZZLE_1_X: f32 = 94.0;
 const NOZZLE_OFFSET: f32 = 21.0;
 
@@ -20,8 +22,8 @@ pub const CAMERA_RIGHT_OFFSET_X: f32 = 100.348;
 pub const FRONT_CAM_POS: (f32, f32) = (300.0, 14.0);
 pub const BACK_CAM_POS: (f32, f32) = (300.0, 515.0);
 
-const FEEDER_BACK_POS: (f32, f32) = (45.0, 513.0);
-const FEEDER_FRONT_POS: (f32, f32) = (45.0, 14.0);
+const FEEDER_BACK_POS: (f32, f32) = (-88.0, 513.0);
+const FEEDER_FRONT_POS: (f32, f32) = (-88.0, 7.5);
 const FEEDER_OFFSET: f32 = 21.0;
 
 pub fn feeder_location(feeder_id: u32) -> Result<(f32, f32), PnpError> {

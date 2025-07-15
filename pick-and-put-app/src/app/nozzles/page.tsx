@@ -30,12 +30,12 @@ const IconText = ({ icon, text }: { icon: React.FC; text: string }) => (
 );
 
 function NozzleItem(props: {
-	item: NozzleType;
+	nozzle: NozzleType;
 	db: DatabaseContext;
 	msg: MessageInstance;
 }): React.ReactNode {
 	const router = useRouter();
-	const { item, db, msg } = props;
+	const { nozzle, db, msg } = props;
 	const actions: React.ReactNode[] = [];
 
 	const items: ItemType[] = [
@@ -43,10 +43,10 @@ function NozzleItem(props: {
 			key: "params",
 			label: "Create Feeder Params",
 			icon: <SlidersOutlined />,
-			disabled: !!item.image,
+			disabled: !!nozzle.image,
 			onClick: () => {
 				const params = db.paramCreate();
-				db.compSetParamId(item.id, params.id);
+				db.compSetParamId(nozzle.id, params.id);
 				msg.success(`Created & Connected feeder params`);
 				router.push(`/feeder-params/${params.id}`);
 			},
@@ -56,8 +56,8 @@ function NozzleItem(props: {
 			label: "Remove",
 			icon: <DeleteOutlined />,
 			onClick: () => {
-				db.compRemove(item.id);
-				msg.success(`Removed component ${item.name}`);
+				db.compRemove(nozzle.id);
+				msg.success(`Removed component ${nozzle.name}`);
 			},
 		},
 	];
@@ -72,8 +72,8 @@ function NozzleItem(props: {
 	);
 
 	return (
-		<List.Item key={item.id} actions={actions}>
-			<List.Item.Meta title={item.name} description={item.dd} />
+		<List.Item key={nozzle.id} actions={actions}>
+			<List.Item.Meta title={nozzle.name} description={nozzle.dd} />
 		</List.Item>
 	);
 }
@@ -102,7 +102,7 @@ export default function NozzlesPage() {
 				pagination={false}
 				size="large"
 				itemLayout="vertical"
-				renderItem={(item) => <NozzleItem item={item} db={db} msg={msg} />}
+				renderItem={(item) => <NozzleItem nozzle={item} db={db} msg={msg} />}
 			/>
 		</div>
 	);
