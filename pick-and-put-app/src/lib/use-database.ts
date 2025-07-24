@@ -50,25 +50,14 @@ export function useDatabase(): DatabaseContext {
     initialize().finally(() => $loading(false))
   }, []);
 
-  return {
-    loading,
-    changed,
-    
-    compPut: db.current.compPut.bind(db.current),
-    compGet: db.current.compGet.bind(db.current),
-    compGetAll: db.current.compGetAll.bind(db.current),
-    compExists: db.current.compExists.bind(db.current),
-    compRemove: db.current.compRemove.bind(db.current),
 
-    paramPut: db.current.paramPut.bind(db.current),
-    paramGet: db.current.paramGet.bind(db.current),
-    paramGetAll: db.current.paramGetAll.bind(db.current),
-    paramExists: db.current.paramExists.bind(db.current),
-    paramRemove: db.current.paramRemove.bind(db.current),
-    paramCreate: db.current.paramCreate.bind(db.current),
-    
-    compSetParamId: db.current.compSetParamId.bind(db.current),
-  }
+  return <any>Object
+    .getOwnPropertyNames(Database.prototype)
+    .filter(key => !['free' , 'setData' , 'getData' , 'onChange'].includes(key))
+    .reduce(
+      (obj, fnKey) => Object.assign(obj, { [fnKey]: db.current[fnKey]!.bind(db.current) }),
+      { loading, changed }
+    )
 }
 
 

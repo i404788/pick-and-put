@@ -42,6 +42,11 @@ export default function Navbar() {
 			label: <Link href="/components">Components</Link>,
 			type: "item",
 		},
+		{
+			key: "/nozzles",
+			label: <Link href="/nozzles">Nozzles</Link>,
+			type: "item",
+		},
 	];
 
 	return (

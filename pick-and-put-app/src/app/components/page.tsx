@@ -93,7 +93,7 @@ function ComponentItem(props: {
 export default function TestingPage() {
 	const [msg, ConsumeContext] = useMessage();
 	const db = useContext(CompDbContext);
-	const items = useMemo(() => db.compGetAll(), [db]);
+	const nozzles = useMemo(() => db.NozzleTypeFindAll(), [db]);
 
 	return (
 		<div className="grid max-w-6xl mx-auto">
@@ -110,7 +110,7 @@ export default function TestingPage() {
 			</div>
 
 			<List
-				dataSource={items}
+				dataSource={nozzles}
 				pagination={false}
 				size="large"
 				itemLayout="vertical"

@@ -1,5 +1,5 @@
 "use client";
-import { saveImage } from "@/lib/image.server";
+import { getCapturedImageUrl } from "@/lib/captured-image-url";
 import { WebSocketService } from "@/lib/ws.service";
 import {
 	CameraCapture,
@@ -19,7 +19,7 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 		{ label: "Right", value: CameraSide.Right },
 	];
 
-	const [urls, setUrls] = useState<string[]>();
+	const [images, $images] = useState<string[]>();
 	const [loading, $loading] = useState(false);
 
 	const [flash, $flash] = useState({
@@ -39,9 +39,8 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 		try {
 			$loading(true);
 			const resp = await ws.sendRecv(args());
-			const image = resp.intoCapturedImage();
-
-			setUrls([image.public_path]);
+			const url = getCapturedImageUrl(resp);
+			$images([url]);
 		} finally {
 			$loading(false);
 		}
@@ -54,7 +53,7 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 			const image = resp.intoCapturedNozzles();
 			const files = image.all_nozzles();
 
-			setUrls(files.map((file) => file.public_path));
+			$images(files.map(getCapturedImageUrl));
 		} finally {
 			$loading(false);
 		}
@@ -108,12 +107,12 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 					loading={loading}
 					disabled={side !== CameraSide.Back && side !== CameraSide.Front}
 				>
-					Capture all
+					Capture all nozzles
 				</Button>
 
 				<div className="flex justify-center gap-1">
 					<InternalPreviewGroup>
-						{urls?.map((url, index) => (
+						{images?.map((url, index) => (
 							<Image
 								key={url}
 								src={url}

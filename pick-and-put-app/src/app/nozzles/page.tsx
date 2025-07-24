@@ -1,6 +1,7 @@
 "use client";
 
 import { CompDbContext } from "@/components/layouts/context-provider";
+import { getCapturedImageUrl } from "@/lib/captured-image-url";
 import type { DatabaseContext } from "@/lib/use-database";
 import {
 	type Component,
@@ -11,10 +12,11 @@ import {
 	DeleteOutlined,
 	EllipsisOutlined,
 	ImportOutlined,
+	PlusOutlined,
 	SlidersOutlined,
 	TagOutlined,
 } from "@ant-design/icons";
-import { Button, Dropdown, List, Space } from "antd";
+import { Avatar, Button, Dropdown, Image, List, Space } from "antd";
 import type { ItemType } from "antd/es/menu/interface";
 import type { MessageInstance } from "antd/es/message/interface";
 import useMessage from "antd/es/message/useMessage";
@@ -38,29 +40,7 @@ function NozzleItem(props: {
 	const { nozzle, db, msg } = props;
 	const actions: React.ReactNode[] = [];
 
-	const items: ItemType[] = [
-		{
-			key: "params",
-			label: "Create Feeder Params",
-			icon: <SlidersOutlined />,
-			disabled: !!nozzle.image,
-			onClick: () => {
-				const params = db.paramCreate();
-				db.compSetParamId(nozzle.id, params.id);
-				msg.success(`Created & Connected feeder params`);
-				router.push(`/feeder-params/${params.id}`);
-			},
-		},
-		{
-			key: "remove",
-			label: "Remove",
-			icon: <DeleteOutlined />,
-			onClick: () => {
-				db.compRemove(nozzle.id);
-				msg.success(`Removed component ${nozzle.name}`);
-			},
-		},
-	];
+	const items: ItemType[] = [];
 
 	actions.push(
 		<Dropdown menu={{ items }}>
@@ -73,7 +53,11 @@ function NozzleItem(props: {
 
 	return (
 		<List.Item key={nozzle.id} actions={actions}>
-			<List.Item.Meta title={nozzle.name} description={nozzle.dd} />
+			<List.Item.Meta
+				avatar={<Avatar size="large" src={getCapturedImageUrl(nozzle.image)} />}
+				title={nozzle.id}
+				description={nozzle.name}
+			/>
 		</List.Item>
 	);
 }
@@ -81,19 +65,15 @@ function NozzleItem(props: {
 export default function NozzlesPage() {
 	const [msg, ConsumeContext] = useMessage();
 	const db = useContext(CompDbContext);
-	const items = useMemo(() => db.compGetAll(), [db]);
+	const items = useMemo(() => db.NozzleTypeFindAll(), [db]);
 
 	return (
 		<div className="grid max-w-6xl mx-auto">
 			{ConsumeContext}
 
 			<div className="flex justify-end">
-				<Button
-					type="primary"
-					href="/components/import"
-					icon={<ImportOutlined />}
-				>
-					Import KiCad
+				<Button type="primary" href="/nozzles/create" icon={<PlusOutlined />}>
+					Create
 				</Button>
 			</div>
 

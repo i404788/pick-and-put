@@ -46,7 +46,6 @@ pub fn find_fiducial_zero(image: GrayImage) -> Result<Option<ImagePos>, PnpError
 
   let x = (extremes.min_value_location.0) + TEMPLATE.width() / 2;
   let y = (extremes.min_value_location.1) + TEMPLATE.height() / 2;
-  dbg!(extremes);
 
   Ok(Some(ImagePos::topleft(
     (x * RESIZE) as f32,

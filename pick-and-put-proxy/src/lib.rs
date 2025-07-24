@@ -17,4 +17,5 @@ pub mod offsets;
 
 pub mod vision;
 
+pub mod data_dir;
 pub mod tungstenite_utils;

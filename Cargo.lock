@@ -1098,12 +1098,14 @@ name = "pick-and-put-lib"
 version = "0.0.6"
 dependencies = [
  "ciborium",
+ "imageproc",
  "js-sys",
  "kicad-parser-rs",
  "paste",
  "serde",
  "thiserror 2.0.12",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 
@@ -1117,7 +1119,6 @@ dependencies = [
  "imageproc",
  "log",
  "pick-and-put-lib",
- "png",
  "serde",
  "socket2",
  "thiserror 2.0.12",
@@ -1838,6 +1839,19 @@ dependencies = [
  "quote",
  "syn",
  "wasm-bindgen-shared",
+]
+
+[[package]]
+name = "wasm-bindgen-futures"
+version = "0.4.50"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "555d470ec0bc3bb57890405e5d4322cc9ea83cebb085523ced7be4144dac1e61"
+dependencies = [
+ "cfg-if",
+ "js-sys",
+ "once_cell",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

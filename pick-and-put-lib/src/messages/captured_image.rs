@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::common::PngFile;
+use crate::common::WebpFile;
 
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;
@@ -8,20 +8,12 @@ use wasm_bindgen::prelude::*;
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "wasm", wasm_bindgen(getter_with_clone))]
 pub struct CapturedImage {
-  pub png: PngFile,
+  pub png: WebpFile,
 }
 
 impl CapturedImage {
-  pub fn new(png: PngFile) -> Self {
+  pub fn new(png: WebpFile) -> Self {
     Self { png }
-  }
-}
-
-#[cfg_attr(feature = "wasm", wasm_bindgen)]
-impl CapturedImage {
-  #[cfg_attr(feature = "wasm", wasm_bindgen(getter))]
-  pub fn public_path(&self) -> String {
-    self.png.public_path()
   }
 }
 
@@ -29,11 +21,11 @@ impl CapturedImage {
 #[cfg_attr(feature = "wasm", wasm_bindgen(getter_with_clone))]
 pub struct CapturedNozzles {
   #[cfg_attr(feature = "wasm", wasm_bindgen(skip))]
-  pub nozzles: BTreeMap<u8, PngFile>,
+  pub nozzles: BTreeMap<u8, WebpFile>,
 }
 
 impl CapturedNozzles {
-  pub fn new(nozzles: BTreeMap<u8, PngFile>) -> Self {
+  pub fn new(nozzles: BTreeMap<u8, WebpFile>) -> Self {
     Self { nozzles }
   }
 }
@@ -41,12 +33,12 @@ impl CapturedNozzles {
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
 impl CapturedNozzles {
   #[cfg_attr(feature = "wasm", wasm_bindgen)]
-  pub fn get_nozzle(&self, id: u8) -> PngFile {
+  pub fn get_nozzle(&self, id: u8) -> WebpFile {
     self.nozzles.get(&id).expect("Invalid nozzle id").clone()
   }
 
   #[cfg_attr(feature = "wasm", wasm_bindgen)]
-  pub fn all_nozzles(&self) -> Vec<PngFile> {
+  pub fn all_nozzles(&self) -> Vec<WebpFile> {
     self.nozzles.clone().into_values().collect()
   }
 }

@@ -124,7 +124,7 @@ pub async fn initialize() -> Result<(), PnpError> {
   let _buff = udp.send_recv(ADDR, &[seq(), 0x64]).await?;
   udp.send_recv(ADDR, &[seq(), 0x07, 0, 1, 0, 0]).await?;
 
-  let pos = get_position().await?;
+  let _pos = get_position().await?;
   info!("Movement not yet initialized. Moving to zero");
 
   // Reset the entire arm to 0; 0
@@ -147,7 +147,6 @@ pub async fn initialize() -> Result<(), PnpError> {
 
     let resp = find_fiducial_zero(image.try_into()?)?;
 
-    dbg!(&resp);
     if let Some(resp) = &resp
       && resp.x.abs() < 0.1
       && resp.y.abs() < 0.1

@@ -73,8 +73,8 @@ async fn main() {
 
   set_public_path(env!("PUBLIC_PATH"));
 
-  movement_initialize().await.unwrap();
   nozzle_initialize().await.unwrap();
+  movement_initialize().await.unwrap();
 
   info!("Listening for WS");
   while let Ok((stream, _)) = listener.accept().await {

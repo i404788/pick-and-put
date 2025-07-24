@@ -14,5 +14,6 @@ pub mod utils;
 
 pub mod common;
 
+pub mod computer_vision;
 #[cfg(feature = "wasm")]
 pub mod web;

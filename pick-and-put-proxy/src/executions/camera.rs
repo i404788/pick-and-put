@@ -7,7 +7,7 @@ use pick_and_put_lib::{
 };
 use tokio::{select, time::sleep};
 
-use crate::{PacketBuilder, RawImage, SimpleUdp, ensure, neoden5_id, seq, udp::get_udp_socket};
+use crate::{PacketBuilder, RawImageRows, SimpleUdp, ensure, neoden5_id, seq, udp::get_udp_socket};
 #[derive(Debug)]
 pub enum Neoden5CameraRecv {
   Ready,
@@ -54,7 +54,7 @@ enum CameraFlow {
 ///
 /// Image received
 ///
-pub async fn capture_image(args: &CameraCapture) -> Result<RawImage, PnpError> {
+pub async fn capture_image(args: &CameraCapture) -> Result<RawImageRows, PnpError> {
   let port_cmd = match args.side {
     CameraSide::Left => 8040,
     CameraSide::Right => 8041,
@@ -96,7 +96,7 @@ async fn capture_image_impl(
   args: &CameraCapture,
   udp_cmd: &Arc<SimpleUdp>,
   udp_data: &Arc<SimpleUdp>,
-) -> Result<RawImage, PnpError> {
+) -> Result<RawImageRows, PnpError> {
   let side = args.side;
 
   let image_size = match side {
@@ -202,7 +202,7 @@ async fn capture_image_impl(
     };
   }
 
-  Ok(RawImage {
+  Ok(RawImageRows {
     size: image_size,
     raw: image_raw,
   })

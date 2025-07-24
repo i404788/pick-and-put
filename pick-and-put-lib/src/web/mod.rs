@@ -1,4 +1,3 @@
-mod database;
 mod kicad_file;
 mod pcb_file_components;
 

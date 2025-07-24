@@ -10,5 +10,8 @@ pub use components::*;
 mod nozzle_type;
 pub use nozzle_type::*;
 
-mod png_file;
-pub use png_file::*;
+mod avif_file;
+pub use avif_file::*;
+
+mod database;
+pub use database::*;

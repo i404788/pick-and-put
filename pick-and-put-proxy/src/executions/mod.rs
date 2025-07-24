@@ -19,7 +19,7 @@ use pick_and_put_lib::{
 use tokio::time::sleep;
 
 use crate::{
-  RawImage, SimpleWs,
+  RawImageRows, SimpleWs,
   offsets::{BACK_CAM_POS, FRONT_CAM_POS, nozzle_offset_x},
 };
 
@@ -74,8 +74,8 @@ pub async fn execute_command(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(),
         }
       };
 
-      let x = nozzle_offset_x(cam_x, args.nozzle_id)?;
-      movement::move_to_fast_wait(x, cam_y, HeadAlign::Center, Some(ws)).await?;
+      movement::move_to_fast_wait(cam_x, cam_y, HeadAlign::Nozzle(args.nozzle_id), Some(ws))
+        .await?;
 
       // Do not await the image result just yet. Always down and up the nozzle!
       nozzle::move_to(&NozzleMoveTo::to(args.nozzle_id, 800)).await?;
@@ -104,7 +104,8 @@ pub async fn execute_command(ws: &mut SimpleWs<'_>, req: &Request) -> Result<(),
       movement::move_to_fast_wait(start_x, cam_y, HeadAlign::Center, Some(ws)).await?;
       movement::move_to(end_x, cam_y, 80.0, 1500.0, HeadAlign::Center).await?;
 
-      let mut images: [Result<RawImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
+      let mut images: [Result<RawImageRows, PnpError>; 8] =
+        [const { Err(PnpError::Unreachable) }; 8];
       for i in 0..=7 {
         let id = i + 1;
         if let Err(e) = nozzle::move_to(&NozzleMoveTo::to(id, 800)).await {
