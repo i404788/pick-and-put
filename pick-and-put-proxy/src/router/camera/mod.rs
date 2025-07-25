@@ -12,7 +12,10 @@ use std::{sync::Arc, time::Duration};
 use log::{debug, warn};
 use tokio::{select, time::sleep};
 
-use crate::{PacketBuilder, PnpError, SimpleUdp, ensure, neoden5_id, seq, udp::get_udp_socket};
+use crate::{
+  PacketBuilder, PnpError, ensure, seq,
+  udp::{SimpleUdp, get_udp_socket},
+};
 
 pub use camera_capture::*;
 pub use capture_nozzles::*;
@@ -84,7 +87,7 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
 
   ensure!(
     ARG,
-    args.brightness_prec.abs() <= 1.0,
+    args.brightness().abs() <= 1.0,
     "Brightness must be between 0 and 1"
   );
 
@@ -133,7 +136,7 @@ async fn __capture_impl(
 
   ensure!(
     ARG,
-    args.brightness_prec.abs() <= 1.0,
+    args.brightness().abs() <= 1.0,
     "Brightness must be between 0 and 1"
   );
 
@@ -145,7 +148,7 @@ async fn __capture_impl(
   //   "Expected reset response, got: {buff:?}"
   // );
 
-  let capture_command = get_capture_cmd(neoden5_id().await, args, image_size);
+  let capture_command = get_capture_cmd(seq(), args, image_size);
   udp_cmd.send_to(&udp_addr, &capture_command).await?;
 
   let mut state = CameraFlow::RequestedCapture;
@@ -165,7 +168,7 @@ async fn __capture_impl(
           break;
         } else if buff[0..6] == [0x01, 0x01, 0x00, 0x01, 0x00, 0x00] {
           if state != CameraFlow::RequestedData {
-            let id = neoden5_id().await;
+            let id = seq();
             let receive_cmd = get_receive_cmd(id);
             udp_cmd.send_to(&udp_addr, &receive_cmd).await?;
             state = CameraFlow::RequestedData;
@@ -188,7 +191,7 @@ async fn __capture_impl(
 
           Neoden5CameraRecv::Ready if state == CameraFlow::RequestedCapture => {
             debug!("Requested data from camera");
-            let id = neoden5_id().await;
+            let id = seq();
             let receive_cmd = get_receive_cmd(id);
             udp_cmd.send_to(&udp_addr, &receive_cmd).await?;
             state = CameraFlow::RequestedData;
@@ -234,8 +237,8 @@ fn get_capture_cmd(id: u8, args: &CaptureArgs, image_size: usize) -> [u8; 25] {
   // Back/Front brightness [50-800] (max 908)
   //  given the weird cut-off I'm thinking it may be failing due to current usage rather than firmware
   let brightness = match args.side {
-    CameraSide::Left | CameraSide::Right => 15.0 * args.brightness_prec.abs(),
-    CameraSide::Front | CameraSide::Back => 850.0 * args.brightness_prec.abs(),
+    CameraSide::Left | CameraSide::Right => 15.0 * args.brightness().abs(),
+    CameraSide::Front | CameraSide::Back => 850.0 * args.brightness().abs(),
   };
 
   let mut out: PacketBuilder<25> = PacketBuilder::new();
@@ -251,9 +254,17 @@ fn get_capture_cmd(id: u8, args: &CaptureArgs, image_size: usize) -> [u8; 25] {
   out.extend(&(image_size as u32).to_le_bytes());
   out.extend(&(brightness as u32).to_le_bytes());
 
-  let flash_byte: u32 = if args.flash_inner { 0b001 } else { 0x00 }
-    | if args.flash_middle { 0b010 } else { 0x00 }
-    | if args.flash_outer { 0b100 } else { 0x00 };
+  let mut flash_byte: u32 = 0;
+
+  if args.flash_inner.unwrap_or_default() {
+    flash_byte |= 0b001;
+  }
+  if args.flash_middle.unwrap_or_default() {
+    flash_byte |= 0b010;
+  }
+  if args.flash_outer.unwrap_or_default() {
+    flash_byte |= 0b100;
+  }
 
   out.extend(&flash_byte.to_le_bytes());
 

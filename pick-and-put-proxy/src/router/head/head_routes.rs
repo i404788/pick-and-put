@@ -6,23 +6,8 @@ use crate::RouteCtx;
 use super::*;
 
 #[handler(mutation)]
-pub async fn head_move_to_wait(
-  _ctx: RouteCtx,
-  x: f32,
-  y: f32,
-  align: Align,
-  speed: Option<f32>,
-  acceleration: Option<f32>,
-) -> crate::Result<()> {
-  let mut move_to = MoveTo::new(x, y, align);
-  if let Some(speed) = speed {
-    move_to = move_to.with_speed(speed);
-  }
-  if let Some(acceleration) = acceleration {
-    move_to = move_to.with_accel(acceleration);
-  }
-
-  move_and_wait(move_to).await
+pub async fn head_move_to_wait(_ctx: RouteCtx, args: HeadMoveTo) -> crate::Result<()> {
+  move_and_wait(args).await
 }
 
 #[handler(subscription)]

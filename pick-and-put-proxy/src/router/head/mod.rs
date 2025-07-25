@@ -66,8 +66,8 @@ pub async fn wait_until(x: f32, y: f32, align: Align) -> crate::Result<()> {
   }
 }
 
-pub async fn move_to(args: MoveTo) -> crate::Result<()> {
-  let MoveTo {
+pub async fn move_to(args: HeadMoveTo) -> crate::Result<()> {
+  let HeadMoveTo {
     acceleration,
     speed,
     x,
@@ -86,7 +86,7 @@ pub async fn move_to(args: MoveTo) -> crate::Result<()> {
   let cmd = get_move_cmd(seq(), x, y, speed, acceleration);
 
   udp.send_to(ADDR, &cmd).await?;
-  debug!("Sent move command: {x}:{y} (sp: {speed}) (acc: {acceleration})");
+  debug!("Sent move command: {x}:{y} (sp: {speed:?}) (acc: {acceleration:?})");
 
   let mut buff = [0u8; 1024];
   let size = udp.recv_buff(&mut buff).await?;
@@ -116,7 +116,7 @@ pub async fn get_position() -> crate::Result<HeadPosition> {
   Ok(pos)
 }
 
-pub async fn move_and_wait(args: MoveTo) -> crate::Result<()> {
+pub async fn move_and_wait(args: HeadMoveTo) -> crate::Result<()> {
   move_to(args).await?;
   wait_until(args.x, args.y, args.align).await
 }
@@ -177,7 +177,7 @@ fn parse_move_resp(bytes: &[u8]) -> crate::Result<HeadPosition> {
   })
 }
 
-fn get_move_cmd(id: u8, x: f32, y: f32, speed: f32, acceleration: f32) -> [u8; 29] {
+fn get_move_cmd(id: u8, x: f32, y: f32, speed: Option<f32>, acceleration: Option<f32>) -> [u8; 29] {
   let mut out: PacketBuilder<29> = PacketBuilder::new();
 
   out.push(id);
@@ -188,10 +188,11 @@ fn get_move_cmd(id: u8, x: f32, y: f32, speed: f32, acceleration: f32) -> [u8; 2
 
   out.extend(&x.clamp(0.0, 525.0).to_le_bytes());
   out.extend(&y.clamp(0.0, 615.0).to_le_bytes());
-  out.extend(&speed.to_le_bytes()); // Speed x
-  out.extend(&speed.to_le_bytes()); // Speed y
-  out.extend(&acceleration.to_le_bytes()); // Acceleration x
-  out.extend(&acceleration.to_le_bytes()); // Acceleration y
+
+  out.extend(&speed.unwrap_or(400.0).to_le_bytes()); // Speed x
+  out.extend(&speed.unwrap_or(400.0).to_le_bytes()); // Speed y
+  out.extend(&acceleration.unwrap_or(1500.0).to_le_bytes()); // Acceleration x
+  out.extend(&acceleration.unwrap_or(1500.0).to_le_bytes()); // Acceleration y
 
   out.build()
 }

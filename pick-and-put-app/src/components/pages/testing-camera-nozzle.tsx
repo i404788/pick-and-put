@@ -1,27 +1,29 @@
 "use client";
-import { WebSocketService } from "@/lib/ws.service";
-import {
-	CameraCapture,
-	CameraCaptureNozzle,
-	CameraSide,
-	NozzleMoveTo,
-} from "@/pnp-lib/pick_and_put_lib";
+import { CameraSide } from "@/bindings";
+import { Api, getWebP, unwrap } from "@/lib/api";
 import { Button, Card, Image, Radio } from "antd";
 import { useState } from "react";
 
-export function TestingCameraNozzle({ ws }: { ws: WebSocketService }) {
+export function TestingCameraNozzle({ api }: { api: Api }) {
 	const [nozzleId, $nozzleId] = useState(1);
-	const [side, $side] = useState(CameraSide.Back);
+	const [side, $side] = useState<CameraSide>("Back");
 	const [loading, $loading] = useState(false);
 	const [url, $url] = useState<string>();
 
 	async function submit() {
 		try {
 			$loading(true);
-			const cam = CameraCapture.flash(side);
-			const resp = await ws.sendRecv(new CameraCaptureNozzle(nozzleId, cam));
-			const image = resp.intoCapturedImage();
-			$url(image.public_path);
+			const image = await api.camera_capture_nozzle
+				.query(nozzleId, {
+					side,
+					flash_inner: true,
+					flash_middle: true,
+					flash_outer: true,
+				})
+				.then(unwrap)
+				.then((img) => getWebP(api, img));
+
+			$url(image);
 		} finally {
 			$loading(false);
 		}
@@ -49,8 +51,8 @@ export function TestingCameraNozzle({ ws }: { ws: WebSocketService }) {
 					buttonStyle="solid"
 					onChange={(event) => $side(event.target.value)}
 					options={[
-						{ label: "Back", value: CameraSide.Back },
-						{ label: "Front", value: CameraSide.Front },
+						{ label: "Back", value: "Back" },
+						{ label: "Front", value: "Front" },
 					]}
 				/>
 

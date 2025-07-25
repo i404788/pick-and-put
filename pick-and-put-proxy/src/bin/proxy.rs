@@ -1,5 +1,8 @@
 use log::*;
-use pick_and_put_proxy::{RouteCtx, SimpleUdp, get_router, udp::UDP_SOCKETS};
+use pick_and_put_proxy::{
+  RouteCtx, get_router,
+  udp::{SimpleUdp, UDP_SOCKETS},
+};
 use tokio::net::TcpListener;
 
 const RECV_PORTS: [u16; 13] = [

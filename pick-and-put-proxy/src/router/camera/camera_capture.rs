@@ -1,29 +1,30 @@
 #[qubit::ts]
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum CameraSide {
-  Left,
+  #[default]
   Right,
+  Left,
   Front,
   Back,
 }
 
-#[qubit::ts]
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[qubit::ts(optional_fields)]
+#[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct CaptureArgs {
   pub side: CameraSide,
-  pub brightness_prec: f32,
-  pub flash_inner: bool,
-  pub flash_middle: bool,
-  pub flash_outer: bool,
+  pub brightness_prec: Option<f32>,
+  pub flash_inner: Option<bool>,
+  pub flash_middle: Option<bool>,
+  pub flash_outer: Option<bool>,
 }
 
 impl CaptureArgs {
   pub fn flash(side: CameraSide) -> Self {
     Self {
       side,
-      flash_inner: true,
-      flash_middle: true,
-      flash_outer: true,
+      flash_inner: Some(true),
+      flash_middle: Some(true),
+      flash_outer: Some(true),
       ..Default::default()
     }
   }
@@ -31,22 +32,11 @@ impl CaptureArgs {
   pub fn no_flash(side: CameraSide) -> Self {
     Self {
       side,
-      flash_inner: false,
-      flash_middle: false,
-      flash_outer: false,
       ..Default::default()
     }
   }
-}
 
-impl Default for CaptureArgs {
-  fn default() -> Self {
-    Self {
-      brightness_prec: 0.6,
-      flash_inner: false,
-      flash_middle: false,
-      flash_outer: false,
-      side: CameraSide::Left,
-    }
+  pub fn brightness(&self) -> f32 {
+    self.brightness_prec.unwrap_or(0.6)
   }
 }

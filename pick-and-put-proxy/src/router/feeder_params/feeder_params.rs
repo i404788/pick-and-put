@@ -1,0 +1,38 @@
+#[qubit::ts(optional_fields)]
+#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct FeederParams {
+  pub id: u32,
+
+  // TODO: What is z-size?
+  pub z_size: Option<f64>,
+
+  pub allowed_nozzles: Option<Vec<String>>,
+  pub pickup_rotation: Option<f64>,
+
+  pub offset_x: Option<f64>,
+  pub offset_y: Option<f64>,
+  pub offset_z: Option<f64>,
+
+  pub width: Option<f64>,
+  pub height: Option<f64>,
+}
+
+impl FeederParams {
+  pub fn new(id: u32) -> Self {
+    Self {
+      id,
+      ..Default::default()
+    }
+  }
+
+  pub fn set_offset(&mut self, x: f64, y: f64, z: f64) {
+    self.offset_x = Some(x);
+    self.offset_y = Some(y);
+    self.offset_z = Some(z);
+  }
+
+  pub fn set_size(&mut self, width: f64, height: f64) {
+    self.width = Some(width);
+    self.height = Some(height);
+  }
+}

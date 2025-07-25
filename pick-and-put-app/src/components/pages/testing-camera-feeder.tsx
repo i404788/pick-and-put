@@ -1,14 +1,13 @@
 "use client";
-import { WebSocketService } from "@/lib/ws.service";
+import { Api } from '@/lib/api';
 import {
 	CameraCapture,
-	CameraCaptureNozzle,
 	CameraSide,
 } from "@/pnp-lib/pick_and_put_lib";
 import { Button, Card, Image, Radio } from "antd";
 import { useState } from "react";
 
-export function TestingCameraNozzle({ ws }: { ws: WebSocketService }) {
+export function TestingCameraNozzle({ api }: { api: Api }) {
 	const [nozzleId, $nozzleId] = useState(1);
 	const [side, $side] = useState(CameraSide.Back);
 	const [loading, $loading] = useState(false);
@@ -18,7 +17,7 @@ export function TestingCameraNozzle({ ws }: { ws: WebSocketService }) {
 		try {
 			$loading(true);
 			const cam = CameraCapture.flash(side);
-			const resp = await ws.sendRecv(new CameraCaptureNozzle(nozzleId, cam));
+			const resp = await api.camera_capture.query({side: 'Left', brightness_prec: 0.5})
 			const image = resp.intoCapturedImage();
 			$url(image.public_path);
 		} finally {

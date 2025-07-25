@@ -4,7 +4,7 @@ pub mod routes {
   pub use super::conveyor_routes::*;
 }
 
-use crate::{PacketBuilder, ensure, neoden5_id, udp::get_udp_socket};
+use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
 
 const ADDR: &str = "192.168.1.35:8035";
 
@@ -65,14 +65,14 @@ pub async fn conveyor_action(cmd: &ConveyorAction) -> crate::Result<ConveyorStat
   conveyor_status_from_bytes(&resp)
 }
 
-#[qubit::ts]
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[qubit::ts(optional_fields)]
+#[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct Move {
   pub track: u8,
   pub board_size: u16,
-  pub board_steps: f32,
-  pub speed: f32,
-  pub acceleration: f32,
+  pub board_steps: Option<f32>,
+  pub speed: Option<f32>,
+  pub acceleration: Option<f32>,
 }
 
 pub async fn conveyor_move(arg: &Move) -> crate::Result<ConveyorStatus> {
@@ -89,9 +89,9 @@ pub async fn conveyor_move(arg: &Move) -> crate::Result<ConveyorStatus> {
     out.push(arg.track - 1);
 
     out.extend(&arg.board_size.to_le_bytes());
-    out.extend(&arg.board_steps.to_le_bytes());
-    out.extend(&arg.speed.to_le_bytes());
-    out.extend(&arg.acceleration.to_le_bytes());
+    out.extend(&arg.board_steps.unwrap_or(1.0).to_le_bytes());
+    out.extend(&arg.speed.unwrap_or(500.0).to_le_bytes());
+    out.extend(&arg.acceleration.unwrap_or(1500.0).to_le_bytes());
 
     out.build()
   };
@@ -129,7 +129,7 @@ fn conveyor_status_from_bytes(bytes: &[u8]) -> crate::Result<ConveyorStatus> {
 
 async fn get_conveyor_buf(cmd: &ConveyorAction) -> crate::Result<Vec<u8>> {
   let mut out = Vec::with_capacity(16);
-  out.push(neoden5_id().await);
+  out.push(seq());
 
   match cmd {
     ConveyorAction::Raise => {

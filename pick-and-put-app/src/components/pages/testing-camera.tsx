@@ -1,45 +1,33 @@
 "use client";
-import { getCapturedImageUrl } from "@/lib/captured-image-url";
-import { WebSocketService } from "@/lib/ws.service";
-import {
-	CameraCapture,
-	CameraCaptureAllNozzles,
-	CameraSide,
-} from "@/pnp-lib/pick_and_put_lib";
+import { CameraSide, CaptureArgs } from "@/bindings";
+import { Api, getWebP, unwrap } from "@/lib/api";
 import { Button, Card, Checkbox, Image, Radio } from "antd";
 import InternalPreviewGroup from "antd/es/image/PreviewGroup";
 import { useState } from "react";
 
-export function TestingCamera({ ws }: { ws: WebSocketService }) {
-	const [side, setSide] = useState(CameraSide.Back);
+export function TestingCamera({ api }: { api: Api }) {
 	const sides = [
-		{ label: "Back", value: CameraSide.Back },
-		{ label: "Front", value: CameraSide.Front },
-		{ label: "Left", value: CameraSide.Left },
-		{ label: "Right", value: CameraSide.Right },
+		{ label: "Back", value: "Back" satisfies CameraSide },
+		{ label: "Front", value: "Front" satisfies CameraSide },
+		{ label: "Left", value: "Left" satisfies CameraSide },
+		{ label: "Right", value: "Right" satisfies CameraSide },
 	];
 
 	const [images, $images] = useState<string[]>();
 	const [loading, $loading] = useState(false);
 
-	const [flash, $flash] = useState({
-		outer: true,
-		middle: true,
-		inner: true,
+	const [args, $args] = useState<CaptureArgs>({
+		side: "Back",
+		flash_inner: true,
+		flash_middle: true,
+		flash_outer: true,
 	});
-	function args() {
-		const args = CameraCapture.no_flash(side);
-		args.flash_outer = flash.outer;
-		args.flash_middle = flash.middle;
-		args.flash_inner = flash.inner;
-		return args;
-	}
 
 	async function capture() {
 		try {
 			$loading(true);
-			const resp = await ws.sendRecv(args());
-			const url = getCapturedImageUrl(resp);
+			const resp = unwrap(await api.camera_capture.query(args));
+			const url = await getWebP(api, resp);
 			$images([url]);
 		} finally {
 			$loading(false);
@@ -48,12 +36,14 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 	async function captureAll() {
 		try {
 			$loading(true);
-			const arg = new CameraCaptureAllNozzles(args());
-			const resp = await ws.sendRecv(arg);
-			const image = resp.intoCapturedNozzles();
-			const files = image.all_nozzles();
+			const refs = unwrap(await api.camera_capture_all_nozzles.query(args));
+			const images = await Promise.all(
+				Object.values(refs)
+					.filter((img) => !!img)
+					.map((img) => getWebP(api, img)),
+			);
 
-			$images(files.map(getCapturedImageUrl));
+			$images(images);
 		} finally {
 			$loading(false);
 		}
@@ -64,29 +54,37 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 			<div className="grid gap-2">
 				<Radio.Group
 					block
-					value={side}
+					value={args.side}
 					optionType="button"
 					buttonStyle="solid"
-					onChange={(event) => setSide(event.target.value)}
+					onChange={(event) =>
+						$args({ ...args, side: event.target.value as CameraSide })
+					}
 					options={sides}
 					disabled={loading}
 				/>
 
 				<Checkbox
-					checked={flash.outer}
-					onChange={(val) => $flash({ ...flash, outer: val.target.checked })}
+					checked={args.flash_outer}
+					onChange={(val) =>
+						$args({ ...args, flash_outer: val.target.checked })
+					}
 				>
 					Flash outer
 				</Checkbox>
 				<Checkbox
-					checked={flash.middle}
-					onChange={(val) => $flash({ ...flash, middle: val.target.checked })}
+					checked={args.flash_middle}
+					onChange={(val) =>
+						$args({ ...args, flash_middle: val.target.checked })
+					}
 				>
 					Flash middle
 				</Checkbox>
 				<Checkbox
-					checked={flash.inner}
-					onChange={(val) => $flash({ ...flash, inner: val.target.checked })}
+					checked={args.flash_inner}
+					onChange={(val) =>
+						$args({ ...args, flash_inner: val.target.checked })
+					}
 				>
 					Flash inner
 				</Checkbox>
@@ -105,7 +103,7 @@ export function TestingCamera({ ws }: { ws: WebSocketService }) {
 					className="w-full"
 					onClick={captureAll}
 					loading={loading}
-					disabled={side !== CameraSide.Back && side !== CameraSide.Front}
+					disabled={args.side !== "Back" && args.side !== "Front"}
 				>
 					Capture all nozzles
 				</Button>

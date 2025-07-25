@@ -12,11 +12,14 @@
 
 import type { PnpError } from "./PnpError.ts";
 import type { Align } from "./Align.ts";
+import type { HeadMoveTo } from "./HeadMoveTo.ts";
 import type { Mutation } from "@qubit-rs/client";
 import type { HeadPosition } from "./HeadPosition.ts";
 import type { Query } from "@qubit-rs/client";
 import type { Subscription } from "@qubit-rs/client";
 import type { NozzleAction } from "./NozzleAction.ts";
+import type { NozzleMoveTo } from "./NozzleMoveTo.ts";
+import type { NozzleRotate } from "./NozzleRotate.ts";
 import type { ImageRef } from "./ImageRef.ts";
 import type { CameraSide } from "./CameraSide.ts";
 import type { CaptureArgs } from "./CaptureArgs.ts";
@@ -27,11 +30,14 @@ import type { FeederAction } from "./FeederAction.ts";
 
 export type { PnpError } from "./PnpError.ts";
 export type { Align } from "./Align.ts";
+export type { HeadMoveTo } from "./HeadMoveTo.ts";
 export type { Mutation } from "@qubit-rs/client";
 export type { HeadPosition } from "./HeadPosition.ts";
 export type { Query } from "@qubit-rs/client";
 export type { Subscription } from "@qubit-rs/client";
 export type { NozzleAction } from "./NozzleAction.ts";
+export type { NozzleMoveTo } from "./NozzleMoveTo.ts";
+export type { NozzleRotate } from "./NozzleRotate.ts";
 export type { ImageRef } from "./ImageRef.ts";
 export type { CameraSide } from "./CameraSide.ts";
 export type { CaptureArgs } from "./CaptureArgs.ts";
@@ -40,4 +46,4 @@ export type { ConveyorAction } from "./ConveyorAction.ts";
 export type { ImageWebp } from "./ImageWebp.ts";
 export type { FeederAction } from "./FeederAction.ts";
 
-export type QubitServer = { head_move_to_wait: Mutation<[x: number, y: number, align: Align, speed: number | null, acceleration: number | null], { Ok : null } | { Err : PnpError }>, head_get_position: Query<[], { Ok : HeadPosition } | { Err : PnpError }>, head_subscribe_position: Subscription<[], HeadPosition>, nozzle_action: Mutation<[nozzle_id: number, action: NozzleAction], { Ok : null } | { Err : PnpError }>, nozzle_move_to: Mutation<[nozzle_id: number, position: number, speed: number | null], { Ok : null } | { Err : PnpError }>, nozzle_rotate: Query<[id: number, degrees: number, speed: number | null, acceleration: number | null], { Ok : null } | { Err : PnpError }>, camera_capture: Query<[args: CaptureArgs], { Ok : ImageRef } | { Err : PnpError }>, camera_capture_nozzle: Query<[nozzle_id: number, args: CaptureArgs], { Ok : ImageRef } | { Err : PnpError }>, camera_capture_all_nozzles: Query<[args: CaptureArgs], { Ok : { [key in number]?: ImageRef } } | { Err : PnpError }>, conveyor_move: Mutation<[args: Move], { Ok : null } | { Err : PnpError }>, conveyor_action: Mutation<[args: ConveyorAction], { Ok : null } | { Err : PnpError }>, conveyor_set_track_size: Mutation<[track_size: number], { Ok : null } | { Err : PnpError }>, image_get_webp: Query<[image: ImageRef], { Ok : ImageWebp } | { Err : PnpError }>, feeder_action: Mutation<[id: number, action: FeederAction], { Ok : null } | { Err : PnpError }> };
+export type QubitServer = { head_move_to_wait: Mutation<[args: HeadMoveTo], { Ok : null } | { Err : PnpError }>, head_get_position: Query<[], { Ok : HeadPosition } | { Err : PnpError }>, head_subscribe_position: Subscription<[], HeadPosition>, nozzle_action: Mutation<[nozzle_id: number, action: NozzleAction], { Ok : null } | { Err : PnpError }>, nozzle_move_to: Mutation<[args: NozzleMoveTo], { Ok : null } | { Err : PnpError }>, nozzle_rotate: Query<[args: NozzleRotate], { Ok : null } | { Err : PnpError }>, camera_capture: Query<[args: CaptureArgs], { Ok : ImageRef } | { Err : PnpError }>, camera_capture_nozzle: Query<[nozzle_id: number, args: CaptureArgs], { Ok : ImageRef } | { Err : PnpError }>, camera_capture_all_nozzles: Query<[args: CaptureArgs], { Ok : { [key in number]?: ImageRef } } | { Err : PnpError }>, conveyor_move: Mutation<[args: Move], { Ok : null } | { Err : PnpError }>, conveyor_action: Mutation<[args: ConveyorAction], { Ok : null } | { Err : PnpError }>, conveyor_set_track_size: Mutation<[track_size: number], { Ok : null } | { Err : PnpError }>, image_get_webp: Query<[image: ImageRef], { Ok : ImageWebp } | { Err : PnpError }>, feeder_action: Mutation<[id: number, action: FeederAction], { Ok : null } | { Err : PnpError }> };

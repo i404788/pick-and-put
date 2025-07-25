@@ -19,15 +19,15 @@ pub async fn capture_nozzle(nozzle_id: u8, args: CaptureArgs) -> crate::Result<C
     }
   };
 
-  head::move_and_wait(head::MoveTo::new_nozzle(cam_x, cam_y, nozzle_id)).await?;
+  head::move_and_wait(head::HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle_id)).await?;
 
   // Do not await the image result just yet. Always down and up the nozzle!
-  nozzle::move_to(&nozzle::MoveTo::to(nozzle_id, 800)).await?;
+  nozzle::move_to(&nozzle::NozzleMoveTo::to(nozzle_id, 800)).await?;
 
   sleep(Duration::from_millis(60)).await;
 
   let image = camera::capture(&args).await;
-  nozzle::move_to(&nozzle::MoveTo::up(nozzle_id)).await?;
+  nozzle::move_to(&nozzle::NozzleMoveTo::up(nozzle_id)).await?;
 
   image
 }
@@ -43,9 +43,9 @@ pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8
     }
   };
 
-  head::move_to(head::MoveTo::new_nozzle(cam_x, cam_y, 1)).await?;
+  head::move_to(head::HeadMoveTo::new_nozzle(cam_x, cam_y, 1)).await?;
 
-  let move_to = head::MoveTo::new_nozzle(cam_x, cam_y, 8)
+  let move_to = head::HeadMoveTo::new_nozzle(cam_x, cam_y, 8)
     .with_speed(80.0)
     .with_accel(1500.0);
 
@@ -54,13 +54,13 @@ pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8
   let mut images: [Result<CapturedImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
   for i in 0..=7 {
     let id = i + 1;
-    if let Err(e) = nozzle::move_to(&nozzle::MoveTo::to(id, 800)).await {
+    if let Err(e) = nozzle::move_to(&nozzle::NozzleMoveTo::to(id, 800)).await {
       log::error!("Error in nozzle down camera seq: {e:?}");
     };
 
     sleep(Duration::from_millis(60)).await;
     images[i as usize] = camera::capture(&args).await;
-    nozzle::move_to(&nozzle::MoveTo::up(id)).await?;
+    nozzle::move_to(&nozzle::NozzleMoveTo::up(id)).await?;
   }
 
   let mut map = BTreeMap::new();

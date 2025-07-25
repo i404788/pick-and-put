@@ -1,30 +1,25 @@
 "use client";
-import { WebSocketService } from "@/lib/ws.service";
-import { NozzleAction, NozzleMoveTo } from "@/pnp-lib/pick_and_put_lib";
+import { Api, unwrap } from "@/lib/api";
 import { Button, Card, Radio } from "antd";
 import { useState } from "react";
 
-export function TestingNozzles({ ws }: { ws: WebSocketService }) {
-	const [nozzleId, setNozzleId] = useState(1);
+export function TestingNozzles({ api }: { api: Api }) {
+	const [id, setNozzleId] = useState(1);
 
-	function suckStart() {
-		const resp = ws.sendRecv(NozzleAction.suck_start(nozzleId));
-		console.log(resp);
+	async function suckStart() {
+		api.nozzle_action.mutate(id, "SuckStart").then(unwrap);
 	}
 
 	function suckStop() {
-		const resp = ws.sendRecv(NozzleAction.suck_stop(nozzleId));
-		console.log(resp);
+		api.nozzle_action.mutate(id, "SuckStop").then(unwrap);
 	}
 
 	function down() {
-		const resp = ws.sendRecv(NozzleMoveTo.down(nozzleId));
-		console.log(resp);
+		api.nozzle_move_to.mutate({ id, position: 0 }).then(unwrap);
 	}
 
 	function up() {
-		const resp = ws.sendRecv(NozzleMoveTo.up(nozzleId));
-		console.log(resp);
+		api.nozzle_move_to.mutate({ id, position: 2006 }).then(unwrap);
 	}
 
 	return (
@@ -32,7 +27,7 @@ export function TestingNozzles({ ws }: { ws: WebSocketService }) {
 			<div className="grid gap-2">
 				<Radio.Group
 					block
-					value={nozzleId}
+					value={id}
 					optionType="button"
 					buttonStyle="solid"
 					onChange={(nozzle) => setNozzleId(+nozzle.target.value)}

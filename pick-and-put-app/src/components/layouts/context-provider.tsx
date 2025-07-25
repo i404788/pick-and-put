@@ -1,37 +1,23 @@
 "use client";
 
-import { getDatabaseData, setDatabaseData } from "@/lib/database.server";
-import { DatabaseContext, useDatabase } from "@/lib/use-database";
-import { WebSocketService } from "@/lib/ws.service";
-import { Database } from "@/pnp-lib/pick_and_put_lib";
-import { Spin } from "antd";
-import { MessageType } from "antd/es/message/interface";
-import useMessage from "antd/es/message/useMessage";
-import { createContext, useEffect, useState, useTransition } from "react";
+// import { Spin } from "antd";
+import { createContext, useState } from "react";
+import { type Api, create_api } from "@/lib/api";
 
-export const WsContext = createContext<WebSocketService>(null!);
-export const CompDbContext = createContext<DatabaseContext>(null!);
-
-const WS_MSG_KEY = "$ws-message";
+export const ApiContext = createContext<Api>(null!);
 
 export function ContextProvider(props: { children: React.ReactNode }) {
-	const [WsService] = useState(new WebSocketService());
-	const database = useDatabase();
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: No. We do not need an effect dependencies
-	useEffect(() => WsService.initialize(), []);
-
+	const [api, $api] = useState<Api>(() => create_api());
 	return (
-		<WsContext value={WsService}>
-			<CompDbContext value={database}>
-				{database.loading ? (
-					<div className="flex h-[90svh] items-center justify-center">
-						<Spin className="m-auto" size="large" />
-					</div>
-				) : (
-					props.children
-				)}
-			</CompDbContext>
-		</WsContext>
+		<ApiContext value={api}>
+			{props.children}
+			{/* {false ? (
+				<div className="flex h-[90svh] items-center justify-center">
+					<Spin className="m-auto" size="large" />
+				</div>
+			) : (
+				props.children
+			)} */}
+		</ApiContext>
 	);
 }

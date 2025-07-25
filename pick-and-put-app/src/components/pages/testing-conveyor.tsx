@@ -1,30 +1,32 @@
 "use client";
-import { WebSocketService } from "@/lib/ws.service";
-import { ConveyorAction, ConveyorMove } from "@/pnp-lib/pick_and_put_lib";
+import { Api } from '@/lib/api';
 import { Button, Card, Divider, Radio } from "antd";
 import { useState } from "react";
 
-export function TestingConveyor({ ws }: { ws: WebSocketService }) {
+export function TestingConveyor({ api }: { api: Api }) {
 	const [trackId, $trackId] = useState(1);
 
 	function move() {
-		ws.sendRecv(new ConveyorMove(trackId, 300, 3));
+		api.conveyor_move.mutate({
+			track: trackId,
+			board_size: 300,
+		})
 	}
 
 	function raise() {
-		ws.sendRecv(ConveyorAction.raise());
+		api.conveyor_action.mutate('Raise')
 	}
 
 	function lower() {
-		ws.sendRecv(ConveyorAction.lower());
+		api.conveyor_action.mutate('Lower')
 	}
 
 	function unblock() {
-		ws.sendRecv(ConveyorAction.unblock());
+		api.conveyor_action.mutate('Unblock')
 	}
 
 	function block() {
-		ws.sendRecv(ConveyorAction.block());
+		api.conveyor_action.mutate('Block')
 	}
 
 	return (

@@ -3,12 +3,13 @@ use std::collections::BTreeMap;
 use qubit_macros::handler;
 
 use crate::RouteCtx;
+use crate::router::camera::CaptureArgs;
 use crate::router::images::ImageRef;
 
 use crate::router::images::image_save;
 
 #[handler(query)]
-pub async fn camera_capture(_ctx: RouteCtx, args: super::CaptureArgs) -> crate::Result<ImageRef> {
+pub async fn camera_capture(_ctx: RouteCtx, args: CaptureArgs) -> crate::Result<ImageRef> {
   let image = super::capture(&args).await?;
   image_save(image.try_into()?)
 }

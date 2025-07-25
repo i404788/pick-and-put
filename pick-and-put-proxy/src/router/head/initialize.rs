@@ -7,7 +7,7 @@ use crate::{
   PacketBuilder,
   router::{
     camera::{CameraSide, CaptureArgs, capture},
-    head::MoveTo,
+    head::HeadMoveTo,
   },
   seq,
   udp::get_udp_socket,
@@ -36,7 +36,7 @@ pub async fn initialize() -> crate::Result<()> {
 
   info!("Searching for zero fiducial");
   loop {
-    super::move_and_wait(MoveTo::new_center(expected_x, expected_y)).await?;
+    super::move_and_wait(HeadMoveTo::new_center(expected_x, expected_y)).await?;
     let image = capture(&CaptureArgs::flash(CameraSide::Left)).await?;
 
     let resp = find_fiducial_zero(image.try_into()?)?;

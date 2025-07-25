@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use tokio::time::sleep;
 
-use crate::{PacketBuilder, ensure, neoden5_id, seq, udp::get_udp_socket};
+use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
 
 pub use nozzle_status::*;
 
@@ -25,12 +25,13 @@ pub enum NozzleAction {
 }
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[qubit::ts]
+#[qubit::ts(optional_fields)]
 pub struct NozzleRotate {
   pub id: u8,
-  pub speed: u32,
   pub degrees: f32,
-  pub acceleration: u32,
+
+  pub speed: Option<u32>,
+  pub acceleration: Option<u32>,
 }
 
 impl NozzleRotate {
@@ -48,47 +49,48 @@ impl Default for NozzleRotate {
     Self {
       id: 1,
       degrees: 0.0,
-      speed: 1000,
-      acceleration: 1000,
+      speed: None,        // Default 100
+      acceleration: None, // Default 100
     }
   }
 }
 
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[qubit::ts]
-pub struct MoveTo {
+#[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[qubit::ts(optional_fields)]
+pub struct NozzleMoveTo {
   pub id: u8,
-  pub speed: u8,
   pub position: i16,
+
+  pub speed: Option<u8>,
 }
 
-impl MoveTo {
+impl NozzleMoveTo {
   pub fn down(id: u8) -> Self {
     Self {
       id,
-      speed: 100,
       position: 6,
+      ..Default::default()
     }
   }
 
   pub fn up(id: u8) -> Self {
     Self {
       id,
-      speed: 100,
       position: 2006,
+      ..Default::default()
     }
   }
 
   pub fn to(id: u8, position: i16) -> Self {
     Self {
       id,
-      speed: 100,
       position,
+      ..Default::default()
     }
   }
 
   pub fn with_speed(mut self, speed: u8) -> Self {
-    self.speed = speed;
+    self.speed = Some(speed);
     self
   }
 }
@@ -107,7 +109,7 @@ pub async fn action(id: u8, cmd: &NozzleAction) -> crate::Result<NozzleStatus> {
   nozzle_status_from_bytes(&resp)
 }
 
-pub async fn move_to(args: &MoveTo) -> crate::Result<NozzleStatus> {
+pub async fn move_to(args: &NozzleMoveTo) -> crate::Result<NozzleStatus> {
   let socket = get_udp_socket(PORT);
 
   let cmd = get_nozzle_to_cmd(args);
@@ -125,7 +127,7 @@ pub async fn get_status() -> crate::Result<NozzleStatus> {
   nozzle_status_from_bytes(&resp)
 }
 
-pub async fn move_to_wait(args: &MoveTo) -> crate::Result<NozzleStatus> {
+pub async fn move_to_wait(args: &NozzleMoveTo) -> crate::Result<NozzleStatus> {
   move_to(args).await?;
 
   loop {
@@ -185,7 +187,7 @@ pub async fn initialize() -> crate::Result<()> {
   let socket = get_udp_socket(PORT);
 
   for id in 1..=8 {
-    let cmd = get_nozzle_to_cmd(&MoveTo::to(id, 3600));
+    let cmd = get_nozzle_to_cmd(&NozzleMoveTo::to(id, 3600));
     socket.send_to(ADDR, &cmd).await?;
     sleep(Duration::from_millis(50)).await;
   }
@@ -197,7 +199,7 @@ pub async fn initialize() -> crate::Result<()> {
 
 async fn get_nozzle_buf(id: u8, action: &NozzleAction) -> crate::Result<Vec<u8>> {
   let mut out = Vec::with_capacity(16);
-  out.push(neoden5_id().await);
+  out.push(seq());
 
   ensure!(
     ARG,
@@ -258,13 +260,13 @@ fn new_pos_from(bytes: &[u8], target: usize, actual: usize) -> crate::Result<Noz
   Ok(NozzlePos { target, actual })
 }
 
-fn get_nozzle_to_cmd(args: &MoveTo) -> [u8; 35] {
+fn get_nozzle_to_cmd(args: &NozzleMoveTo) -> [u8; 35] {
   let mut out = PacketBuilder::<35>::new();
 
   out.push(seq());
   out.push(0x06);
 
-  out.extend(&(args.speed as u64).to_le_bytes());
+  out.extend(&(args.speed.unwrap_or(100) as u64).to_le_bytes());
   // Possibly speed?
   out.extend(&0u64.to_le_bytes());
   // Padding maybe?

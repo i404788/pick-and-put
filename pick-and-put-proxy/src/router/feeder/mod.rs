@@ -4,7 +4,7 @@ pub mod routes {
   pub use super::feeder_routes::*;
 }
 
-use crate::{PacketBuilder, PnpError, ensure, neoden5_id, udp::get_udp_socket};
+use crate::{PacketBuilder, PnpError, ensure, seq, udp::get_udp_socket};
 
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -32,7 +32,7 @@ pub async fn feeder_action(id: u8, action: FeederAction) -> crate::Result<()> {
 
   let buf = {
     let mut out = PacketBuilder::<36>::new();
-    out.push(neoden5_id().await);
+    out.push(seq());
     out.push(0x1);
 
     let feeder_id = id;
