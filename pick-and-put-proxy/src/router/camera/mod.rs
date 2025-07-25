@@ -1,9 +1,8 @@
 mod camera_capture;
-mod capture_nozzles;
-mod image_raw_rows;
-mod image_webp;
-
 mod camera_routes;
+mod capture_nozzles;
+mod captured_image;
+
 pub mod routes {
   pub use super::camera_routes::*;
 }
@@ -17,8 +16,7 @@ use crate::{PacketBuilder, PnpError, SimpleUdp, ensure, neoden5_id, seq, udp::ge
 
 pub use camera_capture::*;
 pub use capture_nozzles::*;
-pub use image_raw_rows::*;
-pub use image_webp::*;
+pub use captured_image::*;
 
 pub const FRONT_CAM_POS: (f32, f32) = (300.0, 14.0);
 pub const BACK_CAM_POS: (f32, f32) = (300.0, 515.0);
@@ -69,7 +67,7 @@ enum CameraFlow {
 ///
 /// Image received
 ///
-pub async fn capture(args: &CaptureArgs) -> crate::Result<ImageRawRows> {
+pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
   let port_cmd = match args.side {
     CameraSide::Left => 8040,
     CameraSide::Right => 8041,
@@ -111,7 +109,7 @@ async fn __capture_impl(
   args: &CaptureArgs,
   udp_cmd: &Arc<SimpleUdp>,
   udp_data: &Arc<SimpleUdp>,
-) -> crate::Result<ImageRawRows> {
+) -> crate::Result<CapturedImage> {
   let side = args.side;
 
   let image_size = match side {
@@ -217,9 +215,9 @@ async fn __capture_impl(
     };
   }
 
-  Ok(ImageRawRows {
+  Ok(CapturedImage {
     size: image_size,
-    raw: image_raw,
+    rows: image_raw,
   })
 }
 

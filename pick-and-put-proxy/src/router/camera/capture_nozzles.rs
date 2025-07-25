@@ -6,9 +6,9 @@ use tokio::time::sleep;
 use crate::PnpError;
 
 use super::super::{camera, head, nozzle};
-use super::{BACK_CAM_POS, CameraSide, CaptureArgs, FRONT_CAM_POS, ImageRawRows};
+use super::{BACK_CAM_POS, CameraSide, CaptureArgs, CapturedImage, FRONT_CAM_POS};
 
-pub async fn capture_nozzle(nozzle_id: u8, args: CaptureArgs) -> crate::Result<ImageRawRows> {
+pub async fn capture_nozzle(nozzle_id: u8, args: CaptureArgs) -> crate::Result<CapturedImage> {
   let (cam_x, cam_y) = match args.side {
     CameraSide::Back => BACK_CAM_POS,
     CameraSide::Front => FRONT_CAM_POS,
@@ -32,7 +32,7 @@ pub async fn capture_nozzle(nozzle_id: u8, args: CaptureArgs) -> crate::Result<I
   image
 }
 
-pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8, ImageRawRows>> {
+pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8, CapturedImage>> {
   let (cam_x, cam_y) = match args.side {
     CameraSide::Back => BACK_CAM_POS,
     CameraSide::Front => FRONT_CAM_POS,
@@ -51,7 +51,7 @@ pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8
 
   head::move_to(move_to).await?;
 
-  let mut images: [Result<ImageRawRows, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
+  let mut images: [Result<CapturedImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
   for i in 0..=7 {
     let id = i + 1;
     if let Err(e) = nozzle::move_to(&nozzle::MoveTo::to(id, 800)).await {

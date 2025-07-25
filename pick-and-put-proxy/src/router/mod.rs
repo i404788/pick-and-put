@@ -2,8 +2,8 @@ mod camera;
 mod conveyor;
 mod feeder;
 mod head;
+mod images;
 mod nozzle;
-// mod program;
 
 pub use head::initialize as head_initialize;
 pub use nozzle::initialize as nozzle_initialize;
@@ -30,6 +30,8 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     .handler(conveyor::routes::conveyor_move)
     .handler(conveyor::routes::conveyor_action)
     .handler(conveyor::routes::conveyor_set_track_size)
+    // Image routes
+    .handler(images::routes::image_get_webp)
     // Feeder routes
     .handler(feeder::routes::feeder_action);
 

@@ -28,7 +28,13 @@ pub enum PnpError {
   UnexpectedError(String),
 
   #[error("Png conversion: {0}")]
-  PngConversion(String),
+  ImageConversion(String),
+
+  #[error("Database: {0}")]
+  Database(String),
+
+  #[error("Database key `{key}` not found")]
+  KeyNotFound { key: String },
 
   #[error("Bad request: {0}")]
   BadRequest(String),
@@ -43,5 +49,11 @@ pub enum PnpError {
 impl From<TryFromSliceError> for PnpError {
   fn from(err: TryFromSliceError) -> Self {
     PnpError::Deserialize(err.to_string())
+  }
+}
+
+impl From<fjall::Error> for PnpError {
+  fn from(err: fjall::Error) -> Self {
+    PnpError::Database(err.to_string())
   }
 }

@@ -12,7 +12,7 @@ env_logger = "0.11.8"
 pick-and-put-lib = { path = "../pick-and-put-lib" }
 
 imageproc = { workspace = true }
-uuid = { version = "1.17.0", features = ["v4"] }
+uuid = { version = "1.17.0", features = ["v4", "serde"] }
 
 serde = { version = "1.0", features = ["derive"] } # Required for serialisable types
 tokio = { version = "1.46.1", features = ["full"] }
@@ -24,6 +24,7 @@ hyper = { version = "1.6", features = ["server"] }
 
 
 qubit-macros = { git = "https://github.com/andogq/qubit.git", rev = "982f2a4cff7633a575c18043495a91dc3b5c3a88" }
-qubit = { git = "https://github.com/andogq/qubit.git", rev = "982f2a4cff7633a575c18043495a91dc3b5c3a88" }
+qubit = { git = "https://github.com/andogq/qubit.git", rev = "982f2a4cff7633a575c18043495a91dc3b5c3a88", features = ["ts-uuid"]}
+
 socket2 = "0.6.0"
 fjall = "2.11.2"
