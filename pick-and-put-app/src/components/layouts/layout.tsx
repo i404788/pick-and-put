@@ -7,6 +7,7 @@ import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { Layout } from "antd";
 
 import { Content, Header } from "antd/es/layout/layout";
+import { ErrorCatcher } from "./error-catcher";
 
 // export const metadata: Metadata = {
 // 	title: "Create Next App",
@@ -21,13 +22,15 @@ export default function RootLayout({
 	return (
 		<AntdRegistry>
 			<Layout>
-				<Header style={{ display: "flex", alignItems: "center" }}>
-					<Navbar />
-				</Header>
+				<ErrorCatcher>
+					<Header style={{ display: "flex", alignItems: "center" }}>
+						<Navbar />
+					</Header>
 
-				<Content>
-					<div className="mx-4 my-6 min-h-[90svh]">{children}</div>
-				</Content>
+					<Content>
+						<div className="mx-4 my-6 min-h-[90svh]">{children}</div>
+					</Content>
+				</ErrorCatcher>
 			</Layout>
 		</AntdRegistry>
 	);

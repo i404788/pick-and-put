@@ -3,7 +3,7 @@ import type { QubitServer as Api, ImageRef, PnpError } from '@/bindings';
 
 export type { QubitServer as Api } from '@/bindings';
 
-const API_URL = 'ws://192.168.3.168:8000/rpc'; // Update this URL as needed
+const API_URL = 'http://192.168.3.168:9944/rpc'; // Update this URL as needed
 
 
 export function create_api(): Api {

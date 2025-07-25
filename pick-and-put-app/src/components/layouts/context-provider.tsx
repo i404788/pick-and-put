@@ -8,6 +8,7 @@ export const ApiContext = createContext<Api>(null!);
 
 export function ContextProvider(props: { children: React.ReactNode }) {
 	const [api, $api] = useState<Api>(() => create_api());
+
 	return (
 		<ApiContext value={api}>
 			{props.children}

@@ -1,29 +1,22 @@
 "use client";
 
-import { WsServiceEvent } from "@/lib/ws.service";
-import {
-	CheckCircleOutlined,
-	CloseCircleOutlined,
-	SyncOutlined,
-} from "@ant-design/icons";
-import { Menu, Tag } from "antd";
+import { Menu } from "antd";
 import type { MenuItemType } from "antd/es/menu/interface";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
-import { WsContext } from "./context-provider";
+import { useContext } from "react";
+import { ApiContext } from "./context-provider";
 
-type WsStatus = WsServiceEvent["type"];
 export default function Navbar() {
-	const ws = useContext(WsContext);
-	const [wsStatus, $wsStatus] = useState<WsStatus>("initializing");
-	ws.useEffectInternal((ev) => $wsStatus(ev.type));
+	const api = useContext(ApiContext);
+	// const [wsStatus, $wsStatus] = useState<WsStatus>("initializing");
+	// ws.useEffectInternal((ev) => $wsStatus(ev.type));
 
-	useEffect(() => {
-		if (ws.isOpen()) {
-			$wsStatus("ws-opened");
-		}
-	});
+	// useEffect(() => {
+	// 	if (ws.isOpen()) {
+	// 		$wsStatus("ws-opened");
+	// 	}
+	// });
 
 	const pathname = usePathname();
 	const routes: MenuItemType[] = [
@@ -59,7 +52,7 @@ export default function Navbar() {
 				style={{ flex: 1, minWidth: 0 }}
 			/>
 
-			{wsStatus === "initializing" && (
+			{/* {wsStatus === "initializing" && (
 				<Tag icon={<SyncOutlined spin />} bordered={false} color="processing">
 					Initializing
 				</Tag>
@@ -73,7 +66,7 @@ export default function Navbar() {
 				<Tag icon={<CloseCircleOutlined />} color="error">
 					Errored
 				</Tag>
-			)}
+			)} */}
 		</>
 	);
 }
