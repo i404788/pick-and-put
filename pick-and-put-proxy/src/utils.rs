@@ -1,14 +1,12 @@
-use std::time::Duration;
+use std::{sync::LazyLock, time::Duration};
 
-use futures_util::SinkExt;
-use pick_and_put_lib::{PnpError, messages::Message, requests::Request};
 use tokio::{
-  net::{TcpStream, ToSocketAddrs, UdpSocket},
+  net::{ToSocketAddrs, UdpSocket},
+  sync::Mutex,
   time::timeout,
 };
-use tokio_tungstenite::WebSocketStream;
 
-use crate::{seq, tungstenite_utils::into_message};
+use crate::{PnpError, seq};
 
 const UDP_TIMEOUT: Duration = Duration::from_millis(50);
 
@@ -16,7 +14,6 @@ pub struct SimpleUdp(UdpSocket);
 
 impl SimpleUdp {
   pub async fn new(port: u16) -> Self {
-    // UdpSocket::bind(format!("0.0.0.0:{port}")).await.unwrap();
     let socket = std::net::UdpSocket::bind(format!("0.0.0.0:{port}")).unwrap();
     let socket = socket2::Socket::from(socket);
     socket.set_recv_buffer_size(1024 * 1024).unwrap();
@@ -32,7 +29,7 @@ impl SimpleUdp {
     }
   }
 
-  pub async fn recv_buff(&self, buf: &mut [u8]) -> Result<usize, PnpError> {
+  pub async fn recv_buff(&self, buf: &mut [u8]) -> crate::Result<usize> {
     match timeout(UDP_TIMEOUT, self.recv_buff_no_timeout(buf)).await {
       Ok(resp) => resp,
       Err(_) => Err(PnpError::Recv(format!(
@@ -42,7 +39,7 @@ impl SimpleUdp {
     }
   }
 
-  pub async fn recv_buff_no_timeout(&self, buf: &mut [u8]) -> Result<usize, PnpError> {
+  pub async fn recv_buff_no_timeout(&self, buf: &mut [u8]) -> crate::Result<usize> {
     self
       .0
       .recv(buf)
@@ -50,14 +47,14 @@ impl SimpleUdp {
       .map_err(|e| PnpError::Recv(e.to_string()))
   }
 
-  pub async fn recv(&self) -> Result<Vec<u8>, PnpError> {
+  pub async fn recv(&self) -> crate::Result<Vec<u8>> {
     let mut buf = vec![0u8; 1024];
     let size = self.recv_buff(&mut buf).await?;
     buf.truncate(size);
     Ok(buf)
   }
 
-  pub async fn send_to<A: ToSocketAddrs>(&self, addr: A, buf: &[u8]) -> Result<usize, PnpError> {
+  pub async fn send_to<A: ToSocketAddrs>(&self, addr: A, buf: &[u8]) -> crate::Result<usize> {
     self
       .0
       .send_to(buf, addr)
@@ -65,42 +62,9 @@ impl SimpleUdp {
       .map_err(|e| PnpError::Send(e.to_string()))
   }
 
-  pub async fn send_recv<A: ToSocketAddrs>(
-    &self,
-    addr: A,
-    buf: &[u8],
-  ) -> Result<Vec<u8>, PnpError> {
+  pub async fn send_recv<A: ToSocketAddrs>(&self, addr: A, buf: &[u8]) -> crate::Result<Vec<u8>> {
     self.send_to(addr, buf).await?;
     self.recv().await
-  }
-}
-
-pub struct SimpleWs<'a>(pub &'a mut WebSocketStream<TcpStream>);
-
-impl SimpleWs<'_> {
-  pub async fn send_all(&mut self, resp: impl Into<Message>) -> Result<(), PnpError> {
-    let message = into_message(&resp.into())?;
-
-    self
-      .0
-      .send(message)
-      .await
-      .map_err(|e| PnpError::Tungstenite(e.to_string()))?;
-    Ok(())
-  }
-  pub async fn respond_to(
-    &mut self,
-    req: &Request,
-    resp: impl Into<Message>,
-  ) -> Result<(), PnpError> {
-    let message = into_message(&resp.into().same_tag(req.tag()))?;
-
-    self
-      .0
-      .send(message)
-      .await
-      .map_err(|e| PnpError::Tungstenite(e.to_string()))?;
-    Ok(())
   }
 }
 
@@ -153,17 +117,42 @@ impl<const S: usize> Default for PacketBuilder<S> {
   }
 }
 
+pub struct Subscribable<T: Clone> {
+  subs: LazyLock<Mutex<Vec<tokio::sync::mpsc::Sender<T>>>>,
+}
+
+impl<T: Clone> Subscribable<T> {
+  pub const fn new() -> Self {
+    Self {
+      subs: LazyLock::new(Default::default),
+    }
+  }
+
+  pub async fn subscribe(&self) -> impl futures::Stream<Item = T> {
+    let (tx, rx) = tokio::sync::mpsc::channel(100);
+    self.subs.lock().await.push(tx);
+    futures::stream::unfold(rx, |mut rx| async move { Some((rx.recv().await?, rx)) })
+  }
+
+  pub async fn send(&self, item: T) {
+    let subs = self.subs.lock().await;
+    for sub in subs.iter() {
+      let _ = sub.try_send(item.clone());
+    }
+  }
+}
+
 #[macro_export]
 macro_rules! ensure {
   (ARG, $cond: expr, $($arg:tt)*) => {
     #[allow(clippy::neg_cmp_op_on_partial_ord)]
     if !($cond) {
-      return Err(PnpError::BadRequest(format!($($arg)*)));
+      return Err($crate::PnpError::BadRequest(format!($($arg)*)));
     }
   };
   ($cond: expr, $($arg:tt)*) => {
     if !($cond) {
-      return Err(PnpError::UnexpectedError(format!($($arg)*)));
+      return Err($crate::PnpError::UnexpectedError(format!($($arg)*)));
     }
   };
 }

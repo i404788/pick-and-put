@@ -142,32 +142,32 @@ async fn program_step_once_impl(ws: &mut SimpleWs<'_>, req: &Request) -> Result<
     step.clone()
   };
 
-  match super::execute_command(ws, &step.same_tag(req.tag())).await {
-    Ok(()) => {
-      let mut program = get_program().await?;
-      program.current_step += 1;
-      if program.current_step >= program.steps.len() {
-        program.current_step = 0;
-      }
+  // match super::execute_command(ws, &step.same_tag(req.tag())).await {
+  //   Ok(()) => {
+  //     let mut program = get_program().await?;
+  //     program.current_step += 1;
+  //     if program.current_step >= program.steps.len() {
+  //       program.current_step = 0;
+  //     }
 
-      ws.respond_to(req, program.status()).await?;
-    }
+  //     ws.respond_to(req, program.status()).await?;
+  //   }
 
-    Err(e) => {
-      warn!("Error executing step: {e}");
-      let mut program = get_program().await?;
-      program.paused = true;
+  //   Err(e) => {
+  //     warn!("Error executing step: {e}");
+  //     let mut program = get_program().await?;
+  //     program.paused = true;
 
-      let resp = ActiveProgramErrored {
-        png: None, // TODO: Capture a screenshot if possible
-        message: e.to_string(),
-        step: program.current_step,
-        total_steps: program.steps.len(),
-      };
+  //     let resp = ActiveProgramErrored {
+  //       png: None, // TODO: Capture a screenshot if possible
+  //       message: e.to_string(),
+  //       step: program.current_step,
+  //       total_steps: program.steps.len(),
+  //     };
 
-      ws.respond_to(req, resp).await?;
-    }
-  }
+  //     ws.respond_to(req, resp).await?;
+  //   }
+  // }
 
   Ok(())
 }

@@ -1,5 +1,11 @@
-#[derive(thiserror::Error, Debug)]
-pub enum PNPPError {
+use std::array::TryFromSliceError;
+
+pub type Result<T> = std::result::Result<T, PnpError>;
+
+#[qubit::ts]
+#[derive(thiserror::Error, Clone, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(tag = "kind", content = "message")]
+pub enum PnpError {
   #[error("Sending: {0}")]
   Send(String),
 
@@ -9,12 +15,33 @@ pub enum PNPPError {
   #[error("Tungstenite: {0}")]
   Tungstenite(String),
 
-  #[error("Websocket serialization: {0}")]
-  WsSerialize(String),
+  #[error("Deserialize: {0}")]
+  Deserialize(String),
 
-  #[error("Websocket deserialization: {0}")]
-  WsDeserialize(String),
+  #[error("Serialize: {0}")]
+  Serialize(String),
+
+  #[error("Machine: {0}")]
+  MachineError(String),
 
   #[error("Unexpected: {0}")]
   UnexpectedError(String),
+
+  #[error("Png conversion: {0}")]
+  PngConversion(String),
+
+  #[error("Bad request: {0}")]
+  BadRequest(String),
+
+  #[error("Unreachable reached")]
+  Unreachable,
+
+  #[error("No active program set")]
+  ActiveProgramNotSet,
+}
+
+impl From<TryFromSliceError> for PnpError {
+  fn from(err: TryFromSliceError) -> Self {
+    PnpError::Deserialize(err.to_string())
+  }
 }

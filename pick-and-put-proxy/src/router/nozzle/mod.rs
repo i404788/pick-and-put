@@ -1,19 +1,104 @@
+mod nozzle_routes;
+mod nozzle_status;
+
+pub mod routes {
+  pub use super::nozzle_routes::*;
+}
+
 use std::{collections::BTreeMap, time::Duration};
 
-use pick_and_put_lib::{
-  PnpError,
-  messages::{NozzlePos, NozzleStatus},
-  requests::{NozzleAction, NozzleActionType, NozzleMoveTo, NozzleRotate},
-};
 use tokio::time::sleep;
 
 use crate::{PacketBuilder, ensure, neoden5_id, seq, udp::get_udp_socket};
 
+pub use nozzle_status::*;
+
 const PORT: u16 = 8031;
 const ADDR: &str = "192.168.1.31:8031";
 
-pub async fn action(cmd: &NozzleAction) -> Result<NozzleStatus, PnpError> {
-  let cmd = get_nozzle_buf(cmd).await?;
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[qubit::ts]
+pub enum NozzleAction {
+  SuckStart,
+  SuckStop,
+  Blow,
+}
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[qubit::ts]
+pub struct NozzleRotate {
+  pub id: u8,
+  pub speed: u32,
+  pub degrees: f32,
+  pub acceleration: u32,
+}
+
+impl NozzleRotate {
+  pub fn new(id: u8, degrees: f32) -> Self {
+    Self {
+      id,
+      degrees,
+      ..Default::default()
+    }
+  }
+}
+
+impl Default for NozzleRotate {
+  fn default() -> Self {
+    Self {
+      id: 1,
+      degrees: 0.0,
+      speed: 1000,
+      acceleration: 1000,
+    }
+  }
+}
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[qubit::ts]
+pub struct MoveTo {
+  pub id: u8,
+  pub speed: u8,
+  pub position: i16,
+}
+
+impl MoveTo {
+  pub fn down(id: u8) -> Self {
+    Self {
+      id,
+      speed: 100,
+      position: 6,
+    }
+  }
+
+  pub fn up(id: u8) -> Self {
+    Self {
+      id,
+      speed: 100,
+      position: 2006,
+    }
+  }
+
+  pub fn to(id: u8, position: i16) -> Self {
+    Self {
+      id,
+      speed: 100,
+      position,
+    }
+  }
+
+  pub fn with_speed(mut self, speed: u8) -> Self {
+    self.speed = speed;
+    self
+  }
+}
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[qubit::ts]
+pub struct NozzleGetStatus {}
+
+pub async fn action(id: u8, cmd: &NozzleAction) -> crate::Result<NozzleStatus> {
+  let cmd = get_nozzle_buf(id, cmd).await?;
   let socket = get_udp_socket(PORT);
 
   let resp = socket.send_recv(ADDR, &cmd).await?;
@@ -22,7 +107,7 @@ pub async fn action(cmd: &NozzleAction) -> Result<NozzleStatus, PnpError> {
   nozzle_status_from_bytes(&resp)
 }
 
-pub async fn move_to(args: &NozzleMoveTo) -> Result<NozzleStatus, PnpError> {
+pub async fn move_to(args: &MoveTo) -> crate::Result<NozzleStatus> {
   let socket = get_udp_socket(PORT);
 
   let cmd = get_nozzle_to_cmd(args);
@@ -31,7 +116,7 @@ pub async fn move_to(args: &NozzleMoveTo) -> Result<NozzleStatus, PnpError> {
   nozzle_status_from_bytes(&resp)
 }
 
-pub async fn get_status() -> Result<NozzleStatus, PnpError> {
+pub async fn get_status() -> crate::Result<NozzleStatus> {
   let socket = get_udp_socket(PORT);
 
   let cmd = [seq(), 0x01, 0x0, 0x0, 0x0];
@@ -40,7 +125,7 @@ pub async fn get_status() -> Result<NozzleStatus, PnpError> {
   nozzle_status_from_bytes(&resp)
 }
 
-pub async fn move_to_wait(args: &NozzleMoveTo) -> Result<NozzleStatus, PnpError> {
+pub async fn move_to_wait(args: &MoveTo) -> crate::Result<NozzleStatus> {
   move_to(args).await?;
 
   loop {
@@ -55,10 +140,10 @@ pub async fn move_to_wait(args: &NozzleMoveTo) -> Result<NozzleStatus, PnpError>
   }
 }
 
-pub async fn rotate(args: &NozzleRotate) -> Result<NozzleStatus, PnpError> {
+pub async fn rotate(args: &NozzleRotate) -> crate::Result<NozzleStatus> {
   ensure!(
     ARG,
-    args.id > 0 && args.id <= 8,
+    (1..=8).contains(&args.id),
     "Nozzle ID must be 1-8, got: {}",
     args.id
   );
@@ -74,8 +159,7 @@ pub async fn rotate(args: &NozzleRotate) -> Result<NozzleStatus, PnpError> {
     out.push_seq();
     out.push(0x06);
 
-    let id = (0x10 - args.id) as u64;
-    out.extend(&id.to_le_bytes());
+    out.extend(&args.id.to_le_bytes());
 
     // WHAT are these?
     out.extend(&203u64.to_le_bytes());
@@ -97,11 +181,11 @@ pub async fn rotate(args: &NozzleRotate) -> Result<NozzleStatus, PnpError> {
   nozzle_status_from_bytes(&resp)
 }
 
-pub async fn initialize() -> Result<(), PnpError> {
+pub async fn initialize() -> crate::Result<()> {
   let socket = get_udp_socket(PORT);
 
   for id in 1..=8 {
-    let cmd = get_nozzle_to_cmd(&NozzleMoveTo::to(id, 3600));
+    let cmd = get_nozzle_to_cmd(&MoveTo::to(id, 3600));
     socket.send_to(ADDR, &cmd).await?;
     sleep(Duration::from_millis(50)).await;
   }
@@ -111,28 +195,31 @@ pub async fn initialize() -> Result<(), PnpError> {
   Ok(())
 }
 
-async fn get_nozzle_buf(args: &NozzleAction) -> Result<Vec<u8>, PnpError> {
+async fn get_nozzle_buf(id: u8, action: &NozzleAction) -> crate::Result<Vec<u8>> {
   let mut out = Vec::with_capacity(16);
   out.push(neoden5_id().await);
-  let id = args.id;
 
-  ensure!(ARG, id > 0 && id <= 8, "Nozzle ID must be 1-8, got: {id}");
+  ensure!(
+    ARG,
+    (1..=8u8).contains(&id),
+    "Nozzle ID must be 1-8, got: {id}"
+  );
 
-  match args.action {
-    NozzleActionType::SuckStart => {
+  match action {
+    NozzleAction::SuckStart => {
       out.push(0x03);
       out.push(id - 1);
       out.push(0xff);
       out.push(0x05);
     }
-    NozzleActionType::SuckStop => {
+    NozzleAction::SuckStop => {
       out.push(0x03);
       out.push(id - 1);
       out.push(0x00);
       out.push(0x05);
     }
 
-    NozzleActionType::Blow => {
+    NozzleAction::Blow => {
       out.push(0x03);
       out.push(id - 1);
       out.push(0x01);
@@ -143,7 +230,7 @@ async fn get_nozzle_buf(args: &NozzleAction) -> Result<Vec<u8>, PnpError> {
   Ok(out)
 }
 
-fn nozzle_status_from_bytes(bytes: &[u8]) -> Result<NozzleStatus, PnpError> {
+fn nozzle_status_from_bytes(bytes: &[u8]) -> crate::Result<NozzleStatus> {
   ensure!(
     bytes[0] == 0x0,
     "Expected first byte to be 0x0, got: {}",
@@ -164,19 +251,18 @@ fn nozzle_status_from_bytes(bytes: &[u8]) -> Result<NozzleStatus, PnpError> {
   Ok(NozzleStatus::new(map))
 }
 
-fn new_pos_from(bytes: &[u8], target: usize, actual: usize) -> Result<NozzlePos, PnpError> {
+fn new_pos_from(bytes: &[u8], target: usize, actual: usize) -> crate::Result<NozzlePos> {
   let target = i16::from_le_bytes([bytes[target], bytes[target + 1]]);
   let actual = i16::from_le_bytes([bytes[actual], bytes[actual + 1]]);
 
   Ok(NozzlePos { target, actual })
 }
 
-fn get_nozzle_to_cmd(args: &NozzleMoveTo) -> [u8; 35] {
+fn get_nozzle_to_cmd(args: &MoveTo) -> [u8; 35] {
   let mut out = PacketBuilder::<35>::new();
 
   out.push(seq());
   out.push(0x06);
-  out.extend(&(args.id as u64).to_le_bytes());
 
   out.extend(&(args.speed as u64).to_le_bytes());
   // Possibly speed?

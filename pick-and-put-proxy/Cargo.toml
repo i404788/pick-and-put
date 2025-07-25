@@ -4,23 +4,26 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-serde = { workspace = true }
 thiserror = {  workspace = true }
-ciborium = {  workspace = true }
-
-tokio  = {  workspace = true }
-tokio-tungstenite = {  workspace = true }
-futures-util = {  workspace = true }
-
 
 log = "0.4.27"
 env_logger = "0.11.8"
 
 pick-and-put-lib = { path = "../pick-and-put-lib" }
-socket2 = "0.5.10"
 
 imageproc = { workspace = true }
-
 uuid = { version = "1.17.0", features = ["v4"] }
 
+serde = { version = "1.0", features = ["derive"] } # Required for serialisable types
+tokio = { version = "1.46.1", features = ["full"] }
+
+futures = "0.3.31"
+axum = "0.8"
+hyper = { version = "1.6", features = ["server"] }
 # TODO: Use deku for parsing and writing
+
+
+qubit-macros = { git = "https://github.com/andogq/qubit.git", rev = "982f2a4cff7633a575c18043495a91dc3b5c3a88" }
+qubit = { git = "https://github.com/andogq/qubit.git", rev = "982f2a4cff7633a575c18043495a91dc3b5c3a88" }
+socket2 = "0.6.0"
+fjall = "2.11.2"

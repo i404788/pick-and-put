@@ -1,26 +1,29 @@
-use pick_and_put_lib::{
-  PnpError,
-  messages::ConveyorStatus,
-  requests::{ConveyorAction, ConveyorActionType, ConveyorMove, ConveyorSetTrackSize},
-};
+mod conveyor_routes;
+
+pub mod routes {
+  pub use super::conveyor_routes::*;
+}
 
 use crate::{PacketBuilder, ensure, neoden5_id, udp::get_udp_socket};
 
 const ADDR: &str = "192.168.1.35:8035";
 
-pub async fn conveyor_action(cmd: &ConveyorAction) -> Result<ConveyorStatus, PnpError> {
-  let cmd = get_conveyor_buf(cmd).await?;
-  let socket = get_udp_socket(8035);
-  let resp = socket.send_recv(ADDR, &cmd).await?;
+#[qubit::ts]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+pub struct ConveyorStatus {
+  // pcb_inside: bool,
+  pub track_1_active: bool,
+  pub track_2_active: bool,
+  pub track_3_active: bool,
 
-  conveyor_status_from_bytes(&resp)
+  pub width_initialized: bool,
+  pub width_active: bool,
+  pub width_zero: bool,
 }
 
-pub async fn conveyor_set_track_size(
-  args: &ConveyorSetTrackSize,
-) -> Result<ConveyorStatus, PnpError> {
+pub async fn conveyor_set_track_size(track_size: f32) -> crate::Result<ConveyorStatus> {
   assert!(
-    (50.0..=150.0).contains(&args.track_size),
+    (50.0..=150.0).contains(&track_size),
     "Size must be between 50 and 150"
   );
 
@@ -30,7 +33,7 @@ pub async fn conveyor_set_track_size(
     out.push(0x04);
     out.extend(&25u8.to_le_bytes());
     out.extend(&0u16.to_le_bytes());
-    out.extend(&(args.track_size - 50.0).to_le_bytes());
+    out.extend(&(track_size - 50.0).to_le_bytes());
 
     out.extend(&10f32.to_le_bytes());
     out.extend(&200f32.to_le_bytes());
@@ -44,7 +47,35 @@ pub async fn conveyor_set_track_size(
   conveyor_status_from_bytes(&resp)
 }
 
-pub async fn conveyor_move(arg: &ConveyorMove) -> Result<ConveyorStatus, PnpError> {
+#[qubit::ts]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+pub enum ConveyorAction {
+  Raise,
+  Lower,
+  Block,
+  Unblock,
+  TrackZero,
+}
+
+pub async fn conveyor_action(cmd: &ConveyorAction) -> crate::Result<ConveyorStatus> {
+  let cmd = get_conveyor_buf(cmd).await?;
+  let socket = get_udp_socket(8035);
+  let resp = socket.send_recv(ADDR, &cmd).await?;
+
+  conveyor_status_from_bytes(&resp)
+}
+
+#[qubit::ts]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+pub struct Move {
+  pub track: u8,
+  pub board_size: u16,
+  pub board_steps: f32,
+  pub speed: f32,
+  pub acceleration: f32,
+}
+
+pub async fn conveyor_move(arg: &Move) -> crate::Result<ConveyorStatus> {
   ensure!(
     ARG,
     arg.track > 0 && arg.track <= 4,
@@ -71,7 +102,7 @@ pub async fn conveyor_move(arg: &ConveyorMove) -> Result<ConveyorStatus, PnpErro
   conveyor_status_from_bytes(&resp)
 }
 
-fn conveyor_status_from_bytes(bytes: &[u8]) -> Result<ConveyorStatus, PnpError> {
+fn conveyor_status_from_bytes(bytes: &[u8]) -> crate::Result<ConveyorStatus> {
   ensure!(
     bytes[0] == 0x0,
     "Expected first byte to be 0x0, got: {}",
@@ -96,12 +127,12 @@ fn conveyor_status_from_bytes(bytes: &[u8]) -> Result<ConveyorStatus, PnpError> 
   })
 }
 
-async fn get_conveyor_buf(cmd: &ConveyorAction) -> Result<Vec<u8>, PnpError> {
+async fn get_conveyor_buf(cmd: &ConveyorAction) -> crate::Result<Vec<u8>> {
   let mut out = Vec::with_capacity(16);
   out.push(neoden5_id().await);
 
-  match cmd.action {
-    ConveyorActionType::Raise => {
+  match cmd {
+    ConveyorAction::Raise => {
       out.push(0x05);
       out.extend_from_slice(&50u8.to_le_bytes());
       out.extend_from_slice(&30u16.to_le_bytes());
@@ -109,7 +140,7 @@ async fn get_conveyor_buf(cmd: &ConveyorAction) -> Result<Vec<u8>, PnpError> {
       out.extend_from_slice(&4000f32.to_le_bytes());
       out.extend_from_slice(&1500f32.to_le_bytes());
     }
-    ConveyorActionType::Lower => {
+    ConveyorAction::Lower => {
       out.push(0x05);
       out.extend_from_slice(&50u8.to_le_bytes());
       out.extend_from_slice(&30u16.to_le_bytes());
@@ -117,21 +148,21 @@ async fn get_conveyor_buf(cmd: &ConveyorAction) -> Result<Vec<u8>, PnpError> {
       out.extend_from_slice(&4000f32.to_le_bytes());
       out.extend_from_slice(&1500f32.to_le_bytes());
     }
-    ConveyorActionType::Block => {
+    ConveyorAction::Block => {
       out.push(0x02);
       out.push(0x01);
       out.push(0x00);
       out.push(0x00);
       out.push(0x00);
     }
-    ConveyorActionType::Unblock => {
+    ConveyorAction::Unblock => {
       out.push(0x02);
       out.push(0xff);
       out.push(0x00);
       out.push(0x00);
       out.push(0x00);
     }
-    ConveyorActionType::TrackZero => {
+    ConveyorAction::TrackZero => {
       out.push(0x03);
       out.push(0x00);
     }

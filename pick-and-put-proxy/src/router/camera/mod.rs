@@ -1,15 +1,30 @@
+mod camera_capture;
+mod capture_nozzles;
+mod image_raw_rows;
+mod image_webp;
+
+mod camera_routes;
+pub mod routes {
+  pub use super::camera_routes::*;
+}
+
 use std::{sync::Arc, time::Duration};
 
 use log::{debug, warn};
-use pick_and_put_lib::{
-  PnpError,
-  requests::{CameraCapture, CameraSide},
-};
 use tokio::{select, time::sleep};
 
-use crate::{PacketBuilder, RawImageRows, SimpleUdp, ensure, neoden5_id, seq, udp::get_udp_socket};
+use crate::{PacketBuilder, PnpError, SimpleUdp, ensure, neoden5_id, seq, udp::get_udp_socket};
+
+pub use camera_capture::*;
+pub use capture_nozzles::*;
+pub use image_raw_rows::*;
+pub use image_webp::*;
+
+pub const FRONT_CAM_POS: (f32, f32) = (300.0, 14.0);
+pub const BACK_CAM_POS: (f32, f32) = (300.0, 515.0);
+
 #[derive(Debug)]
-pub enum Neoden5CameraRecv {
+enum Neoden5CameraRecv {
   Ready,
   Capturing,
   Frame,
@@ -18,7 +33,7 @@ pub enum Neoden5CameraRecv {
 impl TryFrom<&[u8]> for Neoden5CameraRecv {
   type Error = PnpError;
 
-  fn try_from(input: &[u8]) -> Result<Self, PnpError> {
+  fn try_from(input: &[u8]) -> crate::Result<Self> {
     match input[0] {
       0x01 if input[2] == 0x01 => Ok(Self::Capturing),
       0x01 if input[3] == 0x01 => Ok(Self::Ready),
@@ -54,7 +69,7 @@ enum CameraFlow {
 ///
 /// Image received
 ///
-pub async fn capture_image(args: &CameraCapture) -> Result<RawImageRows, PnpError> {
+pub async fn capture(args: &CaptureArgs) -> crate::Result<ImageRawRows> {
   let port_cmd = match args.side {
     CameraSide::Left => 8040,
     CameraSide::Right => 8041,
@@ -81,7 +96,7 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImageRows, PnpErro
   udp_data.drain();
   udp_cmd.drain();
 
-  match capture_image_impl(args, udp_cmd, udp_data).await {
+  match __capture_impl(args, udp_cmd, udp_data).await {
     Ok(resp) => Ok(resp),
     Err(e) => {
       log::error!("Camera {:?} errored: {e}", args.side);
@@ -92,11 +107,11 @@ pub async fn capture_image(args: &CameraCapture) -> Result<RawImageRows, PnpErro
   }
 }
 
-async fn capture_image_impl(
-  args: &CameraCapture,
+async fn __capture_impl(
+  args: &CaptureArgs,
   udp_cmd: &Arc<SimpleUdp>,
   udp_data: &Arc<SimpleUdp>,
-) -> Result<RawImageRows, PnpError> {
+) -> crate::Result<ImageRawRows> {
   let side = args.side;
 
   let image_size = match side {
@@ -202,7 +217,7 @@ async fn capture_image_impl(
     };
   }
 
-  Ok(RawImageRows {
+  Ok(ImageRawRows {
     size: image_size,
     raw: image_raw,
   })
@@ -216,7 +231,7 @@ fn get_receive_cmd(id: u8) -> [u8; 7] {
   ]
 }
 
-fn get_capture_cmd(id: u8, args: &CameraCapture, image_size: usize) -> [u8; 25] {
+fn get_capture_cmd(id: u8, args: &CaptureArgs, image_size: usize) -> [u8; 25] {
   // Left/Right brightness [0-15] (max >=340?)
   // Back/Front brightness [50-800] (max 908)
   //  given the weird cut-off I'm thinking it may be failing due to current usage rather than firmware

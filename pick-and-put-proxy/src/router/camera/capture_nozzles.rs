@@ -1,0 +1,79 @@
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use tokio::time::sleep;
+
+use crate::PnpError;
+
+use super::super::{camera, head, nozzle};
+use super::{BACK_CAM_POS, CameraSide, CaptureArgs, FRONT_CAM_POS, ImageRawRows};
+
+pub async fn capture_nozzle(nozzle_id: u8, args: CaptureArgs) -> crate::Result<ImageRawRows> {
+  let (cam_x, cam_y) = match args.side {
+    CameraSide::Back => BACK_CAM_POS,
+    CameraSide::Front => FRONT_CAM_POS,
+    side => {
+      return Err(PnpError::BadRequest(format!(
+        "Invalid {side:?} must be back/front"
+      )));
+    }
+  };
+
+  head::move_and_wait(head::MoveTo::new_nozzle(cam_x, cam_y, nozzle_id)).await?;
+
+  // Do not await the image result just yet. Always down and up the nozzle!
+  nozzle::move_to(&nozzle::MoveTo::to(nozzle_id, 800)).await?;
+
+  sleep(Duration::from_millis(60)).await;
+
+  let image = camera::capture(&args).await;
+  nozzle::move_to(&nozzle::MoveTo::up(nozzle_id)).await?;
+
+  image
+}
+
+pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8, ImageRawRows>> {
+  let (cam_x, cam_y) = match args.side {
+    CameraSide::Back => BACK_CAM_POS,
+    CameraSide::Front => FRONT_CAM_POS,
+    side => {
+      return Err(PnpError::BadRequest(format!(
+        "Invalid {side:?} must be back/front"
+      )));
+    }
+  };
+
+  head::move_to(head::MoveTo::new_nozzle(cam_x, cam_y, 1)).await?;
+
+  let move_to = head::MoveTo::new_nozzle(cam_x, cam_y, 8)
+    .with_speed(80.0)
+    .with_accel(1500.0);
+
+  head::move_to(move_to).await?;
+
+  let mut images: [Result<ImageRawRows, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
+  for i in 0..=7 {
+    let id = i + 1;
+    if let Err(e) = nozzle::move_to(&nozzle::MoveTo::to(id, 800)).await {
+      log::error!("Error in nozzle down camera seq: {e:?}");
+    };
+
+    sleep(Duration::from_millis(60)).await;
+    images[i as usize] = camera::capture(&args).await;
+    nozzle::move_to(&nozzle::MoveTo::up(id)).await?;
+  }
+
+  let mut map = BTreeMap::new();
+  for (index, result) in images.into_iter().enumerate() {
+    match result {
+      Ok(img) => {
+        map.insert(index as u8 + 1, img);
+      }
+      Err(e) => {
+        log::error!("Error capturing image for nozzle {index}: {e:?}");
+      }
+    }
+  }
+
+  Ok(map)
+}

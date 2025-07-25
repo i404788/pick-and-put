@@ -5,7 +5,6 @@ use imageproc::image::{
   imageops::{FilterType, resize},
   load_from_memory,
 };
-use pick_and_put_lib::PnpError;
 
 use crate::vision::ImagePos;
 
@@ -24,7 +23,7 @@ static TEMPLATE: LazyLock<GrayImage> = LazyLock::new(|| {
 });
 
 const VALUE_CUTOFF: f32 = 52342120.0;
-pub fn find_fiducial_zero(image: GrayImage) -> Result<Option<ImagePos>, PnpError> {
+pub fn find_fiducial_zero(image: GrayImage) -> crate::Result<Option<ImagePos>> {
   use imageproc::template_matching::{MatchTemplateMethod, find_extremes};
   let resized = resize(
     &image,

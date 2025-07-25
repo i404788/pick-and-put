@@ -1,0 +1,197 @@
+mod head_move_to;
+mod head_routes;
+mod initialize;
+mod offsets;
+
+pub mod routes {
+  pub use super::head_routes::*;
+}
+
+pub use head_move_to::*;
+pub use initialize::initialize;
+
+use std::{fmt::Display, time::Duration};
+
+use log::debug;
+use tokio::time::sleep;
+
+use crate::{PacketBuilder, Subscribable, ensure, seq, udp::get_udp_socket};
+
+#[qubit::ts]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+pub struct HeadPosition {
+  pub current_x: f32,
+  pub target_x: f32,
+  pub current_y: f32,
+  pub target_y: f32,
+}
+
+impl Display for HeadPosition {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    f.debug_struct("Pos")
+      .field("x", &self.current_x)
+      .field("y", &self.current_y)
+      .finish()
+  }
+}
+
+pub(crate) const ADDR: &str = "192.168.1.32:8032";
+pub(crate) const PORT: u16 = 8032;
+
+pub(crate) static POSITION: Subscribable<HeadPosition> = Subscribable::new();
+
+macro_rules! send_forget {
+  ($msg: expr) => {
+    let _ = POSITION.send($msg).await;
+  };
+}
+
+pub async fn wait_until(x: f32, y: f32, align: Align) -> crate::Result<()> {
+  let x = get_aligned_x(x, &align)?;
+  loop {
+    sleep(Duration::from_millis(100)).await;
+    let pos = get_position().await?;
+    send_forget!(pos);
+
+    debug!("Waiting for pos {x}:{y}: {pos}");
+    if pos.current_x >= x - 4.0
+      && pos.current_x <= x + 4.0
+      && pos.current_y >= y - 4.0
+      && pos.current_y <= y + 4.0
+    {
+      debug!("Reached position: {}, {}", pos.current_x, pos.current_y);
+      sleep(Duration::from_millis(100)).await;
+      return Ok(());
+    }
+  }
+}
+
+pub async fn move_to(args: MoveTo) -> crate::Result<()> {
+  let MoveTo {
+    acceleration,
+    speed,
+    x,
+    y,
+    align,
+  } = args;
+
+  let udp = get_udp_socket(PORT);
+
+  let x = get_aligned_x(x, &align)?;
+  ensure!(ARG, y >= 0.0, "Y must be non-negative");
+  ensure!(ARG, y <= 525.0, "Y must be no more than 525.0");
+  ensure!(ARG, x >= 0.0, "X must be non-negative");
+  ensure!(ARG, x <= 615.0, "X must be no more than 615.0");
+
+  let cmd = get_move_cmd(seq(), x, y, speed, acceleration);
+
+  udp.send_to(ADDR, &cmd).await?;
+  debug!("Sent move command: {x}:{y} (sp: {speed}) (acc: {acceleration})");
+
+  let mut buff = [0u8; 1024];
+  let size = udp.recv_buff(&mut buff).await?;
+  debug!("Received move response: {size:?} bytes");
+
+  let pos = parse_move_resp(&buff[..size])?;
+  send_forget!(pos);
+
+  Ok(())
+}
+
+pub async fn get_position() -> crate::Result<HeadPosition> {
+  let udp = get_udp_socket(PORT);
+
+  let id = seq();
+  let cmd = [id, 0];
+
+  udp.send_to(ADDR, &cmd).await?;
+
+  let mut buff = [0u8; 1024];
+  let size = udp.recv_buff(&mut buff).await?;
+  debug!("Received get pos response: {size:?} bytes");
+
+  let pos = parse_move_resp(&buff[..size])?;
+  send_forget!(pos);
+
+  Ok(pos)
+}
+
+pub async fn move_and_wait(args: MoveTo) -> crate::Result<()> {
+  move_to(args).await?;
+  wait_until(args.x, args.y, args.align).await
+}
+
+// TODO: Discouraged to use
+async fn wait_until_still() -> crate::Result<HeadPosition> {
+  let msg = get_position().await?;
+  let mut last_x = msg.current_x;
+  let mut last_y = msg.current_y;
+  dbg!("Moving start", last_x, last_y);
+
+  loop {
+    sleep(Duration::from_millis(200)).await;
+    let msg = get_position().await?;
+
+    if msg.current_x == last_x && msg.current_y == last_y {
+      debug!("Reached position: {}, {}", msg.current_x, msg.current_y);
+      sleep(Duration::from_millis(50)).await; // Wait for standstill
+      return Ok(msg);
+    }
+
+    last_x = msg.current_x;
+    last_y = msg.current_y;
+  }
+}
+
+fn get_aligned_x(x: f32, align: &Align) -> crate::Result<f32> {
+  match align {
+    Align::Center => Ok(x),
+    Align::CamLeft => Ok(x - offsets::CAMERA_LEFT_OFFSET_X),
+    Align::CamRight => Ok(x - offsets::CAMERA_RIGHT_OFFSET_X),
+    Align::Nozzle(id) => offsets::nozzle_offset_x(x, *id),
+  }
+}
+
+fn parse_move_resp(bytes: &[u8]) -> crate::Result<HeadPosition> {
+  ensure!(bytes[0] == 0x0, "Invalid response header: {}", bytes[0]);
+  // let _a = u8::from_le_bytes([bytes[0]]); // does not change
+  // let _b = u8::from_le_bytes([bytes[1]]); // 1,2 value
+  // let _c = u8::from_le_bytes([bytes[2]]); // around 20
+  // let _d = u8::from_le_bytes([bytes[3]]); // around 20
+  // let _e = u8::from_le_bytes([bytes[4]]); // always 0
+
+  let target_x = f32::from_le_bytes(bytes[8..12].try_into().unwrap());
+  let current_x = f32::from_le_bytes(bytes[12..16].try_into().unwrap());
+
+  let target_y = f32::from_le_bytes(bytes[20..24].try_into().unwrap());
+  let current_y = f32::from_le_bytes(bytes[24..28].try_into().unwrap());
+
+  let _unknown = f32::from_le_bytes(bytes[28..32].try_into().unwrap());
+  let _unknown = f32::from_le_bytes(bytes[32..36].try_into().unwrap());
+
+  Ok(HeadPosition {
+    target_x,
+    current_x,
+    target_y,
+    current_y,
+  })
+}
+
+fn get_move_cmd(id: u8, x: f32, y: f32, speed: f32, acceleration: f32) -> [u8; 29] {
+  let mut out: PacketBuilder<29> = PacketBuilder::new();
+
+  out.push(id);
+  out.push(4u8);
+  out.push(1u8);
+  out.push(1u8);
+  out.push(0u8);
+
+  out.extend(&x.clamp(0.0, 525.0).to_le_bytes());
+  out.extend(&y.clamp(0.0, 615.0).to_le_bytes());
+  out.extend(&speed.to_le_bytes()); // Speed x
+  out.extend(&speed.to_le_bytes()); // Speed y
+  out.extend(&acceleration.to_le_bytes()); // Acceleration x
+  out.extend(&acceleration.to_le_bytes()); // Acceleration y
+
+  out.build()
+}
