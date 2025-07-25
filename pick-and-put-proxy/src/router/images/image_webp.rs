@@ -1,5 +1,5 @@
 use crate::PnpError;
-use crate::router::images::ImageQoi;
+use crate::router::images::ImageData;
 
 use imageproc::image::GrayImage;
 use imageproc::image::{self, DynamicImage};
@@ -11,19 +11,12 @@ pub struct ImageWebp {
   pub data: Vec<u8>,
 }
 
-impl TryFrom<fjall::Slice> for ImageWebp {
+impl TryFrom<ImageData> for ImageWebp {
   type Error = PnpError;
 
-  fn try_from(data: fjall::Slice) -> Result<Self, PnpError> {
-    let qoi: ImageQoi = data.try_into()?;
-    let image: GrayImage = qoi.try_into()?;
+  fn try_from(image: ImageData) -> Result<Self, PnpError> {
+    let image: GrayImage = image.try_into()?;
     image.try_into()
-  }
-}
-
-impl From<ImageQoi> for fjall::Slice {
-  fn from(qoi: ImageQoi) -> Self {
-    qoi.data.into()
   }
 }
 
@@ -36,7 +29,7 @@ impl TryFrom<GrayImage> for ImageWebp {
 
     captured
       .write_to(&mut cursor, image::ImageFormat::WebP)
-      .map_err(|e| PnpError::ImageConversion(e.to_string()))?;
+      .map_err(|e| PnpError::ImageConversion(format!("GrayImage into WebP: {e}")))?;
 
     Ok(Self {
       size: captured.width() as usize,
@@ -52,10 +45,10 @@ impl TryInto<GrayImage> for ImageWebp {
     let mut input = std::io::Cursor::new(&mut self.data);
 
     let decoder = image::codecs::webp::WebPDecoder::new(&mut input)
-      .map_err(|e| PnpError::ImageConversion(e.to_string()))?;
+      .map_err(|e| PnpError::ImageConversion(format!("WebP decoder: {e}")))?;
 
-    let image =
-      DynamicImage::from_decoder(decoder).map_err(|e| PnpError::ImageConversion(e.to_string()))?;
+    let image = DynamicImage::from_decoder(decoder)
+      .map_err(|e| PnpError::ImageConversion(format!("WebP into GrayImage: {e}")))?;
 
     Ok(image.to_luma8())
   }

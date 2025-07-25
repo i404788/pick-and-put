@@ -43,7 +43,7 @@ pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8
     }
   };
 
-  head::move_to(head::HeadMoveTo::new_nozzle(cam_x, cam_y, 1)).await?;
+  head::move_and_wait(head::HeadMoveTo::new_nozzle(cam_x, cam_y, 1)).await?;
 
   let move_to = head::HeadMoveTo::new_nozzle(cam_x, cam_y, 8)
     .with_speed(80.0)

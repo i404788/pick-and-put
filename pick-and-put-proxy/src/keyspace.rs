@@ -1,6 +1,8 @@
-use std::{cell::LazyCell, sync::LazyLock};
+use std::sync::LazyLock;
 
-use fjall::{Config, Keyspace, PartitionCreateOptions, PartitionHandle};
+use fjall::{Config, Keyspace};
+
+use crate::PnpError;
 
 const FOLDER: &str = "./data";
 
@@ -16,4 +18,31 @@ macro_rules! make_db {
         .expect("Failed to open partition")
     }
   };
+}
+
+#[macro_export]
+macro_rules! impl_serialization {
+  ($ident: ident) => {
+    impl From<fjall::UserValue> for $ident {
+      fn from(value: fjall::UserValue) -> Self {
+        $crate::keyspace::deserialize(&value).expect("Could not Deserialize")
+      }
+    }
+
+    impl From<$ident> for fjall::UserValue {
+      fn from(value: $ident) -> Self {
+        $crate::keyspace::serialize(&value).expect("Could not Serialize")
+      }
+    }
+  };
+}
+
+pub fn serialize<T: serde::Serialize>(value: &T) -> crate::Result<fjall::UserValue> {
+  let mut bytes = Vec::new();
+  ciborium::into_writer(value, &mut bytes).map_err(|e| PnpError::Serialize(e.to_string()))?;
+  Ok(bytes.into())
+}
+
+pub fn deserialize<T: serde::de::DeserializeOwned>(bytes: &fjall::UserValue) -> crate::Result<T> {
+  ciborium::from_reader(&bytes[..]).map_err(|e| PnpError::Deserialize(e.to_string()))
 }

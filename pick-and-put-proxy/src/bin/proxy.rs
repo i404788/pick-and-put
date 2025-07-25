@@ -4,6 +4,7 @@ use pick_and_put_proxy::{
   udp::{SimpleUdp, UDP_SOCKETS},
 };
 use tokio::net::TcpListener;
+use tower_http::cors::CorsLayer;
 
 const RECV_PORTS: [u16; 13] = [
   8031, // Head interface
@@ -32,17 +33,30 @@ async fn main() {
 
   let _ = UDP_SOCKETS.set(map);
 
-  // nozzle_initialize().await.unwrap();
-  // movement_initialize().await.unwrap();
+  info!("Initializing nozzles");
+  pick_and_put_proxy::nozzle_initialize().await.unwrap();
+
+  info!("Initializing head");
+  pick_and_put_proxy::head_initialize().await.unwrap();
+
+  info!("Cleaning images");
+  pick_and_put_proxy::image_clean_temp().unwrap();
 
   // Create service and handle
   let (qubit_service, qubit_handle) = get_router().to_service(RouteCtx {});
 
+  let cors = CorsLayer::new()
+    .allow_methods(tower_http::cors::Any)
+    .allow_headers(tower_http::cors::Any)
+    .allow_origin(tower_http::cors::Any);
+
   // Nest into an Axum rouer
-  let axum_router = axum::Router::<()>::new().nest_service("/rpc", qubit_service);
+  let axum_router = axum::Router::<()>::new()
+    .nest_service("/rpc", qubit_service)
+    .layer(cors);
 
   // Start a Hyper server
-  println!("Listening at 127.0.0.1:9944");
+  println!("Listening at 0.0.0.0:9944");
   axum::serve(
     TcpListener::bind("0.0.0.0:9944").await.unwrap(),
     axum_router,

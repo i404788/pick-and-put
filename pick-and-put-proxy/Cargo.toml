@@ -10,6 +10,7 @@ log = "0.4.27"
 env_logger = "0.11.8"
 
 pick-and-put-lib = { path = "../pick-and-put-lib" }
+ciborium = {  workspace = true }
 
 imageproc = { workspace = true }
 uuid = { version = "1.17.0", features = ["v4", "serde"] }
@@ -28,3 +29,4 @@ qubit = { git = "https://github.com/andogq/qubit.git", rev = "982f2a4cff7633a575
 
 socket2 = "0.6.0"
 fjall = "2.11.2"
+tower-http = { version = "0.6.6", features = ["cors"] }
