@@ -1,48 +1,37 @@
 "use client";
 
-import { CompDbContext } from "@/components/layouts/context-provider";
-import {
-	Component,
-	getComponentsFromPcbFile,
-	KicadPcbFile,
-} from "@/pnp-lib/pick_and_put_lib";
 import { UploadOutlined } from "@ant-design/icons";
 import {
 	Button,
 	Card,
-	Collapse,
-	type CollapseProps,
-	Form,
-	FormProps,
-	Input,
 	Table,
-	TableColumnType,
+	type TableColumnType,
 	Tag,
 	Typography,
-	UploadProps,
+	type UploadProps,
 } from "antd";
+import {
+	getComponentsFromPcbFile,
+	KicadPcbFile,
+	type PcbFileComponent,
+} from "@/pnp-lib/pick_and_put_lib";
 
 const { Text } = Typography;
 
-import FormItem from "antd/es/form/FormItem";
 import useMessage from "antd/es/message/useMessage";
 import Dragger from "antd/es/upload/Dragger";
 import { useRouter } from "next/navigation";
-import { useContext, useState } from "react";
-
-type ComponentForm = {
-	id: string;
-	name: string;
-	remember?: string;
-};
+import { useContext, useEffect, useState } from "react";
+import { ApiContext } from "@/components/layouts/context-provider";
+import { unwrap } from "@/lib/api";
 
 export default function TestingPage() {
-	const db = useContext(CompDbContext);
+	const api = useContext(ApiContext);
 	const $router = useRouter();
 	const [$msg, Context] = useMessage();
 
 	const [pcbFile, $pcbFile] = useState<KicadPcbFile>();
-	const [components, $components] = useState<Component[]>();
+	const [components, $components] = useState<PcbFileComponent[]>();
 
 	const props: UploadProps = {
 		name: "file",
@@ -65,7 +54,7 @@ export default function TestingPage() {
 		},
 	};
 
-	const columns: TableColumnType<Component>[] = [
+	const columns: TableColumnType<PcbFileComponent>[] = [
 		{
 			title: "Name",
 			dataIndex: "name",
@@ -100,16 +89,28 @@ export default function TestingPage() {
 		},
 	];
 
-	function exists(id: string) {
-		return db.compExists(id);
+	const existingFootprintIds = new Set<string>();
+
+	useEffect(() => {
+		api.db_component_list_ids
+			.query()
+			.then(unwrap)
+			.then(async (ids) => {
+				for (const id of ids) {
+					const comp = await api.db_component_get.query(id).then(unwrap);
+					if (comp.kicad_footprint) {
+						existingFootprintIds.add(comp.kicad_footprint);
+					}
+				}
+			});
+	});
+
+	function exists(comp: PcbFileComponent): boolean {
+		return existingFootprintIds.has(comp.kicad_footprint_id);
 	}
 
 	function submitImport() {
-		const filtered = components?.filter((comp) => !exists(comp.id));
-		for (const component of filtered ?? []) {
-			if (exists(component.id)) continue;
-			db.compPut(component);
-		}
+		const filtered = components?.filter((comp) => !exists(comp));
 
 		$msg.success(`${filtered?.length} components imported`);
 		$router.push("/components");
@@ -142,7 +143,7 @@ export default function TestingPage() {
 							dataSource={components}
 							columns={columns}
 							rowClassName={(comp) =>
-								exists(comp.id) ? "opacity-50 line-through" : ""
+								exists(comp) ? "opacity-50 line-through" : ""
 							}
 						/>
 

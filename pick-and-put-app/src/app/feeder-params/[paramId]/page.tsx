@@ -1,18 +1,6 @@
 "use client";
 
-import { CompDbContext } from "@/components/layouts/context-provider";
-import { Component, FeederParams } from "@/pnp-lib/pick_and_put_lib";
-import {
-	Button,
-	Card,
-	Collapse,
-	type CollapseProps,
-	Form,
-	FormProps,
-	Input,
-	Table,
-} from "antd";
-import FormItem from "antd/es/form/FormItem";
+import { FormProps } from "antd";
 import { useParams } from "next/navigation";
 import { useContext } from "react";
 
@@ -23,13 +11,13 @@ type ComponentForm = {
 };
 
 export default function TestingPage() {
-	const db = useContext(CompDbContext);
-	const { paramId } = useParams();
+	// const api = useContext(ApiContext);
+	// const { paramId } = useParams();
 
-	const submit: FormProps<ComponentForm>["onFinish"] = (value) => {
-		const component = new FeederParams(value.id);
-		db.compPut(component);
-	};
+	// const submit: FormProps<ComponentForm>["onFinish"] = (value) => {
+	// 	const component = new FeederParams(value.id);
+	// 	db.compPut(component);
+	// };
 
 	return <div className="flex justify-center">{/*  */}</div>;
 }

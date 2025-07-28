@@ -1,8 +1,5 @@
 "use client";
 
-import { CompDbContext } from "@/components/layouts/context-provider";
-import type { DatabaseContext } from "@/lib/use-database";
-import { type Component, FeederParams } from "@/pnp-lib/pick_and_put_lib";
 import {
 	DeleteOutlined,
 	EllipsisOutlined,
@@ -16,7 +13,9 @@ import type { MessageInstance } from "antd/es/message/interface";
 import useMessage from "antd/es/message/useMessage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useContext, useMemo } from "react";
+import React, { useContext } from "react";
+import { ApiContext } from "@/components/layouts/context-provider";
+import { type Api, useApi } from "@/lib/api";
 
 const IconText = ({ icon, text }: { icon: React.FC; text: string }) => (
 	<Space>
@@ -26,25 +25,31 @@ const IconText = ({ icon, text }: { icon: React.FC; text: string }) => (
 );
 
 function ComponentItem(props: {
-	item: Component;
-	db: DatabaseContext;
+	compId: string;
+	api: Api;
 	msg: MessageInstance;
 }): React.ReactNode {
 	const router = useRouter();
-	const { item, db, msg } = props;
 	const actions: React.ReactNode[] = [];
+	const { data: item } = useApi(() =>
+		props.api.db_component_get.query(props.compId),
+	);
+
+	if (!item) {
+		return "loading";
+	}
 
 	const items: ItemType[] = [
 		{
 			key: "params",
 			label: "Create Feeder Params",
 			icon: <SlidersOutlined />,
-			disabled: !!item.feeder_param_id,
+			disabled: !!item?.feeder_param_id,
 			onClick: () => {
-				const params = db.paramCreate();
-				db.compSetParamId(item.id, params.id);
-				msg.success(`Created & Connected feeder params`);
-				router.push(`/feeder-params/${params.id}`);
+				// const params = db.paramCreate();
+				// db.compSetParamId(item.id, params.id);
+				// msg.success(`Created & Connected feeder params`);
+				// router.push(`/feeder-params/${params.id}`);
 			},
 		},
 		{
@@ -52,8 +57,8 @@ function ComponentItem(props: {
 			label: "Remove",
 			icon: <DeleteOutlined />,
 			onClick: () => {
-				db.compRemove(item.id);
-				msg.success(`Removed component ${item.name}`);
+				// db.compRemove(item.id);
+				// msg.success(`Removed component ${item.name}`);
 			},
 		},
 	];
@@ -92,8 +97,8 @@ function ComponentItem(props: {
 
 export default function TestingPage() {
 	const [msg, ConsumeContext] = useMessage();
-	const db = useContext(CompDbContext);
-	const nozzles = useMemo(() => db.NozzleTypeFindAll(), [db]);
+	const api = useContext(ApiContext);
+	const { data: ids } = useApi(() => api.db_component_list_ids.query());
 
 	return (
 		<div className="grid max-w-6xl mx-auto">
@@ -110,11 +115,11 @@ export default function TestingPage() {
 			</div>
 
 			<List
-				dataSource={nozzles}
+				dataSource={ids}
 				pagination={false}
 				size="large"
 				itemLayout="vertical"
-				renderItem={(item) => <ComponentItem item={item} db={db} msg={msg} />}
+				renderItem={(id) => <ComponentItem compId={id} api={api} msg={msg} />}
 			/>
 		</div>
 	);

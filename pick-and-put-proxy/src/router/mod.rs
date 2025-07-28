@@ -15,7 +15,7 @@ pub use nozzle::initialize as nozzle_initialize;
 pub struct RouteCtx {}
 
 pub fn get_router() -> qubit::Router<RouteCtx> {
-  let router = qubit::Router::new()
+  qubit::Router::new()
     // Head routes
     .handler(head::routes::head_move_to_wait)
     .handler(head::routes::head_get_position)
@@ -37,24 +37,18 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     // Feeder routes
     .handler(feeder::routes::feeder_action)
     // Database routes for components
-    .handler(database::components::routes::get_component)
-    .handler(database::components::routes::list_component_ids)
-    .handler(database::components::routes::put_component)
-    .handler(database::components::routes::remove_component)
+    .handler(database::components::routes::db_component_get)
+    .handler(database::components::routes::db_component_list_ids)
+    .handler(database::components::routes::db_component_put)
+    .handler(database::components::routes::db_component_remove)
     // Database routes for nozzles
-    .handler(database::nozzles::routes::get_nozzle)
-    .handler(database::nozzles::routes::list_nozzle_ids)
-    .handler(database::nozzles::routes::put_nozzle)
-    .handler(database::nozzles::routes::remove_nozzle)
+    .handler(database::nozzles::routes::db_nozzle_get)
+    .handler(database::nozzles::routes::db_nozzle_list_ids)
+    .handler(database::nozzles::routes::db_nozzle_put)
+    .handler(database::nozzles::routes::db_nozzle_remove)
     // Database routes for feeder params
-    .handler(database::feeder_params::routes::get_feeder_params)
-    .handler(database::feeder_params::routes::list_feeder_params_ids)
-    .handler(database::feeder_params::routes::put_feeder_params)
-    .handler(database::feeder_params::routes::remove_feeder_params);
-
-  let path = "../pick-and-put-app/src/bindings";
-  router.write_bindings_to_dir(path);
-  println!("Successfully write server type to `{path}`");
-
-  router
+    .handler(database::feeder_params::routes::db_feeder_params_get)
+    .handler(database::feeder_params::routes::db_feeder_params_list_ids)
+    .handler(database::feeder_params::routes::db_feeder_params_put)
+    .handler(database::feeder_params::routes::db_feeder_params_remove)
 }

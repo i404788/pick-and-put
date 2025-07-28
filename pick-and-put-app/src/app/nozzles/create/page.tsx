@@ -1,50 +1,42 @@
 "use client";
 
-import {
-	CompDbContext,
-	WsContext,
-} from "@/components/layouts/context-provider";
-import { getCapturedImageUrl } from "@/lib/captured-image-url";
-import {
-	CameraCapture,
-	CameraCaptureNozzle,
-	CameraSide,
-	Component,
-	NozzleType,
-	WebpFile,
-} from "@/pnp-lib/pick_and_put_lib";
 import { Button, Card, Divider, Form, Image, Input, Radio } from "antd";
 import FormItem from "antd/es/form/FormItem";
 import { useRouter } from "next/navigation";
-import { useContext, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
+import { Nozzle } from "@/bindings";
+import { ApiContext } from "@/components/layouts/context-provider";
+import { unwrap, useWebP } from "@/lib/api";
 
 export default function TestingPage() {
-	const ws = useContext(WsContext);
-	const db = useContext(CompDbContext);
+	const api = useContext(ApiContext);
 	const router = useRouter();
 
-	const [id, $id] = useState<string>();
-	const [name, $name] = useState<string>();
-	const [image, $image] = useState<WebpFile>();
-	const [nozzle, $nozzle] = useState(1);
+	const [nozzle, $nozzle] = useState<Nozzle>({
+		id: new Crypto().randomUUID(),
+		name: "",
+		image: null!,
+	});
 
-	const url = useMemo(
-		() => (image ? getCapturedImageUrl(image) : null),
-		[image],
-	);
+	const [nowOnNozzleId, $nowOnNozzleId] = useState<number>(1);
+	const imageSrc = useWebP(api, nozzle.image);
 
-	function submit() {
-		if (!id || !name || !image) return;
-		const nozzleType = new NozzleType(id, name, image);
-		db.NozzleTypePut(nozzleType);
+	async function submit() {
+		if (!nozzle.image) {
+			alert("Please capture the nozzle image first.");
+			return;
+		}
+
+		await api.db_nozzle_put.mutate(nozzle).then(unwrap);
 		router.push("/nozzles");
 	}
 
 	async function captureNozzle() {
-		const args = CameraCapture.flash(CameraSide.Back);
-		const req = new CameraCaptureNozzle(nozzle, args);
-		const image = await ws.sendRecv(req).then((r) => r.intoCapturedImage());
-		$image(image.png);
+		const imageRef = await api.camera_capture_nozzle
+			.query(nowOnNozzleId, { side: "Back" })
+			.then(unwrap);
+
+		$nozzle({ ...nozzle, image: imageRef });
 	}
 
 	return (
@@ -62,16 +54,18 @@ export default function TestingPage() {
 							}))}
 						/>
 					</FormItem>
-					<FormItem label="Id">
-						<Input value={id} onChange={(ev) => $id(ev.target.value)} />
-					</FormItem>
+
 					<FormItem label="Name">
-						<Input value={name} onChange={(ev) => $name(ev.target.value)} />
+						<Input
+							value={nozzle.name}
+							onChange={(ev) => $nozzle({ ...nozzle, name: ev.target.value })}
+						/>
 					</FormItem>
+
 					<FormItem label={null}>
 						<div className="flex gap-2">
 							<Button
-								type={image ? "default" : "primary"}
+								type={nozzle.image ? "default" : "primary"}
 								onClick={captureNozzle}
 							>
 								Capture nozzle
@@ -79,7 +73,7 @@ export default function TestingPage() {
 							<Button
 								type="primary"
 								htmlType="submit"
-								disabled={!image}
+								disabled={!nozzle.image}
 								onClick={submit}
 							>
 								Submit
@@ -90,7 +84,7 @@ export default function TestingPage() {
 
 				<Divider />
 
-				{url && <Image src={url} />}
+				{imageSrc && <Image src={imageSrc} />}
 			</Card>
 		</div>
 	);

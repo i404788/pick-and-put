@@ -1,28 +1,14 @@
 "use client";
 
-import { CompDbContext } from "@/components/layouts/context-provider";
-import { getCapturedImageUrl } from "@/lib/captured-image-url";
-import type { DatabaseContext } from "@/lib/use-database";
-import {
-	type Component,
-	FeederParams,
-	NozzleType,
-} from "@/pnp-lib/pick_and_put_lib";
-import {
-	DeleteOutlined,
-	EllipsisOutlined,
-	ImportOutlined,
-	PlusOutlined,
-	SlidersOutlined,
-	TagOutlined,
-} from "@ant-design/icons";
-import { Avatar, Button, Dropdown, Image, List, Space } from "antd";
+import { EllipsisOutlined, PlusOutlined } from "@ant-design/icons";
+import { Avatar, Button, Dropdown, List, Space } from "antd";
 import type { ItemType } from "antd/es/menu/interface";
 import type { MessageInstance } from "antd/es/message/interface";
 import useMessage from "antd/es/message/useMessage";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useContext, useMemo } from "react";
+import React, { useContext } from "react";
+import { ApiContext } from "@/components/layouts/context-provider";
+import { type Api, useApi, useWebP } from "@/lib/api";
 
 const IconText = ({ icon, text }: { icon: React.FC; text: string }) => (
 	<Space>
@@ -32,12 +18,14 @@ const IconText = ({ icon, text }: { icon: React.FC; text: string }) => (
 );
 
 function NozzleItem(props: {
-	nozzle: NozzleType;
-	db: DatabaseContext;
+	nozzleId: string;
 	msg: MessageInstance;
+	api: Api;
 }): React.ReactNode {
 	const router = useRouter();
-	const { nozzle, db, msg } = props;
+	const { nozzleId, api, msg } = props;
+	const { data: nozzle } = useApi(() => api.db_nozzle_get.query(nozzleId));
+	const imageSrc = useWebP(api, nozzle?.image);
 	const actions: React.ReactNode[] = [];
 
 	const items: ItemType[] = [];
@@ -51,10 +39,14 @@ function NozzleItem(props: {
 		</Dropdown>,
 	);
 
+	if (!nozzle) {
+		return "loading";
+	}
+
 	return (
 		<List.Item key={nozzle.id} actions={actions}>
 			<List.Item.Meta
-				avatar={<Avatar size="large" src={getCapturedImageUrl(nozzle.image)} />}
+				avatar={<Avatar size="large" src={imageSrc} />}
 				title={nozzle.id}
 				description={nozzle.name}
 			/>
@@ -64,8 +56,8 @@ function NozzleItem(props: {
 
 export default function NozzlesPage() {
 	const [msg, ConsumeContext] = useMessage();
-	const db = useContext(CompDbContext);
-	const items = useMemo(() => db.NozzleTypeFindAll(), [db]);
+	const api = useContext(ApiContext);
+	const { data: ids } = useApi(() => api.db_nozzle_list_ids.query());
 
 	return (
 		<div className="grid max-w-6xl mx-auto">
@@ -78,11 +70,11 @@ export default function NozzlesPage() {
 			</div>
 
 			<List
-				dataSource={items}
+				dataSource={ids}
 				pagination={false}
 				size="large"
 				itemLayout="vertical"
-				renderItem={(item) => <NozzleItem nozzle={item} db={db} msg={msg} />}
+				renderItem={(id) => <NozzleItem nozzleId={id} api={api} msg={msg} />}
 			/>
 		</div>
 	);

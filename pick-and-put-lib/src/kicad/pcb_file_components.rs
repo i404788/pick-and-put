@@ -3,9 +3,16 @@ use std::collections::HashMap;
 use kicad_parser_rs::common::{Footprint, FootprintType};
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::common::Component;
+#[wasm_bindgen(getter_with_clone)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct PcbFileComponent {
+  pub name: String,
+  pub value: Option<String>,
+  pub description: Option<String>,
+  pub kicad_footprint_id: String,
+}
 
-impl TryFrom<Footprint> for Component {
+impl TryFrom<Footprint> for PcbFileComponent {
   type Error = String;
 
   fn try_from(footprint: Footprint) -> Result<Self, Self::Error> {
@@ -20,12 +27,6 @@ impl TryFrom<Footprint> for Component {
       .or_else(|| footprint.properties.get("value"))
       .cloned();
 
-    let id = if let Some(value) = &value {
-      format!("{footprint_id}__{value}")
-    } else {
-      footprint_id.clone()
-    };
-
     let name = footprint_id
       .split(":")
       .nth(1)
@@ -33,21 +34,20 @@ impl TryFrom<Footprint> for Component {
       .to_string();
 
     Ok(Self {
-      id,
       name,
       value,
 
       description: footprint.description,
-
-      kicad_footprint: Some(footprint_id),
-      ..Default::default()
+      kicad_footprint_id: footprint_id,
     })
   }
 }
 
 #[wasm_bindgen(js_name = "getComponentsFromPcbFile")]
-pub fn get_components_from_pcb_file(pcb: &super::KicadPcbFile) -> Result<Vec<Component>, String> {
-  let mut out: HashMap<String, Component> = HashMap::new();
+pub fn get_components_from_pcb_file(
+  pcb: &super::KicadPcbFile,
+) -> Result<Vec<PcbFileComponent>, String> {
+  let mut out: HashMap<String, PcbFileComponent> = HashMap::new();
 
   for footprint in pcb.get_pcb().footprints.iter() {
     let Some(attrs) = &footprint.attributes else {
@@ -58,8 +58,8 @@ pub fn get_components_from_pcb_file(pcb: &super::KicadPcbFile) -> Result<Vec<Com
       continue;
     }
 
-    let component: Component = footprint.clone().try_into()?;
-    out.insert(component.id.clone(), component);
+    let component: PcbFileComponent = footprint.clone().try_into()?;
+    out.insert(component.kicad_footprint_id.clone(), component);
   }
 
   Ok(out.into_values().collect())
