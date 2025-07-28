@@ -8,10 +8,11 @@ pub trait DatabaseEntry: serde::de::DeserializeOwned + serde::Serialize {
   const PARTITION: &'static str;
 
   fn get_id(&self) -> uuid::Uuid;
+  #[allow(unused)]
   fn set_id(&mut self, id: uuid::Uuid);
 
-  fn image_refs<'a>(&'a mut self) -> impl Iterator<Item = &'a mut ImageRef> {
-    [].into_iter()
+  fn image_refs(&mut self) -> Vec<&mut ImageRef> {
+    vec![]
   }
 }
 
@@ -39,15 +40,17 @@ pub trait DatabaseEntryDb: DatabaseEntry {
   }
 
   fn db_put(&mut self) -> crate::Result<()> {
-    for image_ref in self.image_refs() {
+    let id = self.get_id().to_string();
+    let mut new_images = self.image_refs();
+    for image_ref in new_images.iter_mut() {
       image_persist(image_ref)?;
     }
 
     // TODO: Maybe a prettier way of handling this?
-    if let Some(old) = Self::db().get(self.get_id().to_string())? {
+    if let Some(old) = Self::db().get(&id)? {
       let mut old = Self::from_fjall(old)?;
       for image_ref in old.image_refs() {
-        if self.image_refs().any(|r| r.id == image_ref.id) {
+        if new_images.iter().any(|new| new.id == image_ref.id) {
           continue; // Skip if the image is still referenced
         }
 
@@ -56,21 +59,22 @@ pub trait DatabaseEntryDb: DatabaseEntry {
     };
 
     let data = Self::into_fjall(self)?;
-    Self::db().insert(self.get_id().to_string(), data)?;
+    Self::db().insert(&id, data)?;
 
     Ok(())
   }
 
-  fn db_remove(&mut self) -> crate::Result<()> {
-    for image_ref in self.image_refs() {
+  fn db_remove(id: &uuid::Uuid) -> crate::Result<()> {
+    let mut entry = Self::db_get(id)?;
+    for image_ref in entry.image_refs() {
       image_remove(image_ref)?;
     }
 
-    Self::db().remove(self.get_id().to_string())?;
+    Self::db().remove(entry.get_id().to_string())?;
     Ok(())
   }
 
-  fn db_list() -> crate::Result<Vec<uuid::Uuid>> {
+  fn db_list_ids() -> crate::Result<Vec<uuid::Uuid>> {
     let mut keys = Vec::new();
     for key in Self::db().keys() {
       let key = key?;

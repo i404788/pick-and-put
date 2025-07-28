@@ -1,4 +1,4 @@
-use crate::{impl_serialization, make_routes};
+use crate::{make_routes, router::database::DatabaseEntry};
 
 #[qubit::ts(optional_fields)]
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -19,9 +19,16 @@ pub struct FeederParams {
   pub height: Option<f64>,
 }
 
-impl_serialization!(FeederParams);
+impl DatabaseEntry for FeederParams {
+  const PARTITION: &'static str = "feeder_params";
 
-make_routes!(trait FeederParams {
-  partition: "feeder_params",
-  fn_name: feeder_params,
-});
+  fn get_id(&self) -> uuid::Uuid {
+    self.id
+  }
+
+  fn set_id(&mut self, id: uuid::Uuid) {
+    self.id = id;
+  }
+}
+
+make_routes!(FeederParams);

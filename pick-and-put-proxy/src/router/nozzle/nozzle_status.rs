@@ -21,8 +21,4 @@ impl NozzleStatus {
   pub fn get_nozzle(&self, id: u8) -> NozzlePos {
     self.nozzles.get(&id).expect("Invalid nozzle id").clone()
   }
-
-  pub fn all_nozzles(&self) -> Vec<NozzlePos> {
-    self.nozzles.clone().into_values().collect()
-  }
 }
