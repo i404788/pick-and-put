@@ -16,7 +16,7 @@ use crate::{PnpError, make_db};
 
 make_db!(fn use_db("images"));
 
-pub fn image_get(image: ImageRef) -> crate::Result<ImageData> {
+pub fn image_get(image: &ImageRef) -> crate::Result<ImageData> {
   Ok(
     use_db()
       .get(image.key())?
@@ -27,12 +27,8 @@ pub fn image_get(image: ImageRef) -> crate::Result<ImageData> {
   )
 }
 
-pub fn image_remove(image: ImageRef) -> crate::Result<()> {
-  use_db().get(image.key())?.ok_or(PnpError::KeyNotFound {
-    key: image.id.to_string(),
-  })?;
-
-  Ok(())
+pub fn image_remove(image: &ImageRef) -> crate::Result<()> {
+  Ok(use_db().remove(image.key())?)
 }
 /// Saves the image to the database and returns a reference to it.
 ///
@@ -42,19 +38,22 @@ pub fn image_remove(image: ImageRef) -> crate::Result<()> {
 pub fn image_save(image: ImageData) -> crate::Result<ImageRef> {
   let db = use_db();
   let uuid = uuid::Uuid::new_v4();
-  let image_ref = ImageRef {
-    id: uuid,
-    temp: true,
-  };
+  let image_ref = ImageRef::temp(uuid);
 
   db.insert(image_ref.key(), image)?;
   Ok(image_ref)
 }
 
-pub fn image_persist(image: ImageRef) -> crate::Result<()> {
-  let value = image_get(image)?;
-  image_remove(image)?;
-  use_db().insert(image.key(), value)?;
+pub fn image_persist(image_ref: &mut ImageRef) -> crate::Result<()> {
+  if image_ref.temp == false {
+    return Ok(()); // No need to persist if it's not temporary
+  }
+
+  let image_data = image_get(image_ref)?;
+  image_remove(image_ref)?;
+
+  image_ref.temp = false;
+  use_db().insert(image_ref.key(), image_data)?;
 
   Ok(())
 }

@@ -30,3 +30,4 @@ qubit = { git = "https://github.com/andogq/qubit.git", rev = "982f2a4cff7633a575
 socket2 = "0.6.0"
 fjall = "2.11.2"
 tower-http = { version = "0.6.6", features = ["cors"] }
+paste = "1.0.15"

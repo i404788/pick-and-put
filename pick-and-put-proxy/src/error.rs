@@ -30,6 +30,9 @@ pub enum PnpError {
   #[error("Png conversion: {0}")]
   ImageConversion(String),
 
+  #[error("Image missing used in")]
+  ImageRefMissingUsed,
+
   #[error("Database: {0}")]
   Database(String),
 

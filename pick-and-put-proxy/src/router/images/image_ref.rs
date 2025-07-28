@@ -9,6 +9,10 @@ pub struct ImageRef {
 }
 
 impl ImageRef {
+  pub fn temp(id: Uuid) -> Self {
+    Self { id, temp: true }
+  }
+
   pub(super) fn key(&self) -> String {
     if self.temp {
       format!("temp:{}", self.id)

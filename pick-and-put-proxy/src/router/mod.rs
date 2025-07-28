@@ -1,5 +1,6 @@
 mod camera;
 mod conveyor;
+mod database;
 mod feeder;
 mod head;
 mod images;
@@ -34,7 +35,22 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     // Image routes
     .handler(images::routes::image_get_webp)
     // Feeder routes
-    .handler(feeder::routes::feeder_action);
+    .handler(feeder::routes::feeder_action)
+    // Database routes for components
+    .handler(database::components::routes::get_component)
+    .handler(database::components::routes::list_component_ids)
+    .handler(database::components::routes::put_component)
+    .handler(database::components::routes::remove_component)
+    // Database routes for nozzles
+    .handler(database::nozzles::routes::get_nozzle)
+    .handler(database::nozzles::routes::list_nozzle_ids)
+    .handler(database::nozzles::routes::put_nozzle)
+    .handler(database::nozzles::routes::remove_nozzle)
+    // Database routes for feeder params
+    .handler(database::feeder_params::routes::get_feeder_params)
+    .handler(database::feeder_params::routes::list_feeder_params_ids)
+    .handler(database::feeder_params::routes::put_feeder_params)
+    .handler(database::feeder_params::routes::remove_feeder_params);
 
   let path = "../pick-and-put-app/src/bindings";
   router.write_bindings_to_dir(path);

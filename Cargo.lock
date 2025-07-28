@@ -1642,6 +1642,7 @@ dependencies = [
  "hyper",
  "imageproc",
  "log",
+ "paste",
  "pick-and-put-lib",
  "qubit",
  "qubit-macros",
