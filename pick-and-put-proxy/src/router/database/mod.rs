@@ -32,9 +32,11 @@ pub trait DatabaseEntryDb: DatabaseEntry {
   }
 
   fn db_get(id: &uuid::Uuid) -> crate::Result<Self> {
-    let data = Self::db().get(id)?.ok_or(crate::PnpError::KeyNotFound {
-      key: id.to_string(),
-    })?;
+    let data = Self::db()
+      .get(id.to_string())?
+      .ok_or(crate::PnpError::KeyNotFound {
+        key: id.to_string(),
+      })?;
 
     Self::from_fjall(data)
   }
