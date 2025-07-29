@@ -22,7 +22,7 @@ const FEEDER_BACK_POS: (f32, f32) = (-88.0, 513.0);
 const FEEDER_FRONT_POS: (f32, f32) = (-88.0, 7.5);
 const FEEDER_OFFSET: f32 = 21.0;
 
-pub fn feeder_location(feeder_id: u32) -> crate::Result<(f32, f32)> {
+pub fn feeder_location(feeder_id: u8) -> crate::Result<(f32, f32)> {
   ensure!(ARG, (1..=66).contains(&feeder_id), "Feeder ID must be 1-66");
   // This is a placeholder implementation. The actual logic to determine the position
   // based on the feeder ID should be implemented here.

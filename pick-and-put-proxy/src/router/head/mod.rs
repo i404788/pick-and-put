@@ -9,6 +9,7 @@ pub mod routes {
 
 pub use head_move_to::*;
 pub use initialize::initialize;
+pub use offsets::feeder_location;
 
 use std::{fmt::Display, time::Duration};
 

@@ -5,6 +5,7 @@ mod feeder;
 mod head;
 mod images;
 mod nozzle;
+mod pickplace;
 
 pub use head::initialize as head_initialize;
 pub use images::image_clean_temp;
@@ -36,6 +37,9 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     .handler(images::routes::image_get_webp)
     // Feeder routes
     .handler(feeder::routes::feeder_action)
+    // Placement routes
+    .handler(pickplace::routes::pickup)
+    .handler(pickplace::routes::placedown)
     // Database routes for components
     .handler(database::components::routes::db_component_get)
     .handler(database::components::routes::db_component_list_ids)
@@ -51,4 +55,14 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     .handler(database::feeder_params::routes::db_feeder_params_list_ids)
     .handler(database::feeder_params::routes::db_feeder_params_put)
     .handler(database::feeder_params::routes::db_feeder_params_remove)
+    // Database routes for files
+    .handler(database::file::routes::db_file_get)
+    .handler(database::file::routes::db_file_list_ids)
+    .handler(database::file::routes::db_file_put)
+    .handler(database::file::routes::db_file_remove)
+    // Database routes for programs
+    .handler(database::program::routes::db_program_get)
+    .handler(database::program::routes::db_program_list_ids)
+    .handler(database::program::routes::db_program_put)
+    .handler(database::program::routes::db_program_remove)
 }

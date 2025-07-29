@@ -65,10 +65,13 @@ pub struct NozzleMoveTo {
 }
 
 impl NozzleMoveTo {
+  pub const DOWN_POS: i16 = 6;
+  pub const UP_POS: i16 = 2006;
+
   pub fn down(id: u8) -> Self {
     Self {
       id,
-      position: 6,
+      position: Self::DOWN_POS,
       ..Default::default()
     }
   }
@@ -76,7 +79,7 @@ impl NozzleMoveTo {
   pub fn up(id: u8) -> Self {
     Self {
       id,
-      position: 2006,
+      position: Self::UP_POS,
       ..Default::default()
     }
   }

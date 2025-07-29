@@ -1,22 +1,26 @@
 use crate::{make_routes, router::database::DatabaseEntry};
 
-#[qubit::ts(optional_fields)]
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[qubit::ts(optional_fields)]
 pub struct FeederParams {
   pub id: uuid::Uuid,
 
-  // TODO: What is z-size?
-  pub z_size: Option<f64>,
-
+  /// Tested nozzle types for this component.
+  /// If none are specified, the component is compatible with all nozzle types.
   pub allowed_nozzle_ids: Option<Vec<uuid::Uuid>>,
-  pub pickup_rotation: Option<f64>,
 
-  pub offset_x: Option<f64>,
-  pub offset_y: Option<f64>,
-  pub offset_z: Option<f64>,
+  /// The height of the component.
+  pub z_size: Option<f32>,
 
-  pub width: Option<f64>,
-  pub height: Option<f64>,
+  pub pickup_rotation: Option<f32>,
+
+  pub offset_x: Option<f32>,
+  pub offset_y: Option<f32>,
+  pub offset_z: Option<i16>,
+
+  pub width: Option<f32>,
+  pub height: Option<f32>,
 }
 
 impl DatabaseEntry for FeederParams {

@@ -1,8 +1,9 @@
 use crate::make_routes;
 use crate::router::{database::DatabaseEntry, images::ImageRef};
 
-#[qubit::ts(optional_fields)]
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[qubit::ts(optional_fields)]
 pub struct Nozzle {
   pub id: uuid::Uuid,
   pub name: String,

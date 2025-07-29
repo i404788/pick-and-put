@@ -2,7 +2,9 @@ use crate::router::images::{ImageRef, image_persist, image_remove};
 
 pub mod components;
 pub mod feeder_params;
+pub mod file;
 pub mod nozzles;
+pub mod program;
 
 pub trait DatabaseEntry: serde::de::DeserializeOwned + serde::Serialize {
   const PARTITION: &'static str;
@@ -32,13 +34,17 @@ pub trait DatabaseEntryDb: DatabaseEntry {
   }
 
   fn db_get(id: &uuid::Uuid) -> crate::Result<Self> {
-    let data = Self::db()
-      .get(id.to_string())?
-      .ok_or(crate::PnpError::KeyNotFound {
-        key: id.to_string(),
-      })?;
+    Self::db_get_maybe(id)?.ok_or(crate::PnpError::KeyNotFound {
+      key: id.to_string(),
+    })
+  }
 
-    Self::from_fjall(data)
+  fn db_get_maybe(id: &uuid::Uuid) -> crate::Result<Option<Self>> {
+    let Some(data) = Self::db().get(id.to_string())? else {
+      return Ok(None);
+    };
+
+    Ok(Some(Self::from_fjall(data)?))
   }
 
   fn db_put(&mut self) -> crate::Result<()> {
@@ -58,7 +64,7 @@ pub trait DatabaseEntryDb: DatabaseEntry {
 
         image_remove(image_ref)?;
       }
-    };
+    }
 
     let data = Self::into_fjall(self)?;
     Self::db().insert(&id, data)?;
