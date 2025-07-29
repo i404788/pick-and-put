@@ -19,7 +19,17 @@ export function unwrap<P>(req: { Ok : P } | { Err : PnpError }): P {
   }
 }
 
-export function useApi<P>(call: () => Promise<{ Ok : P } | { Err : PnpError }>): { data: P | undefined; readonly loading: boolean; readonly error: PnpError | null } {
+
+type ApiFn<P, A extends unknown[]> = (...args: A) => Promise<{ Ok : P } | { Err : PnpError }>;
+type ApiAny<P, A extends unknown[]> = { query: ApiFn<P, A> } | { mutate: ApiFn<P, A> } | ApiFn<P, A>;
+
+interface UseApiReturn<P> {
+  data: P | null;
+  loading: boolean;
+  error: PnpError | null;
+}
+
+export function useApi<P, A extends unknown[]>(use: ApiAny<P, A>, ...args: A): UseApiReturn<P> {
   const [data, setResp] = useState<P>();
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<PnpError | null>(null);
@@ -27,10 +37,20 @@ export function useApi<P>(call: () => Promise<{ Ok : P } | { Err : PnpError }>):
   useEffect(() => {
     setError(null);
     setLoading(true);
-    
-    call()
+
+    let callFn: ApiFn<P, A>;
+    if ('query' in use) {
+      callFn = use.query;
+    } else if ('mutate' in use) {
+      callFn = use.mutate;
+    } else {
+      callFn = use;
+    }
+
+    callFn(...args)
       .then(unwrap)
       .then((result) => {
+        console.log('API response:', result);
         setResp(result);
         setError(null);
       })
@@ -41,10 +61,9 @@ export function useApi<P>(call: () => Promise<{ Ok : P } | { Err : PnpError }>):
       .finally(() => {
         setLoading(false);
       });
-  }, [call]);
+  }, args);
 
   return { data, loading, error };
-
 }
 
 export async function getWebP(api: Api, image: ImageRef): Promise<string> {

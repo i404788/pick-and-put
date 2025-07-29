@@ -12,8 +12,8 @@ import {
 } from "antd";
 import {
 	getComponentsFromPcbFile,
+	type KicadComponent,
 	KicadPcbFile,
-	type PcbFileComponent,
 } from "@/pnp-lib/pick_and_put_lib";
 
 const { Text } = Typography;
@@ -31,15 +31,17 @@ export default function TestingPage() {
 	const [$msg, Context] = useMessage();
 
 	const [pcbFile, $pcbFile] = useState<KicadPcbFile>();
-	const [components, $components] = useState<PcbFileComponent[]>();
+	const [components, $components] = useState<KicadComponent[]>();
 
 	const props: UploadProps = {
 		name: "file",
 		accept: ".kicad_pcb,.kicad_mod",
 		async action(file) {
 			try {
-				const buff = await file.bytes();
-				const kicadFile = new KicadPcbFile(file.name, buff);
+				console.log("Processing file:", file);
+				const buff = await file.arrayBuffer();
+				const u8a = new Uint8Array(buff);
+				const kicadFile = new KicadPcbFile(file.name, u8a);
 				const comps = getComponentsFromPcbFile(kicadFile);
 
 				$pcbFile(kicadFile);
@@ -54,7 +56,7 @@ export default function TestingPage() {
 		},
 	};
 
-	const columns: TableColumnType<PcbFileComponent>[] = [
+	const columns: TableColumnType<KicadComponent>[] = [
 		{
 			title: "Name",
 			dataIndex: "name",
@@ -105,13 +107,24 @@ export default function TestingPage() {
 			});
 	});
 
-	function exists(comp: PcbFileComponent): boolean {
-		return existingFootprintIds.has(comp.kicad_footprint_id);
+	function exists(comp: KicadComponent): boolean {
+		return existingFootprintIds.has(comp.footprint_id);
 	}
 
-	function submitImport() {
+	async function submitImport() {
 		const filtered = components?.filter((comp) => !exists(comp));
 
+		for (const comp of filtered ?? []) {
+			await api.db_component_put
+				.mutate({
+					id: self.crypto.randomUUID(),
+					name: comp.name,
+					description: comp.description,
+					value: comp.value,
+					kicad_footprint: comp.footprint_id,
+				})
+				.then(unwrap);
+		}
 		$msg.success(`${filtered?.length} components imported`);
 		$router.push("/components");
 	}
@@ -137,7 +150,7 @@ export default function TestingPage() {
 				{components && (
 					<>
 						<Table
-							rowKey="id"
+							rowKey="footprint_id"
 							size="small"
 							pagination={{ defaultPageSize: 25 }}
 							dataSource={components}

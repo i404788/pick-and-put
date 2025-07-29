@@ -5,14 +5,14 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 #[wasm_bindgen(getter_with_clone)]
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-pub struct PcbFileComponent {
+pub struct KicadComponent {
+  pub footprint_id: String,
   pub name: String,
   pub value: Option<String>,
   pub description: Option<String>,
-  pub kicad_footprint_id: String,
 }
 
-impl TryFrom<Footprint> for PcbFileComponent {
+impl TryFrom<Footprint> for KicadComponent {
   type Error = String;
 
   fn try_from(footprint: Footprint) -> Result<Self, Self::Error> {
@@ -38,7 +38,7 @@ impl TryFrom<Footprint> for PcbFileComponent {
       value,
 
       description: footprint.description,
-      kicad_footprint_id: footprint_id,
+      footprint_id,
     })
   }
 }
@@ -46,8 +46,8 @@ impl TryFrom<Footprint> for PcbFileComponent {
 #[wasm_bindgen(js_name = "getComponentsFromPcbFile")]
 pub fn get_components_from_pcb_file(
   pcb: &super::KicadPcbFile,
-) -> Result<Vec<PcbFileComponent>, String> {
-  let mut out: HashMap<String, PcbFileComponent> = HashMap::new();
+) -> Result<Vec<KicadComponent>, String> {
+  let mut out: HashMap<String, KicadComponent> = HashMap::new();
 
   for footprint in pcb.get_pcb().footprints.iter() {
     let Some(attrs) = &footprint.attributes else {
@@ -58,8 +58,8 @@ pub fn get_components_from_pcb_file(
       continue;
     }
 
-    let component: PcbFileComponent = footprint.clone().try_into()?;
-    out.insert(component.kicad_footprint_id.clone(), component);
+    let component: KicadComponent = footprint.clone().try_into()?;
+    out.insert(component.footprint_id.clone(), component);
   }
 
   Ok(out.into_values().collect())

@@ -3,8 +3,8 @@
 import { Button, Card, Divider, Form, Image, Input, Radio } from "antd";
 import FormItem from "antd/es/form/FormItem";
 import { useRouter } from "next/navigation";
-import { useContext, useEffect, useMemo, useState } from "react";
-import { Nozzle } from "@/bindings";
+import { useContext, useState } from "react";
+import type { Nozzle } from "@/bindings";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap, useWebP } from "@/lib/api";
 
@@ -13,7 +13,7 @@ export default function TestingPage() {
 	const router = useRouter();
 
 	const [nozzle, $nozzle] = useState<Nozzle>({
-		id: new Crypto().randomUUID(),
+		id: self.crypto.randomUUID(),
 		name: "",
 		image: null!,
 	});

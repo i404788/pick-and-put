@@ -31,12 +31,17 @@ function ComponentItem(props: {
 }): React.ReactNode {
 	const router = useRouter();
 	const actions: React.ReactNode[] = [];
-	const { data: item } = useApi(() =>
-		props.api.db_component_get.query(props.compId),
+	const { data: item, error } = useApi(
+		props.api.db_component_get.query,
+		props.compId,
 	);
 
+	if (error) {
+		return <div>Error loading component: {error.kind}</div>;
+	}
+
 	if (!item) {
-		return "loading";
+		return "loading " + props.compId;
 	}
 
 	const items: ItemType[] = [
