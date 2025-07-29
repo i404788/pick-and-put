@@ -1,9 +1,11 @@
-use imageproc::image::{self, DynamicImage, GrayImage};
+use imageproc::image::{self, DynamicImage, GrayImage, RgbImage};
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::wasm_bindgen;
 
+use crate::computer_vision::bounding::AngledRect;
+
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-pub struct GrayImageWasm(#[cfg_attr(feature = "wasm", wasm_bindgen(skip))] pub GrayImage);
+pub struct GrayImageWasm(#[cfg_attr(feature = "wasm", wasm_bindgen(skip))] pub RgbImage);
 
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
 impl GrayImageWasm {
@@ -14,6 +16,33 @@ impl GrayImageWasm {
     let decoder = image::codecs::webp::WebPDecoder::new(&mut input).unwrap();
     let image = DynamicImage::from_decoder(decoder).unwrap();
 
-    Self(image.to_luma8())
+    Self(image.to_rgb8())
+  }
+
+  #[cfg_attr(feature = "wasm", wasm_bindgen(js_name = "drawRect"))]
+  pub fn draw_rect(&mut self, rect: &AngledRect) {
+    use imageproc::drawing::draw_hollow_polygon_mut;
+
+    // Draw a hollow rectangle on the image
+    draw_hollow_polygon_mut(&mut self.0, &rect.polygon(), image::Rgb([255, 0, 0]));
+  }
+
+  #[cfg_attr(feature = "wasm", wasm_bindgen(js_name = "toWebp"))]
+  pub fn to_webp(&self) -> Result<Vec<u8>, String> {
+    let mut output = Vec::new();
+    let encoder = image::codecs::webp::WebPEncoder::new_lossless(&mut output);
+    self
+      .0
+      .write_with_encoder(encoder)
+      .map_err(|e| format!("Failed to encode to WebP: {e}"))?;
+
+    Ok(output)
+  }
+}
+
+impl From<&GrayImageWasm> for GrayImage {
+  fn from(image: &GrayImageWasm) -> Self {
+    let dynamic: DynamicImage = image.0.clone().into();
+    dynamic.to_luma8()
   }
 }

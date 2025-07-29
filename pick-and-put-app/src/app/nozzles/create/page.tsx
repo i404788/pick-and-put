@@ -19,7 +19,7 @@ export default function TestingPage() {
 	});
 
 	const [nowOnNozzleId, $nowOnNozzleId] = useState<number>(1);
-	const imageSrc = useWebP(api, nozzle.image);
+	const { src: imageSrc } = useWebP(api, nozzle.image);
 
 	async function submit() {
 		if (!nozzle.image) {

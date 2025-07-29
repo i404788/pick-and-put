@@ -25,7 +25,7 @@ function NozzleItem(props: {
 	const router = useRouter();
 	const { nozzleId, api, msg } = props;
 	const { data: nozzle } = useApi(() => api.db_nozzle_get.query(nozzleId));
-	const imageSrc = useWebP(api, nozzle?.image);
+	const { src: imageSrc } = useWebP(api, nozzle?.image);
 	const actions: React.ReactNode[] = [];
 
 	const items: ItemType[] = [];

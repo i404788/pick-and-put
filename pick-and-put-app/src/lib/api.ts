@@ -1,5 +1,5 @@
 import { build_client, http } from '@qubit-rs/client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { QubitServer as Api, ImageRef, PnpError } from '@/bindings';
 
 export type { QubitServer as Api } from '@/bindings';
@@ -24,9 +24,10 @@ type ApiFn<P, A extends unknown[]> = (...args: A) => Promise<{ Ok : P } | { Err 
 type ApiAny<P, A extends unknown[]> = { query: ApiFn<P, A> } | { mutate: ApiFn<P, A> } | ApiFn<P, A>;
 
 interface UseApiReturn<P> {
-  data: P | null;
+  data: P | undefined;
   loading: boolean;
   error: PnpError | null;
+  reload: () => Promise<void>;
 }
 
 export function useApi<P, A extends unknown[]>(use: ApiAny<P, A>, ...args: A): UseApiReturn<P> {
@@ -34,7 +35,9 @@ export function useApi<P, A extends unknown[]>(use: ApiAny<P, A>, ...args: A): U
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<PnpError | null>(null);
 
-  useEffect(() => {
+  useEffect(() => void reload(), args);
+
+  async function reload() {
     setError(null);
     setLoading(true);
 
@@ -47,43 +50,40 @@ export function useApi<P, A extends unknown[]>(use: ApiAny<P, A>, ...args: A): U
       callFn = use;
     }
 
-    callFn(...args)
-      .then(unwrap)
-      .then((result) => {
-        console.log('API response:', result);
+    try {
+      const result = await callFn(...args).then(unwrap);
         setResp(result);
         setError(null);
-      })
-      .catch((err) => {
-        setError(err);
+    } catch (error) {
+        setError(error as any);
         setResp(undefined);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, args);
+    } finally {
+      setLoading(false);
+    }
+  }
 
-  return { data, loading, error };
+  return { data, loading, error, reload };
 }
 
-export async function getWebP(api: Api, image: ImageRef): Promise<string> {
+export async function getWebP(api: Api, image: ImageRef): Promise<Blob> {
   const resp = unwrap(await api.image_get_webp.query(image));
   const bytes = Uint8Array.from(resp.data); // Ensure the data is in the correct format
-  const blob = new Blob([bytes], { type: 'image/webp' });
-  return URL.createObjectURL(blob);
+  return new Blob([bytes], { type: 'image/webp' });
 }
 
-export function useWebP(api: Api, image: ImageRef | undefined): string | undefined {
-  const [url, setUrl] = useState<string>();
+export function useWebP(api: Api, image: ImageRef | undefined): { src?: string, blob?: Blob } {
+  const [blob, setBlob] = useState<Blob>();
+  const src = useMemo(() => blob ?  URL.createObjectURL(blob) : undefined, [blob]);
+
   useEffect(() => {
     if (image) {
-      getWebP(api, image).then(setUrl);
+      getWebP(api, image).then(setBlob);
     } else {
-      setUrl(undefined);
+      setBlob(undefined);
     }
   }, [api, image])
 
-  return url;
+  return { src, blob };
 }
 
 // export async function useSub(api: Api, )

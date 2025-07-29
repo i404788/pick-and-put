@@ -4,4 +4,4 @@ export type PickUpFrom = { "from": "feeder", feederId: number,
 /**
  * The `FeederParams` to use when picking up
  */
-paramsId: string | null, } | { "from": "place", x: number, y: number, z: number | null, };
+paramsId: string | null, } | { "from": "place", x: number, y: number, z: number | null, rotation: number | null, };
