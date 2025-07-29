@@ -18,8 +18,9 @@ pub struct RouteCtx {}
 pub fn get_router() -> qubit::Router<RouteCtx> {
   qubit::Router::new()
     // Head routes
-    .handler(head::routes::head_move_to_wait)
     .handler(head::routes::head_get_position)
+    .handler(head::routes::head_move_to_wait)
+    .handler(head::routes::head_move_to_feeder_wait)
     .handler(head::routes::head_subscribe_position)
     // Nozzle routes
     .handler(nozzle::routes::nozzle_action)
