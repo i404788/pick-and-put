@@ -11,12 +11,8 @@ pub async fn head_move_to_wait(_ctx: RouteCtx, args: HeadMoveTo) -> crate::Resul
 }
 
 #[handler(mutation)]
-pub async fn head_move_to_feeder_wait(
-  _ctx: RouteCtx,
-  feeder_id: u8,
-  align: Align,
-) -> crate::Result<()> {
-  move_and_wait(HeadMoveTo::new_feeder(feeder_id, align)).await
+pub async fn find_feeder_xy(_ctx: RouteCtx, feeder_id: u8) -> crate::Result<(f32, f32)> {
+  offsets::feeder_location(feeder_id)
 }
 
 #[handler(subscription)]

@@ -39,16 +39,6 @@ impl HeadMoveTo {
     }
   }
 
-  pub fn new_feeder(feeder_id: u8, align: Align) -> Self {
-    let (x, y) = offsets::feeder_location(feeder_id).unwrap();
-    Self {
-      x,
-      y,
-      align,
-      ..Default::default()
-    }
-  }
-
   pub fn new_nozzle(x: f32, y: f32, nozzle: u8) -> Self {
     Self {
       x,

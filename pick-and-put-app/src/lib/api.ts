@@ -86,5 +86,31 @@ export function useWebP(api: Api, image: ImageRef | undefined): { src?: string, 
   return { src, blob };
 }
 
+
+interface UseFnReturn<A extends unknown[], R> {
+  result: R | undefined;
+  running: boolean;
+  run(...args: A): Promise<R>;
+}
+
+
+export function useFn<R, A extends unknown[]>(fn: (...args: A) => Promise<R>): UseFnReturn<A, R> {
+  const [loading, setLoading] = useState<boolean>(false);
+  const [result, setResult] = useState<R | undefined>(undefined);
+
+  async function run(...args: A): Promise<R> {
+    try {
+      setLoading(true);
+      const res = await fn(...args);
+      setResult(res);
+      return res;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return { running: loading, result, run };
+}
+
 // export async function useSub(api: Api, )
 

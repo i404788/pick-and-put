@@ -1,0 +1,56 @@
+import { Checkbox, Slider } from "antd";
+import { useState } from "react";
+import type { CameraSide, CaptureArgs as Type } from "@/bindings";
+
+export function useCaptureArgs(
+	side?: CameraSide,
+): [Type, (args: Type) => void] {
+	const [args, setArgs] = useState<Type>({
+		side: side ?? "Back",
+		brightness_prec: 0.5,
+		flash_inner: true,
+		flash_middle: true,
+		flash_outer: true,
+	});
+
+	return [args, setArgs];
+}
+
+export function CaptureArgsController(props: {
+	args: Type;
+	onChange: (args: Type) => void;
+}) {
+	const { args, onChange } = props;
+
+	return (
+		<div className="grid gap-2">
+			<Slider
+				min={1}
+				max={100}
+				value={args.brightness_prec ? args.brightness_prec * 100 : 50}
+				onChange={(value) =>
+					onChange({ ...args, brightness_prec: value / 100 })
+				}
+			/>
+
+			<Checkbox
+				value={args.flash_inner}
+				onChange={(e) => onChange({ ...args, flash_inner: e.target.checked })}
+			>
+				Inner flash
+			</Checkbox>
+			<Checkbox
+				value={args.flash_middle}
+				onChange={(e) => onChange({ ...args, flash_middle: e.target.checked })}
+			>
+				Middle flash
+			</Checkbox>
+			<Checkbox
+				value={args.flash_outer}
+				onChange={(e) => onChange({ ...args, flash_outer: e.target.checked })}
+			>
+				Outer flash
+			</Checkbox>
+		</div>
+	);
+}
