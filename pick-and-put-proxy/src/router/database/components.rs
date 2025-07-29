@@ -12,7 +12,7 @@ pub struct Component {
   pub description: Option<String>,
   pub value: Option<String>,
 
-  pub feeder_param_id: Option<u32>,
+  pub feeder_param_id: Option<uuid::Uuid>,
   pub kicad_footprint: Option<String>,
 
   /// This is the ID of the feeder that this component is expected to be in.
@@ -33,7 +33,7 @@ impl DatabaseEntry for Component {
     self.id = id;
   }
 
-  fn image_refs<'a>(&'a mut self) -> Vec<&'a mut ImageRef> {
+  fn image_refs(&mut self) -> Vec<&mut ImageRef> {
     self.image.iter_mut().collect()
   }
 }
