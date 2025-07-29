@@ -20,7 +20,7 @@ pub fn get_udp_socket<'a>(port: u16) -> &'a Arc<SimpleUdp> {
     .unwrap()
 }
 
-pub struct SimpleUdp(UdpSocket);
+pub struct SimpleUdp(pub UdpSocket);
 
 impl SimpleUdp {
   const UDP_TIMEOUT: Duration = Duration::from_millis(50);

@@ -9,8 +9,11 @@ pub mod routes {
 
 use std::{sync::Arc, time::Duration};
 
-use log::{debug, warn};
-use tokio::{select, time::sleep};
+use log::{debug, error, warn};
+use tokio::{
+  select,
+  time::{sleep, timeout},
+};
 
 use crate::{
   PacketBuilder, PnpError, ensure, seq,
@@ -97,18 +100,24 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
   udp_data.drain();
   udp_cmd.drain();
 
-  match __capture_impl(args, udp_cmd, udp_data).await {
-    Ok(resp) => Ok(resp),
-    Err(e) => {
+  match timeout(Duration::from_secs(5), __capture(args, udp_cmd, udp_data)).await {
+    Ok(Ok(resp)) => Ok(resp),
+    Ok(Err(e)) => {
       log::error!("Camera {:?} errored: {e}", args.side);
       log::info!("Resetting camera");
       udp_cmd.send_recv(udp_addr, &get_reset_cmd(seq())).await?;
       Err(e)
     }
+    Err(_) => {
+      log::error!("Camera {:?} timed out", args.side);
+      log::info!("Resetting camera");
+      udp_cmd.send_recv(udp_addr, &get_reset_cmd(seq())).await?;
+      Err(PnpError::MachineError("Timed out".to_string()))
+    }
   }
 }
 
-async fn __capture_impl(
+async fn __capture(
   args: &CaptureArgs,
   udp_cmd: &Arc<SimpleUdp>,
   udp_data: &Arc<SimpleUdp>,
@@ -142,80 +151,36 @@ async fn __capture_impl(
 
   let mut image_raw: Box<[[u8; 960]; 960]> = Box::new([[0u8; 960]; 960]);
 
-  // sleep(Duration::from_millis(100)).await; // Wait for camera to reset
-  // ensure!(
-  //   buff == [0x1, 0x1, 0x0, 0x1, 0x0, 0x0],
-  //   "Expected reset response, got: {buff:?}"
-  // );
-
   let capture_command = get_capture_cmd(seq(), args, image_size);
   udp_cmd.send_to(&udp_addr, &capture_command).await?;
 
   let mut state = CameraFlow::RequestedCapture;
+
+  let mut cursor = 0;
   loop {
-    let mut buff_cmd = [0u8; 6]; // max size of command response
     let mut buff_data = [0u8; 960 + 4]; // max size of image + 4 bytes for header
 
-    select! {
-      out = udp_data.recv_buff_no_timeout(&mut buff_data) => {
-        let size = out?;
-        let buff = &buff_data[..size];
+    let size = udp_data.recv_buff_no_timeout(&mut buff_data).await?;
+    let buff = &buff_data[..size];
 
-        if size == image_size + 4 {
-          let cursor = u16::from_le_bytes(buff[2..4].try_into()?) as usize;
-          image_raw[cursor][0..image_size].copy_from_slice(&buff[4..]);
-        } else if buff[0..6] == [0x01, 0x00, 0x00, 0x01, 0x00, 0x00] {
-          break;
-        } else if buff[0..6] == [0x01, 0x01, 0x00, 0x01, 0x00, 0x00] {
-          if state != CameraFlow::RequestedData {
-            let id = seq();
-            let receive_cmd = get_receive_cmd(id);
-            udp_cmd.send_to(&udp_addr, &receive_cmd).await?;
-            state = CameraFlow::RequestedData;
-          }
-        } else {
-          return Err(PnpError::MachineError(format!(
-            "Received unexpected data packet: {buff:?}"
-          )));
-        }
-      },
-
-      out = udp_cmd.recv_buff_no_timeout(&mut buff_cmd) => {
-        let size = out?;
-        let buff = &buff_cmd[..size];
-
-        match Neoden5CameraRecv::try_from(buff)? {
-          Neoden5CameraRecv::Capturing => {
-            debug!("Camera is capturing on side: {side:?}");
-          }
-
-          Neoden5CameraRecv::Ready if state == CameraFlow::RequestedCapture => {
-            debug!("Requested data from camera");
-            let id = seq();
-            let receive_cmd = get_receive_cmd(id);
-            udp_cmd.send_to(&udp_addr, &receive_cmd).await?;
-            state = CameraFlow::RequestedData;
-          }
-
-          Neoden5CameraRecv::Ready if state == CameraFlow::RequestedData => {
-            debug!("Data is ready from camera");
-            state = CameraFlow::ReceivingData;
-          }
-
-          Neoden5CameraRecv::Ready => {
-            warn!("Received unexpected ready packet in state: {state:?}");
-          }
-          _else => {
-            warn!("Received packet: {_else:?} in state: {state:?}");
-          }
-        }
-      },
-
-      _ = sleep(Duration::from_secs(3)) => {
-        warn!("Timeout while waiting for camera response");
-        return Err(PnpError::MachineError("Camera response timeout".to_string()));
+    if size == image_size + 4 {
+      image_raw[cursor][0..image_size].copy_from_slice(&buff[4..]);
+      cursor += 1;
+    } else if buff[0..6] == [0x01, 0x00, 0x00, 0x01, 0x00, 0x00] {
+      break;
+    } else if buff[0..6] == [0x01, 0x01, 0x00, 0x01, 0x00, 0x00] {
+      if state != CameraFlow::RequestedData {
+        let id = seq();
+        let receive_cmd = get_receive_cmd(id);
+        udp_cmd.send_to(&udp_addr, &receive_cmd).await?;
+        state = CameraFlow::RequestedData;
       }
-    };
+    } else {
+      error!("Received unexpected data packet: {buff:?}");
+      return Err(PnpError::MachineError(format!(
+        "Received unexpected data packet: {buff:?}"
+      )));
+    }
   }
 
   Ok(CapturedImage {

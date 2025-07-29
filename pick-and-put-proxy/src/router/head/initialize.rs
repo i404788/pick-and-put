@@ -24,7 +24,7 @@ pub async fn initialize() -> crate::Result<()> {
 
   let pos = super::get_position().await?;
   dbg!(pos);
-  if pos.current_x > 10.0 && pos.current_y > 100.0 {
+  if pos.current_x > 10.0 || pos.current_y > 100.0 {
     info!("Movement already initialized.");
     return Ok(());
   }

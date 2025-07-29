@@ -19,7 +19,7 @@ pub const CAMERA_LEFT_OFFSET_X: f32 = -137.642;
 pub const CAMERA_RIGHT_OFFSET_X: f32 = 100.348;
 
 const FEEDER_BACK_POS: (f32, f32) = (-88.0, 513.0);
-const FEEDER_FRONT_POS: (f32, f32) = (-88.0, 7.5);
+const FEEDER_FRONT_POS: (f32, f32) = (-88.0, 10.0);
 const FEEDER_OFFSET: f32 = 21.0;
 
 pub fn feeder_location(feeder_id: u8) -> crate::Result<(f32, f32)> {
@@ -32,6 +32,6 @@ pub fn feeder_location(feeder_id: u8) -> crate::Result<(f32, f32)> {
     _ => unreachable!(),
   };
 
-  let offset_x = x - FEEDER_OFFSET * (feeder_id - 1) as f32;
+  let offset_x = x + FEEDER_OFFSET * (feeder_id - 1) as f32;
   Ok((offset_x, y))
 }
