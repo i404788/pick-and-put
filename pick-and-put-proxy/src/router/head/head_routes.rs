@@ -10,6 +10,15 @@ pub async fn head_move_to_wait(_ctx: RouteCtx, args: HeadMoveTo) -> crate::Resul
   move_and_wait(args).await
 }
 
+#[handler(mutation)]
+pub async fn head_move_to_feeder_wait(
+  _ctx: RouteCtx,
+  feeder_id: u8,
+  align: Align,
+) -> crate::Result<()> {
+  move_and_wait(HeadMoveTo::new_feeder(feeder_id, align)).await
+}
+
 #[handler(subscription)]
 pub async fn head_subscribe_position(_ctx: RouteCtx) -> impl Stream<Item = HeadPosition> {
   POSITION.subscribe().await

@@ -1,3 +1,5 @@
+use crate::router::head::offsets;
+
 #[qubit::ts]
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum Align {
@@ -33,6 +35,16 @@ impl HeadMoveTo {
       x,
       y,
       align: Align::Center,
+      ..Default::default()
+    }
+  }
+
+  pub fn new_feeder(feeder_id: u8, align: Align) -> Self {
+    let (x, y) = offsets::feeder_location(feeder_id).unwrap();
+    Self {
+      x,
+      y,
+      align,
       ..Default::default()
     }
   }
