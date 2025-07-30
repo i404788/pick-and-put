@@ -18,6 +18,8 @@ pub struct RouteCtx {}
 
 pub fn get_router() -> qubit::Router<RouteCtx> {
   qubit::Router::new()
+    // Position routes
+    .handler(position::routes::position_of)
     // Head routes
     .handler(head::routes::head_get_position)
     .handler(head::routes::head_move_to_wait)

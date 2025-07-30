@@ -1,3 +1,5 @@
+#[qubit_macros::ts]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum Position {
   Feeder(u8),
   CameraBack,
@@ -16,7 +18,7 @@ impl Position {
 
   const WASTE: (f32, f32) = (300.0, 450.0);
 
-  pub fn into_xy(&self) -> crate::Result<(f32, f32)> {
+  pub fn into_xy(self) -> crate::Result<(f32, f32)> {
     let result = match self {
       Position::Feeder(feeder_id) => {
         let (start_x, y) = match feeder_id {
@@ -43,10 +45,9 @@ impl Position {
   }
 }
 
-impl TryFrom<&Position> for (f32, f32) {
-  type Error = crate::PnpError;
-
-  fn try_from(value: &Position) -> crate::Result<Self> {
-    value.into_xy()
+pub mod routes {
+  #[qubit_macros::handler(query)]
+  pub fn position_of(_ctx: crate::RouteCtx, pos: super::Position) -> crate::Result<(f32, f32)> {
+    pos.into_xy()
   }
 }
