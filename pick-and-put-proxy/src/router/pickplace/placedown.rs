@@ -1,9 +1,10 @@
-use crate::router::{head, nozzle};
+use crate::router::{head, nozzle, position::Position};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[qubit::ts]
 pub enum PlacedownTo {
   Place { x: f32, y: f32, z: Option<i16> },
+  Waste,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -20,6 +21,10 @@ impl PlacedownTo {
     let z = nozzle::NozzleMoveTo::DOWN_POS;
     match *self {
       Self::Place { x, y, z: given_z } => Ok((x, y, given_z.unwrap_or(z))),
+      PlacedownTo::Waste => {
+        let (x, y) = Position::Wastebasket.into_xy()?;
+        Ok((x, y, z))
+      }
     }
   }
 }
