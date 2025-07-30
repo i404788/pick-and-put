@@ -8,7 +8,8 @@ pub mod routes {
 
 use std::{collections::BTreeMap, time::Duration};
 
-use tokio::time::sleep;
+use log::{debug, warn};
+use tokio::time::{Instant, sleep};
 
 use crate::{
   PacketBuilder, ensure, router::nozzle::nozzles_memory::set_memory, seq, udp::get_udp_socket,
@@ -132,6 +133,7 @@ pub async fn get_status() -> crate::Result<NozzleStatus> {
 
   let cmd = [seq(), 0x01, 0x0, 0x0, 0x0];
   let resp = socket.send_recv(ADDR, &cmd).await?;
+  socket.drain();
 
   nozzle_status_from_bytes(&resp)
 }
@@ -139,15 +141,22 @@ pub async fn get_status() -> crate::Result<NozzleStatus> {
 pub async fn move_to_wait(args: &NozzleMoveTo) -> crate::Result<NozzleStatus> {
   move_to(args).await?;
 
+  let started = Instant::now();
   loop {
     let pos = get_status().await?;
     let nozzle = pos.get_nozzle(args.id);
 
+    debug!("Waiting {} -> {}", nozzle.actual, args.position);
     if nozzle.actual >= args.position - 10 && nozzle.actual <= args.position + 10 {
       break Ok(pos);
     }
 
-    sleep(Duration::from_millis(300)).await;
+    if started.elapsed() > Duration::from_secs(3) {
+      warn!("Nozzle waiting timed out");
+      break Ok(pos);
+    }
+
+    sleep(Duration::from_millis(100)).await;
   }
 }
 

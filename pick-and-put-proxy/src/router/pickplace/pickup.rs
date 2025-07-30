@@ -5,11 +5,7 @@ use crate::router::{
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[qubit::ts(
-  tag = "from",
-  rename_all = "camelCase",
-  rename_all_fields = "camelCase"
-)]
+#[qubit::ts(tag = "from", rename_all_fields = "camelCase")]
 pub enum PickUpFrom {
   Feeder {
     feeder_id: u8,

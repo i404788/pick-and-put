@@ -21,7 +21,7 @@ impl DatabaseEntry for AttachedNozzle {
     self.id = id;
   }
 
-  fn image_refs<'a>(&'a mut self) -> Vec<&'a mut ImageRef> {
+  fn image_refs(&mut self) -> Vec<&mut ImageRef> {
     vec![&mut self.image]
   }
 }

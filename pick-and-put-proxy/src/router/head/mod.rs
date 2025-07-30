@@ -1,3 +1,4 @@
+mod head_memory;
 mod head_move_to;
 mod head_routes;
 mod initialize;
@@ -14,7 +15,7 @@ pub use offsets::feeder_location;
 use std::{fmt::Display, time::Duration};
 
 use log::{debug, warn};
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep};
 
 use crate::{PacketBuilder, Subscribable, ensure, seq, udp::get_udp_socket};
 
@@ -76,23 +77,21 @@ pub async fn move_to(args: HeadMoveTo) -> crate::Result<()> {
     align,
   } = args;
 
-  {
-    use super::nozzle::{NozzleMoveTo, get_nozzle_ids_down, move_to_wait};
-
-    debug!("Checking for nozzles down");
-    for nz_id in get_nozzle_ids_down() {
-      warn!("Moving {nz_id} up before moving");
-      move_to_wait(&NozzleMoveTo::up(nz_id)).await?;
-    }
-  }
-
   let udp = get_udp_socket(PORT);
 
   let x = get_aligned_x(x, &align)?;
-  ensure!(ARG, y >= 0.0, "Y must be non-negative");
-  ensure!(ARG, y <= 525.0, "Y must be no more than 525.0");
-  ensure!(ARG, x >= 0.0, "X must be non-negative");
-  ensure!(ARG, x <= 615.0, "X must be no more than 615.0");
+
+  ensure!(ARG, y >= 0.0, "Y must be non-negative (got: {y})");
+  ensure!(ARG, y <= 525.0, "Y must be no more than 525.0 (got {y})");
+  ensure!(ARG, x >= 0.0, "X must be non-negative (got: {x})");
+  ensure!(ARG, x <= 615.0, "X must be no more than 615.0 (got {x})");
+
+  if head_memory::is_there(x, y) {
+    return Ok(());
+  }
+
+  head_memory::set_memory(x, y);
+  assert_nozzles_up().await?;
 
   let cmd = get_move_cmd(seq(), x, y, speed, acceleration);
 
@@ -105,6 +104,22 @@ pub async fn move_to(args: HeadMoveTo) -> crate::Result<()> {
 
   let pos = parse_move_resp(&buff[..size])?;
   send_forget!(pos);
+
+  Ok(())
+}
+
+async fn assert_nozzles_up() -> crate::Result<()> {
+  use super::nozzle::{NozzleMoveTo, get_nozzle_ids_down, move_to};
+
+  let nozzles = get_nozzle_ids_down();
+  if !nozzles.is_empty() {
+    for nz_id in nozzles {
+      warn!("Moving {nz_id} up before moving");
+      move_to(&NozzleMoveTo::up(nz_id)).await?;
+    }
+
+    sleep(Duration::from_millis(50)).await;
+  }
 
   Ok(())
 }
@@ -139,6 +154,7 @@ async fn wait_until_still() -> crate::Result<HeadPosition> {
   let mut last_y = msg.current_y;
   dbg!("Moving start", last_x, last_y);
 
+  let started = Instant::now();
   loop {
     sleep(Duration::from_millis(200)).await;
     let msg = get_position().await?;

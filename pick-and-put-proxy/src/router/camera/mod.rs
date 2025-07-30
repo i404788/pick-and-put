@@ -21,8 +21,8 @@ pub use camera_capture::*;
 pub use capture_nozzles::*;
 pub use captured_image::*;
 
-pub const FRONT_CAM_POS: (f32, f32) = (300.0, 14.0);
-pub const BACK_CAM_POS: (f32, f32) = (300.0, 515.0);
+pub const FRONT_CAM_POS: (f32, f32) = (319.0, 8.0);
+pub const BACK_CAM_POS: (f32, f32) = (320.5, 515.5);
 
 #[derive(Debug)]
 enum Neoden5CameraRecv {
@@ -104,7 +104,7 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
       udp_data.drain();
       udp_cmd.drain();
 
-      match timeout(TIMEOUT, __capture(&args, udp_cmd, udp_data)).await {
+      match timeout(TIMEOUT, __capture(&args, udp_cmd, udp_data, &udp_addr)).await {
         Ok(Ok(resp)) => {
           // Keeping it clean.
           udp_data.drain();
@@ -120,7 +120,7 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
         }
         Err(_) => {
           log::error!("Camera {:?} timed out. Retrying ({tries}/3)", args.side);
-          udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
+          // udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
           sleep(Duration::from_millis(100)).await;
           continue;
         }
@@ -140,26 +140,13 @@ async fn __capture(
   args: &CaptureArgs,
   udp_cmd: &Arc<SimpleUdp>,
   udp_data: &Arc<SimpleUdp>,
+  udp_addr: &str,
 ) -> crate::Result<CapturedImage> {
   let side = args.side;
 
   let image_size = match side {
     CameraSide::Left | CameraSide::Right => 480usize,
     CameraSide::Front | CameraSide::Back => 960usize,
-  };
-
-  let port_cmd = match side {
-    CameraSide::Left => 8040,
-    CameraSide::Right => 8041,
-    CameraSide::Front => 8042,
-    CameraSide::Back => 8043,
-  };
-
-  let udp_addr = match side {
-    CameraSide::Left => format!("192.168.1.40:{port_cmd}"),
-    CameraSide::Right => format!("192.168.1.41:{port_cmd}"),
-    CameraSide::Front => format!("192.168.1.42:{port_cmd}"),
-    CameraSide::Back => format!("192.168.1.43:{port_cmd}"),
   };
 
   ensure!(
@@ -171,6 +158,7 @@ async fn __capture(
   let mut image_raw: Box<[[u8; 960]; 960]> = Box::new([[0u8; 960]; 960]);
 
   let capture_command = get_capture_cmd(seq(), args, image_size);
+  debug!("Sending to {udp_addr}");
   udp_cmd.send_to(&udp_addr, &capture_command).await?;
 
   let mut state = CameraFlow::RequestedCapture;

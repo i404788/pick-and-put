@@ -48,10 +48,12 @@ pub async fn initialize() -> crate::Result<()> {
     let resp = find_fiducial_zero(image.try_into()?)?;
 
     if let Some(resp) = &resp
-      && resp.x.abs() < 0.1
-      && resp.y.abs() < 0.1
+      && resp.x.abs() < 0.05
+      && resp.y.abs() < 0.05
     {
       info!("Found fiducial at {expected_x}; {expected_y}");
+      info!("  with accuracy {}; {}", resp.x, resp.y);
+
       break;
     }
 
