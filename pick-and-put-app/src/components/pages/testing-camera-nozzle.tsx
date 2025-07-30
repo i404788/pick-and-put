@@ -1,8 +1,9 @@
 "use client";
-import { CameraSide } from "@/bindings";
-import { Api, getWebP, unwrap } from "@/lib/api";
 import { Button, Card, Image, Radio } from "antd";
 import { useState } from "react";
+import { CrossedImage } from "@/app/feeder-params/[paramId]/configure/page";
+import { CameraSide } from "@/bindings";
+import { Api, getWebP, unwrap } from "@/lib/api";
 
 export function TestingCameraNozzle({ api }: { api: Api }) {
 	const [nozzleId, $nozzleId] = useState(1);
@@ -21,7 +22,8 @@ export function TestingCameraNozzle({ api }: { api: Api }) {
 					flash_outer: true,
 				})
 				.then(unwrap)
-				.then((img) => getWebP(api, img));
+				.then((img) => getWebP(api, img))
+				.then(URL.createObjectURL);
 
 			$url(image);
 		} finally {
@@ -60,14 +62,9 @@ export function TestingCameraNozzle({ api }: { api: Api }) {
 					Capture
 				</Button>
 
-				{url && (
-					<Image
-						key={url}
-						src={url}
-						alt={`Captured nozzle ${nozzleId}`}
-						className="aspect-square bg-red-100 flex-1 object-contain"
-					/>
-				)}
+				<div className="aspect-square bg-red-100 flex-1 object-contain">
+					<CrossedImage key={url} src={url} />
+				</div>
 			</div>
 		</Card>
 	);

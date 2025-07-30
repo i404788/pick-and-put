@@ -1,15 +1,15 @@
-import { build_client, http } from '@qubit-rs/client';
+import { build_client, ws } from '@qubit-rs/client';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import type { QubitServer as Api, ImageRef, PnpError } from '@/bindings';
 import { ApiContext } from '@/components/layouts/context-provider';
 
 export type { QubitServer as Api } from '@/bindings';
 
-const API_URL = 'http://192.168.3.168:9944/rpc'; // Update this URL as needed
+const API_URL = 'ws://192.168.3.168:9944/rpc'; // Update this URL as needed
 
 
 export function create_api(): Api {
-  return build_client<Api>(http(API_URL));
+  return build_client<Api>(ws(API_URL));
 }
 
 export function unwrap<P>(req: { Ok : P } | { Err : PnpError }): P {

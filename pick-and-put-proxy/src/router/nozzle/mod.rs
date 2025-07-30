@@ -285,7 +285,7 @@ fn get_nozzle_to_cmd(args: &NozzleMoveTo) -> [u8; 35] {
   out.push(0x06);
   out.extend(&(args.id as u64).to_le_bytes());
 
-  out.extend(&(args.speed.unwrap_or(100) as u64).to_le_bytes());
+  out.extend(&(args.speed.unwrap_or(100).clamp(0, 100) as u64).to_le_bytes());
   // Possibly speed?
   out.extend(&0u64.to_le_bytes());
   // Padding maybe?

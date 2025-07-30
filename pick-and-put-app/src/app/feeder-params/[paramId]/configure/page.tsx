@@ -21,6 +21,7 @@ import {
 	useCaptureArgs,
 } from "@/components/capture-args";
 import { getWebP, unwrap, useApiContext, useFn } from "@/lib/api";
+import { assert } from "@/lib/assert";
 
 interface Initial {
 	x: number;
@@ -31,19 +32,6 @@ const RATO = 0.0258;
 function fromPxToMm(px: number): number {
 	return px * RATO;
 }
-function debounce(func, wait, immediate) {
-	var timeout;
-	return function () {
-		var context = this,
-			args = arguments;
-		clearTimeout(timeout);
-		if (immediate && !timeout) func.apply(context, args);
-		timeout = setTimeout(function () {
-			timeout = null;
-			if (!immediate) func.apply(context, args);
-		}, wait);
-	};
-}
 
 export default function ConfigureParamPage() {
 	const id = useParams().paramId as string;
@@ -51,8 +39,9 @@ export default function ConfigureParamPage() {
 	const api = useApiContext();
 
 	const [params, $params] = useState<FeederParams>(null!);
-	const [feederId, $feederId] = useState<number>(1);
-	const [testNozzle, $testNozzle] = useState<number>();
+
+	const [feederId, $feederId] = useState<number>(null!);
+	const [nozzleId, $nozzleId] = useState<number>();
 
 	const {
 		result: initial,
@@ -68,10 +57,16 @@ export default function ConfigureParamPage() {
 	});
 
 	useEffect(() => {
+		if (feederId) {
+			getInitial();
+		}
+	}, [feederId]);
+
+	useEffect(() => {
 		if (initial) {
 			void capture();
 		}
-	}, [initial]);
+	}, [initial, params?.offsetX, params?.offsetY]);
 
 	const [captureArgs, $captureArgs] = useCaptureArgs();
 	const {
@@ -98,7 +93,7 @@ export default function ConfigureParamPage() {
 	});
 
 	const { run: moveNozzle, running: movingNozzle } = useFn(async () => {
-		if (!testNozzle) return;
+		if (!nozzleId) return;
 		if (!initial) throw new Error("Initial position not set");
 
 		const x = initial.x + (params.offsetX ?? 0);
@@ -106,18 +101,18 @@ export default function ConfigureParamPage() {
 		const z = 6 + (params.offsetZ ?? 0);
 
 		await api.head_move_to_wait
-			.mutate({ x, y, align: { Nozzle: testNozzle } })
+			.mutate({ x, y, align: { Nozzle: nozzleId } })
 			.then(unwrap);
 
 		console.log("Moving nozzle to", z);
 		await api.nozzle_move_to
-			.mutate({ id: testNozzle, position: z })
+			.mutate({ id: nozzleId, position: z, speed: 25 })
 			.then(unwrap);
 	});
 
-	useEffect(() => void moveNozzle(), [testNozzle, params]);
+	useEffect(() => void moveNozzle(), [nozzleId, params]);
 
-	function registerOffset(x: number, y: number) {
+	function addOffset(x: number, y: number) {
 		if (!initial) return;
 
 		const offsetX = (params.offsetX ?? 0) + x;
@@ -128,13 +123,21 @@ export default function ConfigureParamPage() {
 			offsetX,
 			offsetY,
 		}));
-
-		capture();
 	}
 
 	const { run: save, running: saving } = useFn(async () => {
 		await api.db_feeder_params_put.mutate(params).then(unwrap);
 		msg.success("Feeder parameters saved successfully.");
+	});
+
+	const { run: test, running: testing } = useFn(async () => {
+		assert(nozzleId, "Nozzle ID is required for testing");
+
+		await api.pickup.mutate(nozzleId, {
+			from: "feeder",
+			paramsId: params.id,
+			feederId,
+		});
 	});
 
 	if (!initial)
@@ -148,10 +151,7 @@ export default function ConfigureParamPage() {
 
 					<Select
 						loading={gettingInitialXY}
-						onChange={(value) => {
-							$feederId(value);
-							getInitial();
-						}}
+						onChange={(value) => $feederId(value)}
 						style={{ width: "100%" }}
 						placeholder="Select a feeder"
 						options={[...Array(64).keys()].map((i) => ({
@@ -174,7 +174,7 @@ export default function ConfigureParamPage() {
 						<CrossedImage
 							src={imageSrc}
 							loading={capturing}
-							onClick={registerOffset}
+							onClick={addOffset}
 						/>
 					}
 				>
@@ -186,13 +186,26 @@ export default function ConfigureParamPage() {
 							icon={<CameraFilled />}
 							className="px-6!"
 						/>
+
+						<Button
+							disabled={!nozzleId}
+							loading={saving || testing}
+							className="flex-1"
+							onClick={async () => {
+								await save();
+								await test();
+							}}
+						>
+							Save & Test
+						</Button>
+
 						<Button
 							onClick={save}
 							loading={saving}
 							type="primary"
 							className="flex-1"
 						>
-							Save Parameters
+							Save
 						</Button>
 					</div>
 				</Card>
@@ -203,9 +216,26 @@ export default function ConfigureParamPage() {
 				<Card>
 					<Descriptions
 						title="Head position offsets"
+						extra={
+							<Button
+								type="link"
+								onClick={() =>
+									$params({
+										...params,
+										offsetX: 0,
+										offsetY: 0,
+									})
+								}
+							>
+								Reset
+							</Button>
+						}
+						column={2}
 						items={[
-							{ label: "X", children: params.offsetX ?? 0 },
-							{ label: "Y", children: params.offsetY ?? 0 },
+							{ label: "Offset X", children: params.offsetX ?? 0 },
+							{ label: "Offset Y", children: params.offsetY ?? 0 },
+							{ label: "current X", children: initial.x ?? 0 },
+							{ label: "current Y", children: initial.y ?? 0 },
 						]}
 					/>
 				</Card>
@@ -214,12 +244,12 @@ export default function ConfigureParamPage() {
 						title="Nozzle heights offsets"
 						extra={
 							<Select
-								value={testNozzle}
+								value={nozzleId}
 								className="w-[164px]"
 								allowClear
 								placeholder="Test on nozzle"
 								loading={movingNozzle}
-								onChange={(e) => $testNozzle(e)}
+								onChange={(e) => $nozzleId(e)}
 								options={Array.from({ length: 8 }, (_, i) => ({
 									label: `Nozzle ${i + 1}`,
 									value: i + 1,
@@ -235,7 +265,7 @@ export default function ConfigureParamPage() {
 									<InputNumber
 										size="small"
 										value={params.offsetZ ?? 0}
-										min={-100}
+										min={-600}
 										max={2000}
 										step={20}
 										onChange={(val) =>
@@ -280,8 +310,8 @@ export function CrossedImage(props: {
 				}}
 			/>
 
-			<div className="bg-[var(--primary)] h-0.5 w-full absolute top-1/2 left-0"></div>
-			<div className="bg-[var(--primary)] w-0.5 h-full absolute left-1/2 top-0"></div>
+			<div className="bg-[var(--primary)] h-0.5 w-full absolute top-1/2 left-0 pointer-events-none"></div>
+			<div className="bg-[var(--primary)] w-0.5 h-full absolute left-1/2 top-0 pointer-events-none"></div>
 		</div>
 	);
 }

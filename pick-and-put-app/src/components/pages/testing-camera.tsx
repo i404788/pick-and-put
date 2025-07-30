@@ -1,9 +1,9 @@
 "use client";
-import { CameraSide, CaptureArgs } from "@/bindings";
-import { Api, getWebP, unwrap } from "@/lib/api";
-import { Button, Card, Checkbox, Image, Radio } from "antd";
-import InternalPreviewGroup from "antd/es/image/PreviewGroup";
-import { useState } from "react";
+import { Button, Card, Checkbox, Radio } from "antd";
+import { useEffect, useState } from "react";
+import { CrossedImage } from "@/app/feeder-params/[paramId]/configure/page";
+import type { CameraSide, CaptureArgs } from "@/bindings";
+import { type Api, getWebP, unwrap } from "@/lib/api";
 
 export function TestingCamera({ api }: { api: Api }) {
 	const sides = [
@@ -15,6 +15,7 @@ export function TestingCamera({ api }: { api: Api }) {
 
 	const [images, $images] = useState<string[]>();
 	const [loading, $loading] = useState(false);
+	const [contineus, $contineus] = useState(false);
 
 	const [args, $args] = useState<CaptureArgs>({
 		side: "Back",
@@ -23,16 +24,45 @@ export function TestingCamera({ api }: { api: Api }) {
 		flash_outer: true,
 	});
 
+	useEffect(() => {
+		if (typeof window === "undefined") {
+			return;
+		}
+		const fn = (e) => {
+			if (e.key === "C") {
+				e.preventDefault();
+				e.stopPropagation();
+				capture();
+			}
+		};
+
+		window.addEventListener("keydown", fn);
+		return () => {
+			window.removeEventListener("keydown", fn);
+		};
+	}, [args, api]);
+
 	async function capture() {
 		try {
 			$loading(true);
 			const resp = unwrap(await api.camera_capture.query(args));
-			const url = await getWebP(api, resp);
+			const url = await getWebP(api, resp).then(URL.createObjectURL);
 			$images([url]);
 		} finally {
 			$loading(false);
 		}
 	}
+
+	useEffect(() => {
+		const int = setInterval(() => {
+			if (contineus) {
+				capture();
+			}
+		}, 1000);
+
+		return () => clearInterval(int);
+	}, [contineus]);
+
 	async function captureAll() {
 		try {
 			$loading(true);
@@ -40,7 +70,7 @@ export function TestingCamera({ api }: { api: Api }) {
 			const images = await Promise.all(
 				Object.values(refs)
 					.filter((img) => !!img)
-					.map((img) => getWebP(api, img)),
+					.map((img) => getWebP(api, img).then(URL.createObjectURL)),
 			);
 
 			$images(images);
@@ -89,14 +119,23 @@ export function TestingCamera({ api }: { api: Api }) {
 					Flash inner
 				</Checkbox>
 
-				<Button
-					type="primary"
-					className="w-full"
-					onClick={capture}
-					loading={loading}
-				>
-					Capture image
-				</Button>
+				<div className="flex gap-2 items-center">
+					<Button
+						type="primary"
+						className="flex-1"
+						onClick={capture}
+						loading={loading}
+					>
+						Capture image
+					</Button>
+
+					<Checkbox
+						checked={contineus}
+						onChange={(e) => $contineus(e.target.checked)}
+					>
+						Continuous
+					</Checkbox>
+				</div>
 
 				<Button
 					type="primary"
@@ -109,7 +148,12 @@ export function TestingCamera({ api }: { api: Api }) {
 				</Button>
 
 				<div className="flex justify-center gap-1">
-					<InternalPreviewGroup>
+					{images?.map((url, index) => (
+						<CrossedImage src={url} key={index} />
+					))}
+					{/* <CrossedImage src={url} /> */}
+
+					{/* <InternalPreviewGroup>
 						{images?.map((url, index) => (
 							<Image
 								key={url}
@@ -118,7 +162,7 @@ export function TestingCamera({ api }: { api: Api }) {
 								className="aspect-square bg-red-100 flex-1 object-contain"
 							/>
 						))}
-					</InternalPreviewGroup>
+					</InternalPreviewGroup> */}
 				</div>
 			</div>
 		</Card>

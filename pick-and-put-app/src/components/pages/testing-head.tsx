@@ -1,21 +1,30 @@
 "use client";
-import { HeadMoveTo, HeadPosition } from "@/bindings";
-import { Api, unwrap } from "@/lib/api";
 import { AimOutlined, CameraFilled } from "@ant-design/icons";
 import { Button, Card, InputNumber, Radio } from "antd";
 import { useEffect, useState } from "react";
+import { Align, HeadMoveTo, HeadPosition } from "@/bindings";
+import { Api, unwrap } from "@/lib/api";
 
-type Align = "center" | "camleft" | "camright" | number;
+type InnerAlign = Align | number;
 export function TestingHead({ api }: { api: Api }) {
 	const [args, $args] = useState<HeadMoveTo>({
-		align: "Center",
+		align: null!, // Not used!
 		x: 0,
 		y: 0,
 	});
 
+	const [align, $align] = useState<InnerAlign>("Center");
 	const [pos, $pos] = useState<HeadPosition>();
 
-	const [align, $align] = useState<Align>("center");
+	useEffect(
+		() =>
+			api.head_subscribe_position.subscribe({
+				on_data(data) {
+					$pos(data);
+				},
+			}),
+		[api],
+	);
 
 	// ws.useEffect((msg) => {
 	// 	if (msg.type !== "HeadPosition") return;
@@ -38,28 +47,43 @@ export function TestingHead({ api }: { api: Api }) {
 			.then(unwrap)
 			.then((pos) => {
 				$pos(pos);
-				$args({ ...args, x: pos.current_x, y: pos.current_y });
+				$args({
+					...args,
+					x: pos.current_x,
+					y: pos.current_y,
+				});
 			});
 	}, [api]);
 
 	async function move() {
-		await api.head_move_to_wait.mutate(args).then(unwrap);
+		const alignValue = typeof align === "number" ? { Nozzle: align } : align;
+
+		await api.head_move_to_wait
+			.mutate({ ...args, align: alignValue })
+			.then(unwrap);
 	}
 
 	return (
 		<Card title="Head">
-			<div className="grid gap-2">
+			<div
+				className="grid gap-2"
+				onKeyDown={(e) => {
+					if (e.key === "Enter") {
+						move();
+					}
+				}}
+			>
 				<Radio.Group
 					block
 					size="small"
 					value={align}
 					optionType="button"
 					buttonStyle="solid"
-					onChange={(nozzle) => $align(nozzle.target.value)}
+					onChange={(e) => $align(e.target.value)}
 					options={[
 						{
 							label: <CameraFilled />,
-							value: "camleft",
+							value: "CamLeft",
 						},
 						...Array.from({ length: 4 }, (_, i) => ({
 							label: i + 1,
@@ -67,7 +91,7 @@ export function TestingHead({ api }: { api: Api }) {
 						})),
 						{
 							label: <AimOutlined />,
-							value: "center",
+							value: "Center",
 						},
 						...Array.from({ length: 4 }, (_, i) => ({
 							label: i + 5,
@@ -75,7 +99,7 @@ export function TestingHead({ api }: { api: Api }) {
 						})),
 						{
 							label: <CameraFilled />,
-							value: "camright",
+							value: "CamRight",
 						},
 					]}
 				/>
