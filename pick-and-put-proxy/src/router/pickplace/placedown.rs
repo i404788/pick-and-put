@@ -1,7 +1,7 @@
 use crate::router::{head, nozzle};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[qubit::ts(tag = "to", rename_all_fields = "camelCase")]
+#[qubit::ts(tag = "from", content = "params", rename_all_fields = "camelCase")]
 pub enum PlacedownTo {
   Place { x: f32, y: f32, z: Option<i16> },
 }
