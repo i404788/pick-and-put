@@ -4,14 +4,16 @@ use std::time::Duration;
 use tokio::time::sleep;
 
 use crate::PnpError;
+use crate::router::position::Position;
 
 use super::super::{camera, head, nozzle};
-use super::{BACK_CAM_POS, CameraSide, CaptureArgs, CapturedImage, FRONT_CAM_POS};
+use super::{CameraSide, CaptureArgs, CapturedImage};
 
 pub async fn capture_nozzle(nozzle_id: u8, args: CaptureArgs) -> crate::Result<CapturedImage> {
   let (cam_x, cam_y) = match args.side {
-    CameraSide::Back => BACK_CAM_POS,
-    CameraSide::Front => FRONT_CAM_POS,
+    CameraSide::Back => Position::CameraBack.into_xy()?,
+    CameraSide::Front => Position::CameraFront.into_xy()?,
+
     side => {
       return Err(PnpError::BadRequest(format!(
         "Invalid {side:?} must be back/front"
@@ -34,8 +36,9 @@ pub async fn capture_nozzle(nozzle_id: u8, args: CaptureArgs) -> crate::Result<C
 
 pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8, CapturedImage>> {
   let (cam_x, cam_y) = match args.side {
-    CameraSide::Back => BACK_CAM_POS,
-    CameraSide::Front => FRONT_CAM_POS,
+    CameraSide::Back => Position::CameraBack.into_xy()?,
+    CameraSide::Front => Position::CameraFront.into_xy()?,
+
     side => {
       return Err(PnpError::BadRequest(format!(
         "Invalid {side:?} must be back/front"

@@ -2,6 +2,7 @@ use crate::router::{
   database::{self, DatabaseEntryDb},
   head,
   nozzle::{self, NozzleMoveTo},
+  position::Position,
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -29,7 +30,7 @@ impl PickUpFrom {
         feeder_id,
         params_id: None,
       } => {
-        let (x, y) = head::feeder_location(feeder_id)?;
+        let (x, y) = Position::Feeder(feeder_id).into_xy()?;
 
         Ok((x, y, def_z, 0.0))
       }
@@ -39,7 +40,7 @@ impl PickUpFrom {
         params_id: Some(params_id),
       } => {
         let params = database::feeder_params::FeederParams::db_get(&params_id)?;
-        let (x, y) = head::feeder_location(feeder_id)?;
+        let (x, y) = Position::Feeder(feeder_id).into_xy()?;
 
         Ok((
           x + params.offset_x.unwrap_or(0.0),

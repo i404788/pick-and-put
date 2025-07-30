@@ -6,6 +6,7 @@ mod head;
 mod images;
 mod nozzle;
 mod pickplace;
+mod position;
 
 pub use head::initialize as head_initialize;
 pub use images::image_clean_temp;
@@ -18,7 +19,6 @@ pub struct RouteCtx {}
 pub fn get_router() -> qubit::Router<RouteCtx> {
   qubit::Router::new()
     // Head routes
-    .handler(head::routes::find_feeder_xy)
     .handler(head::routes::head_get_position)
     .handler(head::routes::head_move_to_wait)
     .handler(head::routes::head_subscribe_position)

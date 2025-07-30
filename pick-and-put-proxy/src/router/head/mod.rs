@@ -10,7 +10,6 @@ pub mod routes {
 
 pub use head_move_to::*;
 pub use initialize::initialize;
-pub use offsets::feeder_location;
 
 use std::{fmt::Display, time::Duration};
 
@@ -113,13 +112,17 @@ async fn assert_nozzles_up() -> crate::Result<()> {
 
   let nozzles = get_nozzle_ids_down();
   if !nozzles.is_empty() {
-    for nz_id in nozzles {
-      warn!("Moving {nz_id} up before moving");
-      move_to(&NozzleMoveTo::up(nz_id)).await?;
-    }
-
-    sleep(Duration::from_millis(50)).await;
+    warn!("!! Nozzles down {nozzles:#?} !!");
   }
+
+  // if !nozzles.is_empty() {
+  for nz_id in 1..=8 {
+    // warn!("Moving {nz_id} up before moving");
+    move_to(&NozzleMoveTo::up(nz_id)).await?;
+  }
+
+  sleep(Duration::from_millis(50)).await;
+  // }
 
   Ok(())
 }
@@ -154,7 +157,7 @@ async fn wait_until_still() -> crate::Result<HeadPosition> {
   let mut last_y = msg.current_y;
   dbg!("Moving start", last_x, last_y);
 
-  let started = Instant::now();
+  // let started = Instant::now();
   loop {
     sleep(Duration::from_millis(200)).await;
     let msg = get_position().await?;

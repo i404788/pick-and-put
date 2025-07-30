@@ -121,10 +121,10 @@ pub async fn action(id: u8, cmd: &NozzleAction) -> crate::Result<NozzleStatus> {
 pub async fn move_to(args: &NozzleMoveTo) -> crate::Result<NozzleStatus> {
   let socket = get_udp_socket(PORT);
 
+  set_memory(args.id, args.position < 1900);
   let cmd = get_nozzle_to_cmd(args);
   let resp = socket.send_recv(ADDR, &cmd).await?;
 
-  set_memory(args.id, args.position < 1800);
   nozzle_status_from_bytes(&resp)
 }
 
@@ -175,11 +175,12 @@ pub async fn rotate(args: &NozzleRotate) -> crate::Result<NozzleStatus> {
   );
 
   let cmd = {
-    let mut out = PacketBuilder::<35>::new();
+    let mut out = PacketBuilder::<29>::new();
     out.push_seq();
     out.push(0x06);
 
-    out.extend(&args.id.to_le_bytes());
+    let id = (8 + args.id) as u64;
+    out.extend(&id.to_le_bytes());
 
     // WHAT are these?
     out.extend(&203u64.to_le_bytes());

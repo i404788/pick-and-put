@@ -21,9 +21,6 @@ pub use camera_capture::*;
 pub use capture_nozzles::*;
 pub use captured_image::*;
 
-pub const FRONT_CAM_POS: (f32, f32) = (319.0, 8.0);
-pub const BACK_CAM_POS: (f32, f32) = (320.5, 515.5);
-
 #[derive(Debug)]
 enum Neoden5CameraRecv {
   Ready,
