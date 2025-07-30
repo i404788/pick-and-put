@@ -13,7 +13,7 @@ pub use offsets::feeder_location;
 
 use std::{fmt::Display, time::Duration};
 
-use log::debug;
+use log::{debug, warn};
 use tokio::time::sleep;
 
 use crate::{PacketBuilder, Subscribable, ensure, seq, udp::get_udp_socket};
@@ -75,6 +75,16 @@ pub async fn move_to(args: HeadMoveTo) -> crate::Result<()> {
     y,
     align,
   } = args;
+
+  {
+    use super::nozzle::{NozzleMoveTo, get_nozzle_ids_down, move_to_wait};
+
+    debug!("Checking for nozzles down");
+    for nz_id in get_nozzle_ids_down() {
+      warn!("Moving {nz_id} up before moving");
+      move_to_wait(&NozzleMoveTo::up(nz_id)).await?;
+    }
+  }
 
   let udp = get_udp_socket(PORT);
 

@@ -36,8 +36,8 @@ impl SimpleUdp {
 
   pub fn drain(&self) {
     let mut buf = [0u8; 128];
-    while let Ok(size) = self.0.try_recv(&mut buf) {
-      log::debug!("Drained {size} bytes")
+    while let Ok((size, addr)) = self.0.try_recv_from(&mut buf) {
+      log::debug!("Drained {size} bytes from {addr}")
     }
   }
 

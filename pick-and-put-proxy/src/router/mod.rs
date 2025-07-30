@@ -47,10 +47,10 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     .handler(database::components::routes::db_component_put)
     .handler(database::components::routes::db_component_remove)
     // Database routes for nozzles
-    .handler(database::nozzles::routes::db_nozzle_get)
-    .handler(database::nozzles::routes::db_nozzle_list_ids)
-    .handler(database::nozzles::routes::db_nozzle_put)
-    .handler(database::nozzles::routes::db_nozzle_remove)
+    .handler(database::attached_nozzles::routes::db_attached_nozzle_get)
+    .handler(database::attached_nozzles::routes::db_attached_nozzle_list_ids)
+    .handler(database::attached_nozzles::routes::db_attached_nozzle_put)
+    .handler(database::attached_nozzles::routes::db_attached_nozzle_remove)
     // Database routes for feeder params
     .handler(database::feeder_params::routes::db_feeder_params_get)
     .handler(database::feeder_params::routes::db_feeder_params_list_ids)

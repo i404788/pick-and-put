@@ -1,9 +1,9 @@
 use crate::router::images::{ImageRef, image_persist, image_remove};
 
+pub mod attached_nozzles;
 pub mod components;
 pub mod feeder_params;
 pub mod file;
-pub mod nozzles;
 pub mod program;
 
 pub trait DatabaseEntry: serde::de::DeserializeOwned + serde::Serialize {

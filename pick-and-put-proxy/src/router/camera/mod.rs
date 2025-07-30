@@ -9,11 +9,8 @@ pub mod routes {
 
 use std::{sync::Arc, time::Duration};
 
-use log::{debug, error, warn};
-use tokio::{
-  select,
-  time::{sleep, timeout},
-};
+use log::{debug, error};
+use tokio::time::{sleep, timeout};
 
 use crate::{
   PacketBuilder, PnpError, ensure, seq,
@@ -58,7 +55,6 @@ impl TryFrom<&[u8]> for Neoden5CameraRecv {
 enum CameraFlow {
   RequestedCapture,
   RequestedData,
-  ReceivingData,
 }
 
 /// Goes through the flow of capturing an image from the camera.
@@ -97,24 +93,47 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
   let udp_cmd = get_udp_socket(port_cmd); // Mostly for sending
   let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
 
-  udp_data.drain();
-  udp_cmd.drain();
+  let args = *args;
 
-  match timeout(Duration::from_secs(5), __capture(args, udp_cmd, udp_data)).await {
-    Ok(Ok(resp)) => Ok(resp),
-    Ok(Err(e)) => {
-      log::error!("Camera {:?} errored: {e}", args.side);
-      log::info!("Resetting camera");
-      udp_cmd.send_recv(udp_addr, &get_reset_cmd(seq())).await?;
-      Err(e)
+  const TIMEOUT: Duration = Duration::from_millis(300);
+  tokio::task::spawn(async move {
+    let mut tries = 0;
+    while tries <= 3 {
+      tries += 1;
+
+      udp_data.drain();
+      udp_cmd.drain();
+
+      match timeout(TIMEOUT, __capture(&args, udp_cmd, udp_data)).await {
+        Ok(Ok(resp)) => {
+          // Keeping it clean.
+          udp_data.drain();
+          udp_cmd.drain();
+
+          return Ok(resp);
+        }
+        Ok(Err(e)) => {
+          log::error!("Camera {:?} errored: {e}", args.side);
+          log::info!("Resetting camera");
+          udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
+          return Err(e);
+        }
+        Err(_) => {
+          log::error!("Camera {:?} timed out. Retrying ({tries}/3)", args.side);
+          udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
+          sleep(Duration::from_millis(100)).await;
+          continue;
+        }
+      }
     }
-    Err(_) => {
-      log::error!("Camera {:?} timed out", args.side);
-      log::info!("Resetting camera");
-      udp_cmd.send_recv(udp_addr, &get_reset_cmd(seq())).await?;
-      Err(PnpError::MachineError("Timed out".to_string()))
-    }
-  }
+
+    Err(PnpError::MachineError("Timed out".to_string()))
+  })
+  .await
+  .map_err(|e| {
+    log::error!("Camera task panicked: {e}");
+    PnpError::MachineError("Camera task panicked".to_string())
+  })?
 }
 
 async fn __capture(
@@ -167,6 +186,7 @@ async fn __capture(
       image_raw[cursor][0..image_size].copy_from_slice(&buff[4..]);
       cursor += 1;
     } else if buff[0..6] == [0x01, 0x00, 0x00, 0x01, 0x00, 0x00] {
+      debug!("End of image received");
       break;
     } else if buff[0..6] == [0x01, 0x01, 0x00, 0x01, 0x00, 0x00] {
       if state != CameraFlow::RequestedData {

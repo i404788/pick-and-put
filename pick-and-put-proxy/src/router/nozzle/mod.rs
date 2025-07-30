@@ -1,5 +1,6 @@
 mod nozzle_routes;
 mod nozzle_status;
+mod nozzles_memory;
 
 pub mod routes {
   pub use super::nozzle_routes::*;
@@ -9,12 +10,16 @@ use std::{collections::BTreeMap, time::Duration};
 
 use tokio::time::sleep;
 
-use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
+use crate::{
+  PacketBuilder, ensure, router::nozzle::nozzles_memory::set_memory, seq, udp::get_udp_socket,
+};
 
 pub use nozzle_status::*;
+pub use nozzles_memory::get_nozzle_ids_down;
 
 const PORT: u16 = 8031;
 const ADDR: &str = "192.168.1.31:8031";
+const NOZZLE_COUNT: u8 = 8;
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[qubit::ts]
@@ -118,6 +123,7 @@ pub async fn move_to(args: &NozzleMoveTo) -> crate::Result<NozzleStatus> {
   let cmd = get_nozzle_to_cmd(args);
   let resp = socket.send_recv(ADDR, &cmd).await?;
 
+  set_memory(args.id, args.position < 1800);
   nozzle_status_from_bytes(&resp)
 }
 
@@ -148,7 +154,7 @@ pub async fn move_to_wait(args: &NozzleMoveTo) -> crate::Result<NozzleStatus> {
 pub async fn rotate(args: &NozzleRotate) -> crate::Result<NozzleStatus> {
   ensure!(
     ARG,
-    (1..=8).contains(&args.id),
+    (1..=NOZZLE_COUNT).contains(&args.id),
     "Nozzle ID must be 1-8, got: {}",
     args.id
   );
@@ -206,7 +212,7 @@ async fn get_nozzle_buf(id: u8, action: &NozzleAction) -> crate::Result<Vec<u8>>
 
   ensure!(
     ARG,
-    (1..=8u8).contains(&id),
+    (1..=NOZZLE_COUNT).contains(&id),
     "Nozzle ID must be 1-8, got: {id}"
   );
 

@@ -24,15 +24,20 @@ impl TryFrom<GrayImage> for ImageWebp {
   type Error = PnpError;
 
   fn try_from(captured: GrayImage) -> Result<Self, PnpError> {
+    use image::imageops::FilterType;
+
     let mut bytes: Vec<u8> = Vec::new();
     let mut cursor = std::io::Cursor::new(&mut bytes);
 
-    captured
+    let size = captured.width() / 2;
+
+    DynamicImage::from(captured)
+      .resize(size, size, FilterType::Nearest)
       .write_to(&mut cursor, image::ImageFormat::WebP)
       .map_err(|e| PnpError::ImageConversion(format!("GrayImage into WebP: {e}")))?;
 
     Ok(Self {
-      size: captured.width() as usize,
+      size: size as usize,
       data: bytes,
     })
   }

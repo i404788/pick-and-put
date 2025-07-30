@@ -4,14 +4,14 @@ use crate::router::{database::DatabaseEntry, images::ImageRef};
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
-pub struct Nozzle {
+pub struct AttachedNozzle {
   pub id: uuid::Uuid,
   pub name: String,
   pub image: ImageRef,
 }
 
-impl DatabaseEntry for Nozzle {
-  const PARTITION: &'static str = "nozzles";
+impl DatabaseEntry for AttachedNozzle {
+  const PARTITION: &'static str = "attached_nozzles";
 
   fn get_id(&self) -> uuid::Uuid {
     self.id
@@ -26,4 +26,4 @@ impl DatabaseEntry for Nozzle {
   }
 }
 
-make_routes!(Nozzle);
+make_routes!(AttachedNozzle);
