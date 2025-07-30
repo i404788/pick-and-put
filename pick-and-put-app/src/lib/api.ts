@@ -1,6 +1,7 @@
 import { build_client, http } from '@qubit-rs/client';
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import type { QubitServer as Api, ImageRef, PnpError } from '@/bindings';
+import { ApiContext } from '@/components/layouts/context-provider';
 
 export type { QubitServer as Api } from '@/bindings';
 
@@ -28,6 +29,10 @@ interface UseApiReturn<P> {
   loading: boolean;
   error: PnpError | null;
   reload: () => Promise<void>;
+}
+
+export function useApiContext(): Api {
+  return useContext(ApiContext);  
 }
 
 export function useApi<P, A extends unknown[]>(use: ApiAny<P, A>, ...args: A): UseApiReturn<P> {
@@ -77,6 +82,7 @@ export function useWebP(api: Api, image: ImageRef | undefined): { src?: string, 
 
   useEffect(() => {
     if (image) {
+      setBlob(undefined);
       getWebP(api, image).then(setBlob);
     } else {
       setBlob(undefined);

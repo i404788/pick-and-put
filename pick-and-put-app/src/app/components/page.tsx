@@ -17,7 +17,7 @@ import useMessage from "antd/es/message/useMessage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useContext, useState } from "react";
-import { Component } from "@/bindings";
+import type { Component } from "@/bindings";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { type Api, unwrap, useApi } from "@/lib/api";
 
@@ -114,7 +114,11 @@ function ComponentItem(props: {
 	);
 
 	return (
-		<List.Item key={item.id} actions={actions}>
+		<List.Item
+			key={item.id}
+			actions={actions}
+			onClick={() => router.push(`/components/${item.id}`)}
+		>
 			<List.Item.Meta title={item.name} description={item.description} />
 		</List.Item>
 	);

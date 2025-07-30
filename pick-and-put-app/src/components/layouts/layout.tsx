@@ -28,7 +28,9 @@ export default function RootLayout({
 					</Header>
 
 					<Content>
-						<div className="mx-4 my-6 min-h-[90svh]">{children}</div>
+						<div className="mx-4 my-6 min-h-[90svh] grid justify-center items-start">
+							{children}
+						</div>
 					</Content>
 				</ErrorCatcher>
 			</Layout>
