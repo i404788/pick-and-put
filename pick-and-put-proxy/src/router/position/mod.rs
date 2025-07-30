@@ -16,7 +16,7 @@ impl Position {
   const CAM_FRONT: (f32, f32) = (319.0, 8.0);
   const CAM_BACK: (f32, f32) = (320.5, 515.5);
 
-  const WASTE: (f32, f32) = (300.0, 450.0);
+  const WASTE: (f32, f32) = (350.0, 400.0);
 
   pub fn into_xy(self) -> crate::Result<(f32, f32)> {
     let result = match self {

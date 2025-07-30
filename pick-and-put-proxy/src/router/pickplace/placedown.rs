@@ -35,9 +35,9 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
 
   head::move_and_wait(head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
 
-  nozzle::move_to(&nozzle::NozzleMoveTo::to(nzid, z)).await?;
+  nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, z)).await?;
   nozzle::action(nzid, &nozzle::NozzleAction::SuckStop).await?;
-  nozzle::move_to(&nozzle::NozzleMoveTo::up(nzid)).await?;
+  nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;
 
   Ok(())
 }

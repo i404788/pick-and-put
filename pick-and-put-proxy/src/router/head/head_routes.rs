@@ -10,6 +10,11 @@ pub async fn head_move_to_wait(_ctx: RouteCtx, args: HeadMoveTo) -> crate::Resul
   move_and_wait(args).await
 }
 
+#[handler(mutation)]
+pub async fn head_initialize(_ctx: RouteCtx) -> crate::Result<()> {
+  initialize().await
+}
+
 #[handler(subscription)]
 pub async fn head_subscribe_position(_ctx: RouteCtx) -> impl Stream<Item = HeadPosition> {
   POSITION.subscribe().await
