@@ -42,7 +42,7 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
   info!("Searching for zero fiducial");
   loop {
     super::move_and_wait(HeadMoveTo::new_center(expected_x, expected_y)).await?;
-    let image = capture(&CaptureArgs::flash(CameraSide::Left)).await?;
+    let image = capture(CameraSide::Left, &CaptureArgs::flash()).await?;
 
     let resp = find_fiducial_zero(image.try_into()?)?;
 

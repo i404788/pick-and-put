@@ -66,15 +66,15 @@ enum CameraFlow {
 ///
 /// Image received
 ///
-pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
-  let port_cmd = match args.side {
+pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<CapturedImage> {
+  let port_cmd = match side {
     CameraSide::Left => 8040,
     CameraSide::Right => 8041,
     CameraSide::Front => 8042,
     CameraSide::Back => 8043,
   };
 
-  let udp_addr = match args.side {
+  let udp_addr = match side {
     CameraSide::Left => format!("192.168.1.40:{port_cmd}"),
     CameraSide::Right => format!("192.168.1.41:{port_cmd}"),
     CameraSide::Front => format!("192.168.1.42:{port_cmd}"),
@@ -91,7 +91,6 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
   let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
 
   let args = *args;
-
   const TIMEOUT: Duration = Duration::from_millis(300);
   tokio::task::spawn(async move {
     let mut tries = 0;
@@ -101,7 +100,12 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
       udp_data.drain();
       udp_cmd.drain();
 
-      match timeout(TIMEOUT, __capture(&args, udp_cmd, udp_data, &udp_addr)).await {
+      match timeout(
+        TIMEOUT,
+        __capture(side, &args, udp_cmd, udp_data, &udp_addr),
+      )
+      .await
+      {
         Ok(Ok(resp)) => {
           // Keeping it clean.
           udp_data.drain();
@@ -110,7 +114,7 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
           return Ok(resp);
         }
         Ok(Err(e)) => {
-          log::error!("Camera {:?} errored: {e}", args.side);
+          log::error!("Camera {:?} errored: {e}", side);
           log::info!("Resetting camera");
           udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
           if tries >= 3 {
@@ -120,7 +124,7 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
           continue;
         }
         Err(_) => {
-          log::error!("Camera {:?} timed out. Retrying ({tries}/3)", args.side);
+          log::error!("Camera {:?} timed out. Retrying ({tries}/3)", side);
           // udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
           sleep(Duration::from_millis(100)).await;
           continue;
@@ -138,13 +142,12 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
 }
 
 async fn __capture(
+  side: CameraSide,
   args: &CaptureArgs,
   udp_cmd: &Arc<SimpleUdp>,
   udp_data: &Arc<SimpleUdp>,
   udp_addr: &str,
 ) -> crate::Result<CapturedImage> {
-  let side = args.side;
-
   let image_size = match side {
     CameraSide::Left | CameraSide::Right => 480usize,
     CameraSide::Front | CameraSide::Back => 960usize,
@@ -158,7 +161,7 @@ async fn __capture(
 
   let mut image_raw: Box<[[u8; 960]; 960]> = Box::new([[0u8; 960]; 960]);
 
-  let capture_command = get_capture_cmd(seq(), args, image_size);
+  let capture_command = get_capture_cmd(seq(), side, args, image_size);
   debug!("Sending to {udp_addr}");
   udp_cmd.send_to(&udp_addr, &capture_command).await?;
 
@@ -210,11 +213,11 @@ fn get_receive_cmd(id: u8) -> [u8; 7] {
   ]
 }
 
-fn get_capture_cmd(id: u8, args: &CaptureArgs, image_size: usize) -> [u8; 25] {
+fn get_capture_cmd(id: u8, side: CameraSide, args: &CaptureArgs, image_size: usize) -> [u8; 25] {
   // Left/Right brightness [0-15] (max >=340?)
   // Back/Front brightness [50-800] (max 908)
   //  given the weird cut-off I'm thinking it may be failing due to current usage rather than firmware
-  let brightness = match args.side {
+  let brightness = match side {
     CameraSide::Left | CameraSide::Right => 15.0 * args.brightness().abs(),
     CameraSide::Front | CameraSide::Back => 850.0 * args.brightness().abs(),
   };

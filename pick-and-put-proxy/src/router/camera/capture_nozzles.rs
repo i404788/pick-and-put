@@ -9,8 +9,12 @@ use crate::router::position::Position;
 use super::super::{camera, head, nozzle};
 use super::{CameraSide, CaptureArgs, CapturedImage};
 
-pub async fn capture_nozzle(nozzle_id: u8, args: CaptureArgs) -> crate::Result<CapturedImage> {
-  let (cam_x, cam_y) = match args.side {
+pub async fn capture_nozzle(
+  nozzle_id: u8,
+  side: CameraSide,
+  args: CaptureArgs,
+) -> crate::Result<CapturedImage> {
+  let (cam_x, cam_y) = match side {
     CameraSide::Back => Position::CameraBack.into_xy()?,
     CameraSide::Front => Position::CameraFront.into_xy()?,
 
@@ -28,14 +32,17 @@ pub async fn capture_nozzle(nozzle_id: u8, args: CaptureArgs) -> crate::Result<C
 
   sleep(Duration::from_millis(60)).await;
 
-  let image = camera::capture(&args).await;
+  let image = camera::capture(side, &args).await;
   nozzle::move_to(&nozzle::NozzleMoveTo::up(nozzle_id)).await?;
 
   image
 }
 
-pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8, CapturedImage>> {
-  let (cam_x, cam_y) = match args.side {
+pub async fn capture_all_nozzles(
+  side: CameraSide,
+  args: CaptureArgs,
+) -> crate::Result<BTreeMap<u8, CapturedImage>> {
+  let (cam_x, cam_y) = match side {
     CameraSide::Back => Position::CameraBack.into_xy()?,
     CameraSide::Front => Position::CameraFront.into_xy()?,
 
@@ -62,7 +69,7 @@ pub async fn capture_all_nozzles(args: CaptureArgs) -> crate::Result<BTreeMap<u8
     };
 
     sleep(Duration::from_millis(60)).await;
-    images[i as usize] = camera::capture(&args).await;
+    images[i as usize] = camera::capture(side, &args).await;
     nozzle::move_to(&nozzle::NozzleMoveTo::up(id)).await?;
   }
 
