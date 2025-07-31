@@ -16,15 +16,14 @@ use crate::{
 
 use super::{ADDR, PORT};
 
-pub async fn initialize() -> crate::Result<()> {
+pub async fn initialize(force: bool) -> crate::Result<()> {
   let udp = get_udp_socket(PORT);
 
   let _buff = udp.send_recv(ADDR, &[seq(), 0x64]).await?;
   udp.send_recv(ADDR, &[seq(), 0x07, 0, 1, 0, 0]).await?;
 
   let pos = super::get_position().await?;
-  dbg!(pos);
-  if pos.current_x > 10.0 || pos.current_y > 100.0 {
+  if !force && (pos.current_x > 10.0 || pos.current_y > 100.0) {
     info!("Movement already initialized.");
     return Ok(());
   }

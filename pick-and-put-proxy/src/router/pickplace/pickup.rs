@@ -1,6 +1,6 @@
 use crate::router::{
   database::{self, DatabaseEntryDb},
-  feeder, head,
+  head,
   nozzle::{self, NozzleMoveTo},
   position::Position,
 };
@@ -72,18 +72,10 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
 
   head::move_and_wait(head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
 
-  if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
-    feeder::feeder_action(feeder_id, feeder::FeederAction::Open).await?;
-  }
-
   nozzle::rotate(&nozzle::NozzleRotate::new(nzid, rotation)).await?;
   nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, z)).await?;
   nozzle::action(nzid, &nozzle::NozzleAction::SuckStart).await?;
   nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;
-
-  if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
-    feeder::feeder_action(feeder_id, feeder::FeederAction::Close).await?;
-  }
 
   Ok(())
 }

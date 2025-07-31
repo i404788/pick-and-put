@@ -37,7 +37,7 @@ async fn main() {
   pick_and_put_proxy::nozzle_initialize().await.unwrap();
 
   info!("Initializing head");
-  pick_and_put_proxy::head_initialize().await.unwrap();
+  pick_and_put_proxy::head_initialize(false).await.unwrap();
 
   info!("Cleaning images");
   pick_and_put_proxy::image_clean_temp().unwrap();

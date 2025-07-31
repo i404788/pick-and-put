@@ -12,7 +12,7 @@ pub async fn head_move_to_wait(_ctx: RouteCtx, args: HeadMoveTo) -> crate::Resul
 
 #[handler(mutation)]
 pub async fn head_initialize(_ctx: RouteCtx) -> crate::Result<()> {
-  initialize().await
+  initialize(true).await
 }
 
 #[handler(subscription)]

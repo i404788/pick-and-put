@@ -23,5 +23,5 @@ pub fn nozzle_offset_x(x: f32, nozzle_id: u8) -> crate::Result<f32> {
 }
 
 // The align offsets for the cameras as seen from the head center
-pub const CAMERA_LEFT_OFFSET_X: f32 = -118.142;
+pub const CAMERA_LEFT_OFFSET_X: f32 = -118.5;
 pub const CAMERA_RIGHT_OFFSET_X: f32 = 124.248;

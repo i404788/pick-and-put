@@ -113,7 +113,11 @@ pub async fn capture(args: &CaptureArgs) -> crate::Result<CapturedImage> {
           log::error!("Camera {:?} errored: {e}", args.side);
           log::info!("Resetting camera");
           udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
-          return Err(e);
+          if tries >= 3 {
+            return Err(e);
+          }
+
+          continue;
         }
         Err(_) => {
           log::error!("Camera {:?} timed out. Retrying ({tries}/3)", args.side);
@@ -172,6 +176,10 @@ async fn __capture(
       cursor += 1;
     } else if buff[0..6] == [0x01, 0x00, 0x00, 0x01, 0x00, 0x00] {
       debug!("End of image received");
+      ensure!(
+        cursor == image_size,
+        "Camera sent end but not all frames received ({cursor} != {image_size})"
+      );
       break;
     } else if buff[0..6] == [0x01, 0x01, 0x00, 0x01, 0x00, 0x00] {
       if state != CameraFlow::RequestedData {

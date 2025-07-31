@@ -1,3 +1,7 @@
+use std::time::Duration;
+
+use tokio::time::sleep;
+
 use crate::router::{head, nozzle, position::Position};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -35,9 +39,14 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
 
   head::move_and_wait(head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
 
-  nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, z)).await?;
-  nozzle::action(nzid, &nozzle::NozzleAction::SuckStop).await?;
-  nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;
+  if matches!(args.to, PlacedownTo::Waste) {
+    nozzle::action(nzid, &nozzle::NozzleAction::Blow).await?;
+  } else {
+    nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, z)).await?;
+    nozzle::action(nzid, &nozzle::NozzleAction::SuckStop).await?;
+    sleep(Duration::from_millis(100)).await;
+    nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;
+  }
 
   Ok(())
 }
