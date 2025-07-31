@@ -21,8 +21,9 @@ pub enum PickUpFrom {
     rotation: Option<f32>,
   },
   Tray {
-    width: i32,
-    height: i32,
+    tray_id: uuid::Uuid,
+    start_x: f32,
+    start_y: f32,
   },
 }
 
@@ -38,7 +39,6 @@ impl PickUpFrom {
 
         Ok((x, y, def_z, 0.0))
       }
-
       PickUpFrom::Feeder {
         feeder_id,
         params_id: Some(params_id),
@@ -53,10 +53,15 @@ impl PickUpFrom {
           params.pickup_rotation.unwrap_or(0.0),
         ))
       }
-
       PickUpFrom::Place { x, y, z, rotation } => {
         Ok((x, y, z.unwrap_or(def_z), rotation.unwrap_or(0.0)))
       }
+
+      PickUpFrom::Tray {
+        tray_id,
+        start_x,
+        start_y,
+      } => todo!(),
     }
   }
 }
