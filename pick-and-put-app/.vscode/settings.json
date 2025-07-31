@@ -6,5 +6,8 @@
 		"source.biome": "always"
 		// "source.fixAll.ts": "always",
 		// "source.sortImports": "always"
+	},
+	"[typescript]": {
+		"editor.defaultFormatter": "biomejs.biome"
 	}
 }

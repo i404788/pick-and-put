@@ -13,11 +13,7 @@ pub struct NozzlesAlign {
 /// Result of aligning and scanning the component on a nozzle.
 /// Shows wether a `component` is present/found.
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[qubit::ts(
-  tag = "found",
-  rename_all = "camelCase",
-  rename_all_fields = "camelCase"
-)]
+#[qubit::ts]
 pub enum AlignedNozzle {
   Empty,
   Unknown,
