@@ -5,6 +5,7 @@ use crate::{make_routes, router::database::DatabaseEntry};
 #[qubit::ts(optional_fields)]
 pub struct Tray {
   pub id: uuid::Uuid,
+  pub name: String,
 
   /// Delta between slots in the tray.
   /// From a certain slot start position
