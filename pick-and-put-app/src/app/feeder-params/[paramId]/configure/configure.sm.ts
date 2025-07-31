@@ -420,11 +420,25 @@ export default setup({
     },
 
     saving: {
-      invoke: {
-        src: "saveParams",
-        input: ({ context }) => [context.api, context.params!],
-        onDone: "saved",
-      },
+      invoke: [
+        {
+          src: "feederAction",
+          input: ({ context }) => [context.api, context.feederId!, "Close"],
+        },
+        {
+          src: "nozzleAction",
+          input: ({ context }) => [context.api, context.nozzleId!, "SuckStop"],
+        },
+        {
+          src: "nozzleTo",
+          input: ({ context }) => [context.api, context.nozzleId!, "up"],
+        },
+        {
+          src: "saveParams",
+          input: ({ context }) => [context.api, context.params!],
+          onDone: "saved",
+        },
+      ],
     },
 
     saved: {

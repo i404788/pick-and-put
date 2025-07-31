@@ -9,8 +9,8 @@ pub struct GrayImageWasm(#[cfg_attr(feature = "wasm", wasm_bindgen(skip))] pub R
 
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
 impl GrayImageWasm {
-  #[cfg_attr(feature = "wasm", wasm_bindgen(constructor))]
-  pub fn new(mut webp_data: Vec<u8>) -> Self {
+  #[cfg_attr(feature = "wasm", wasm_bindgen(js_name = "fromWebp"))]
+  pub fn from_webp(mut webp_data: Vec<u8>) -> Self {
     let mut input = std::io::Cursor::new(&mut webp_data);
 
     let decoder = image::codecs::webp::WebPDecoder::new(&mut input).unwrap();
@@ -19,8 +19,8 @@ impl GrayImageWasm {
     Self(image.to_rgb8())
   }
 
-  #[cfg_attr(feature = "wasm", wasm_bindgen(js_name = "drawRect"))]
-  pub fn draw_rect(&mut self, rect: &AngledRect) {
+  #[cfg_attr(feature = "wasm", wasm_bindgen(js_name = "drawAngledRect"))]
+  pub fn draw_angled_rect(&mut self, rect: &AngledRect) {
     use imageproc::drawing::draw_hollow_polygon_mut;
 
     // Draw a hollow rectangle on the image

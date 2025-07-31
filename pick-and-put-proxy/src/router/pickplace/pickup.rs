@@ -20,6 +20,10 @@ pub enum PickUpFrom {
     z: Option<i16>,
     rotation: Option<f32>,
   },
+  Tray {
+    width: i32,
+    height: i32,
+  },
 }
 
 impl PickUpFrom {

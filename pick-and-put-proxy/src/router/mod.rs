@@ -60,6 +60,11 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     .handler(database::feeder_params::routes::db_feeder_params_list_ids)
     .handler(database::feeder_params::routes::db_feeder_params_put)
     .handler(database::feeder_params::routes::db_feeder_params_remove)
+    // Database routes for tray
+    .handler(database::tray::routes::db_tray_get)
+    .handler(database::tray::routes::db_tray_list_ids)
+    .handler(database::tray::routes::db_tray_put)
+    .handler(database::tray::routes::db_tray_remove)
     // Database routes for files
     .handler(database::file::routes::db_file_get)
     .handler(database::file::routes::db_file_list_ids)

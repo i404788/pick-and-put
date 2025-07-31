@@ -5,6 +5,7 @@ pub mod components;
 pub mod feeder_params;
 pub mod file;
 pub mod program;
+pub mod tray;
 
 pub trait DatabaseEntry: serde::de::DeserializeOwned + serde::Serialize {
   const PARTITION: &'static str;

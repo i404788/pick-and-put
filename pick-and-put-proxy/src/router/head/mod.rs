@@ -14,7 +14,7 @@ pub use initialize::initialize;
 use std::{fmt::Display, time::Duration};
 
 use log::{debug, warn};
-use tokio::time::{Instant, sleep};
+use tokio::time::sleep;
 
 use crate::{PacketBuilder, Subscribable, ensure, seq, udp::get_udp_socket};
 
