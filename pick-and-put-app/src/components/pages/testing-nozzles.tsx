@@ -1,7 +1,8 @@
 "use client";
-import { Button, Card, Radio } from "antd";
-import { useState } from "react";
-import { Api, unwrap } from "@/lib/api";
+import { Button, Card, Radio, Slider } from "antd";
+import { useEffect, useState } from "react";
+import { type Api, unwrap } from "@/lib/api";
+import { debounce } from "@/lib/debounce";
 
 export function TestingNozzles({ api }: { api: Api }) {
 	const [id, setNozzleId] = useState(1);
@@ -21,6 +22,15 @@ export function TestingNozzles({ api }: { api: Api }) {
 	function up() {
 		api.nozzle_move_to.mutate({ id, position: 2006 }).then(unwrap);
 	}
+
+	const [degrees, $degrees] = useState(0);
+	async function rotate() {
+		await api.nozzle_rotate.query({ id, degrees }).then(unwrap);
+	}
+	const run = debounce(rotate, 1000);
+	useEffect(() => {
+		run();
+	}, [degrees]);
 
 	return (
 		<Card title="Nozzles">
@@ -50,7 +60,12 @@ export function TestingNozzles({ api }: { api: Api }) {
 					<Button className="w-full" onMouseDown={up}>
 						Nozzle up
 					</Button>
+					<Button className="w-full" onMouseDown={rotate}>
+						Rotate
+					</Button>
 				</div>
+
+				<Slider max={360} min={0} value={degrees} onChange={$degrees} />
 			</div>
 		</Card>
 	);

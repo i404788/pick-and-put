@@ -13,14 +13,15 @@ import {
 	Spin,
 } from "antd";
 import useMessage from "antd/es/message/useMessage";
+import useModal from "antd/es/modal/useModal";
 import { useParams } from "next/navigation";
 import { MouseEvent, useEffect, useState } from "react";
-import { CameraSide, FeederParams } from "@/bindings";
+import { CameraSide, FeederParams, ImageRef } from "@/bindings";
 import {
 	CaptureArgsController,
 	useCaptureArgs,
 } from "@/components/capture-args";
-import { getWebP, unwrap, useApiContext, useFn } from "@/lib/api";
+import { getWebP, unwrap, useApiContext, useFn, useWebP } from "@/lib/api";
 import { assert } from "@/lib/assert";
 
 interface Initial {
@@ -51,7 +52,9 @@ export default function ConfigureParamPage() {
 		const params = await api.db_feeder_params_get.query(id).then(unwrap);
 		$params(params);
 
-		const [x, y] = await api.find_feeder_xy.mutate(feederId).then(unwrap);
+		const [x, y] = await api.position_of
+			.query({ Feeder: feederId })
+			.then(unwrap);
 
 		return { x, y };
 	});
@@ -69,11 +72,15 @@ export default function ConfigureParamPage() {
 	}, [initial, params?.offsetX, params?.offsetY]);
 
 	const [captureArgs, $captureArgs] = useCaptureArgs();
+	const [imageRef, $imageRef] = useState<ImageRef>()]
+	const { src: imageSrc} = useWebP(api, imageRef);
+
 	const {
 		run: capture,
-		result: imageSrc,
 		running: capturing,
 	} = useFn(async () => {
+		$imageRef(undefined);
+
 		const isCamLeft = feederId < 15 || (feederId > 33 && feederId < 51);
 		if (!initial) throw new Error("Initial position not set");
 
@@ -88,29 +95,28 @@ export default function ConfigureParamPage() {
 			.query({ ...captureArgs, side: isCamLeft ? "Left" : "Right" })
 			.then(unwrap);
 
-		const blob = await getWebP(api, ref);
-		return URL.createObjectURL(blob);
+		$imageRef(ref);
 	});
 
 	const { run: moveNozzle, running: movingNozzle } = useFn(async () => {
 		if (!nozzleId) return;
 		if (!initial) throw new Error("Initial position not set");
+		if (!feederOpen) throw new Error("Feeder must be open to move nozzle");
 
 		const x = initial.x + (params.offsetX ?? 0);
 		const y = initial.y + (params.offsetY ?? 0);
-		const z = 6 + (params.offsetZ ?? 0);
+		const z = (params.offsetZ ?? 0);
 
 		await api.head_move_to_wait
 			.mutate({ x, y, align: { Nozzle: nozzleId } })
 			.then(unwrap);
 
-		console.log("Moving nozzle to", z);
 		await api.nozzle_move_to
 			.mutate({ id: nozzleId, position: z, speed: 25 })
 			.then(unwrap);
 	});
 
-	useEffect(() => void moveNozzle(), [nozzleId, params]);
+	useEffect(() => void moveNozzle(), [nozzleId, params?.offsetZ]);
 
 	function addOffset(x: number, y: number) {
 		if (!initial) return;
@@ -133,12 +139,56 @@ export default function ConfigureParamPage() {
 	const { run: test, running: testing } = useFn(async () => {
 		assert(nozzleId, "Nozzle ID is required for testing");
 
-		await api.pickup.mutate(nozzleId, {
-			from: "feeder",
-			paramsId: params.id,
-			feederId,
-		});
+		await api.feeder_action.mutate(feederId, "Open");
+		await api.pickup
+			.mutate(nozzleId, {
+				Feeder: {
+					params_id: params.id,
+					feeder_id: feederId,
+				},
+			})
+			.then(unwrap);
+
+		// Move up
+		await api.nozzle_move_to
+			.mutate({ id: nozzleId, position: 2500 })
+			.then(unwrap);
+
+		await api.feeder_action.mutate(feederId, "Close");
+
+		await captureNozzle();
 	});
+
+	const [sucking, $sucking] = useState(false);
+	useEffect(() => {
+		if (!nozzleId) return;
+		if (sucking) {
+			api.nozzle_action.mutate(nozzleId, "SuckStart").then(unwrap);
+		} else {
+			api.nozzle_action.mutate(nozzleId, "SuckStop").then(unwrap);
+		}
+	}, [sucking]);
+
+	const [feederOpen, $feederOpen] = useState(false);
+	useEffect(() => {
+		if (feederOpen) {
+			api.feeder_action.mutate(feederId, "Open").then(unwrap);
+		} else {
+			api.feeder_action.mutate(feederId, "Close").then(unwrap);
+		}
+	}, [feederOpen]);
+
+	async function captureNozzle() {
+		if (!nozzleId) return;
+		$imageRef(undefined);
+
+		const ref = await api.camera_capture_nozzle.query(nozzleId, {
+			...captureArgs,
+			side: 'Back',
+		}).then(unwrap);
+
+		$imageRef(ref);
+	}
 
 	if (!initial)
 		return (
@@ -167,6 +217,7 @@ export default function ConfigureParamPage() {
 		<div className="grid grid-cols-[auto_1fr] gap-4">
 			<div className="w-[364px] aspect-square gap-2 flex flex-col">
 				{context}
+
 
 				<Card
 					loading={capturing}
@@ -238,6 +289,16 @@ export default function ConfigureParamPage() {
 							{ label: "current Y", children: initial.y ?? 0 },
 						]}
 					/>
+
+					<div className="mt-4">
+						<Button
+							onClick={() => $feederOpen(!feederOpen)}
+							variant={feederOpen ? "dashed" : "solid"}
+							color={feederOpen ? "danger" : "primary"}
+						>
+							{feederOpen ? "Close feeder" : "Open feeder"}
+						</Button>
+					</div>
 				</Card>
 				<Card>
 					<Descriptions
@@ -276,6 +337,42 @@ export default function ConfigureParamPage() {
 							},
 						]}
 					/>
+
+					{nozzleId && (
+						<div className="flex mt-4 gap-2">
+							<Button
+								onClick={() => $sucking(!sucking)}
+								variant={sucking ? "dashed" : "solid"}
+								color={sucking ? "danger" : "primary"}
+							>
+								{sucking ? "Stop sucking" : "Start sucking"}
+							</Button>
+
+							<Button
+								onClick={() =>
+									api.nozzle_move_to.mutate({ id: nozzleId, position: 2500 })
+								}
+							>
+								Nozzle up
+							</Button>
+
+							<Button onClick={() => moveNozzle()}>Nozzle down</Button>
+
+							<Button
+								onClick={() => api.placedown.mutate(nozzleId, "Waste")}
+								variant="solid"
+								color="danger"
+							>
+								Waste
+							</Button>
+							<Button
+								onClick={captureNozzle}
+								variant="solid"
+							>
+								Capture component
+							</Button>
+						</div>
+					)}
 				</Card>
 			</div>
 		</div>
