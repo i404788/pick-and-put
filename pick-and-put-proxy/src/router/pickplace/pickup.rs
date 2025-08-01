@@ -1,3 +1,5 @@
+#![allow(non_snake_case)]
+
 use crate::router::{
   database::{self, DatabaseEntryDb},
   head,
@@ -21,9 +23,10 @@ pub enum PickUpFrom {
     rotation: Option<f32>,
   },
   Tray {
-    tray_id: uuid::Uuid,
-    start_x: f32,
-    start_y: f32,
+    trayId: uuid::Uuid,
+    slotNr: u32,
+    startX: f32,
+    startY: f32,
   },
 }
 
@@ -53,15 +56,27 @@ impl PickUpFrom {
           params.pickup_rotation.unwrap_or(0.0),
         ))
       }
+
       PickUpFrom::Place { x, y, z, rotation } => {
         Ok((x, y, z.unwrap_or(def_z), rotation.unwrap_or(0.0)))
       }
 
       PickUpFrom::Tray {
-        tray_id,
-        start_x,
-        start_y,
-      } => todo!(),
+        trayId,
+        slotNr,
+        startX,
+        startY,
+      } => {
+        let tray = database::tray::Tray::db_get(&trayId)?;
+
+        let slotY = slotNr % tray.slot_count_y;
+        let slotX = (slotNr - slotY) / tray.slot_count_y;
+
+        let x = startX + slotX as f32 * tray.slot_delta_x;
+        let y = startY + slotY as f32 * tray.slot_delta_y;
+
+        Ok((x, y, def_z, 0.0))
+      }
     }
   }
 }
