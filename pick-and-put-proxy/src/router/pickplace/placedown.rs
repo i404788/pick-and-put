@@ -22,40 +22,40 @@ pub struct PlaceDown {
 }
 
 impl PlacedownTo {
-  fn coords(&self) -> crate::Result<(f32, f32, i16)> {
+  fn coords(&self, offset_x: f32, offset_y: f32) -> crate::Result<(f32, f32, i16)> {
     let z = nozzle::NozzleMoveTo::DOWN_POS;
     match *self {
-      Self::Place { x, y, z: given_z } => Ok((x, y, given_z.unwrap_or(z))),
+      Self::Place { x, y, z: given_z } => Ok((x + offset_x, y + offset_y, given_z.unwrap_or(z))),
+      Self::PlaceNoOffsets { x, y, z: given_z } => Ok((x, y, given_z.unwrap_or(z))),
 
       PlacedownTo::Waste => {
         let (x, y) = Position::Wastebasket.into_xy()?;
         Ok((x, y, z))
       }
-
-      PlacedownTo::PlaceNoOffsets { x, y, z } => todo!(),
     }
   }
 }
 
 pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   let nzid = args.nozzle_id;
-  let (mut x, mut y, z) = args.to.coords()?;
 
   use crate::router::nozzle::{NozzleMemory, NozzleMemoryState};
-  match NozzleMemory::get(nzid).await.state {
+
+  let (offset_x, offset_y) = match NozzleMemory::get(nzid).await.state {
     NozzleMemoryState::Component {
       offset_x, offset_y, ..
-    } => {
-      x += offset_x;
-      y += offset_y;
-    }
+    } => (offset_x, offset_y),
     NozzleMemoryState::SuckingEmpty => {
       log::warn!("Nozzle {nzid} is sucking empty. Failed to pickup?");
+      (0.0, 0.0)
     }
     NozzleMemoryState::Idle | NozzleMemoryState::SuckingUnknown => {
       log::warn!("Nozzle {nzid} is idle or sucking unknown. Placing down without offset.");
+      (0.0, 0.0)
     }
-  }
+  };
+
+  let (x, y, z) = args.to.coords(offset_x, offset_y)?;
 
   head::move_and_wait(head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
 
