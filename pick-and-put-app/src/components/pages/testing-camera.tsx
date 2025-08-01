@@ -45,7 +45,7 @@ export function TestingCamera({ api }: { api: Api }) {
   async function capture() {
     try {
       $loading(true);
-      const resp = unwrap(await api.camera_capture.query(side, args));
+      const resp = await api.camera_capture.query(side, args).then(unwrap);
       const url = await getWebP(api, resp).then(URL.createObjectURL);
       $images([url]);
     } finally {
@@ -66,7 +66,7 @@ export function TestingCamera({ api }: { api: Api }) {
   async function captureAll() {
     try {
       $loading(true);
-      const refs = unwrap(await api.camera_capture_all_nozzles.query(side, args));
+      const refs = await api.camera_capture_all_nozzles.query(side, args).then(unwrap);
       const images = await Promise.all(
         Object.values(refs)
           .filter((img) => !!img)

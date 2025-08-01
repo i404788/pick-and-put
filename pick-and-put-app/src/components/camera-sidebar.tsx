@@ -9,7 +9,7 @@ export function CameraSidebar(props: {
   args?: CaptureArgs;
   onArgs?: (args: CaptureArgs) => void;
   loading?: boolean;
-  errored?: boolean;
+  error?: boolean | string;
   retry?: () => void;
   retryDisabled?: boolean;
   actions?: React.ReactNode;
@@ -19,11 +19,17 @@ export function CameraSidebar(props: {
   return (
     <Card
       className={props.className}
+      style={{ overflow: "hidden" }}
       cover={
-        props.errored ? (
+        props.error ? (
           <Result
-            status="500"
-            subTitle="Failed to capture image."
+            status="error"
+            title="Camera error"
+            subTitle={
+              typeof props.error === "string"
+                ? props.error
+                : "An error occurred while capturing the image."
+            }
             extra={[
               props.retry && (
                 <Button type="primary" key="retry" onClick={() => props.retry?.()}>

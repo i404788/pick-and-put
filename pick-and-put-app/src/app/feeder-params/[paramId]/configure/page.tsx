@@ -258,11 +258,7 @@ export function CrossedImage(props: {
             const x = -fromPxToMm(e.clientX - rect.left - target.width / 2);
             const y = fromPxToMm(e.clientY - rect.top - target.height / 2);
 
-            const roundX = Math.round(x * 100) / 100;
-            const roundY = Math.round(y * 100) / 100;
-            console.log("Click at", x, y, "rounded to", roundX, roundY);
-
-            props.onClick(roundX, roundY, e);
+            props.onClick(x, y, e);
           }
         }}
       />
