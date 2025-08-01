@@ -184,6 +184,8 @@ async fn __capture(
         "Camera sent end but not all frames received ({cursor} != {image_size})"
       );
       break;
+    } else if buff[0..6] == [0x01, 0x01, 0x01, 0x00, 0x00, 0x00] {
+      debug!("Image is capturing");
     } else if buff[0..6] == [0x01, 0x01, 0x00, 0x01, 0x00, 0x00] {
       if state != CameraFlow::RequestedData {
         let id = seq();

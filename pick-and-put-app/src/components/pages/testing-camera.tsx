@@ -17,7 +17,7 @@ export function TestingCamera({ api }: { api: Api }) {
   const [loading, $loading] = useState(false);
   const [contineus, $contineus] = useState(false);
 
-  const [side, $side] = useState<CameraSide>("Back");
+  const [side, $side] = useState<CameraSide>("Left");
   const [args, $args] = useState<CaptureArgs>({
     flash_inner: true,
     flash_middle: true,

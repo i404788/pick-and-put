@@ -74,6 +74,7 @@ impl NozzleMoveTo {
   pub const DOWN_POS: i16 = 6;
   pub const UP_POS: i16 = 2006;
 
+  #[allow(dead_code)]
   pub fn down(id: u8) -> Self {
     Self {
       id,
