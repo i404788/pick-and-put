@@ -21,7 +21,8 @@ pub struct Tray {
   pub slot_empty_image: Option<ImageRef>,
   pub slot_filled_image: Option<ImageRef>,
 
-  pub last_position: Option<(f32, f32)>,
+  pub last_used_x: f32,
+  pub last_used_y: f32,
 
   pub offset_z: Option<i16>,
 }

@@ -6,4 +6,4 @@ export type Tray = { id: string, name: string,
  * Delta between slots in the tray.
  * From a certain slot start position
  */
-slotDeltaX: number, slotDeltaY: number, slotCountX: number, slotCountY: number, slotEmptyImage?: ImageRef, slotFilledImage?: ImageRef, lastPosition?: [number, number], offsetZ?: number, };
+slotDeltaX: number, slotDeltaY: number, slotCountX: number, slotCountY: number, slotEmptyImage?: ImageRef, slotFilledImage?: ImageRef, lastUsedX: number, lastUsedY: number, offsetZ?: number, };
