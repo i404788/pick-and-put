@@ -36,6 +36,7 @@ pub trait DatabaseEntryDb: DatabaseEntry {
 
   fn db_get(id: &uuid::Uuid) -> crate::Result<Self> {
     Self::db_get_maybe(id)?.ok_or(crate::PnpError::KeyNotFound {
+      partition: Self::PARTITION,
       key: id.to_string(),
     })
   }

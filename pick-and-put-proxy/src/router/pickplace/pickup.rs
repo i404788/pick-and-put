@@ -75,7 +75,7 @@ impl PickUpFrom {
         let x = startX + slotX as f32 * tray.slot_delta_x;
         let y = startY + slotY as f32 * tray.slot_delta_y;
 
-        Ok((x, y, def_z, 0.0))
+        Ok((x, y, tray.offset_z.unwrap_or(def_z), 0.0))
       }
     }
   }

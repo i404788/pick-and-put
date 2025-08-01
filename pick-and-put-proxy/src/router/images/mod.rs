@@ -21,6 +21,7 @@ pub fn image_get(image: &ImageRef) -> crate::Result<ImageData> {
     use_db()
       .get(image.key())?
       .ok_or(PnpError::KeyNotFound {
+        partition: "images",
         key: image.id.to_string(),
       })?
       .into(),

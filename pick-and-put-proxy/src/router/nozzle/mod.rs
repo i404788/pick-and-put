@@ -12,11 +12,10 @@ use log::{debug, warn};
 use tokio::time::{Instant, sleep};
 
 use crate::{
-  PacketBuilder, ensure, router::nozzle::nozzles_memory::set_memory, seq, udp::get_udp_socket,
+  PacketBuilder, ensure, router::nozzle::nozzles_memory::NozzleMemory, seq, udp::get_udp_socket,
 };
 
 pub use nozzle_status::*;
-pub use nozzles_memory::get_nozzle_ids_down;
 
 const PORT: u16 = 8031;
 const ADDR: &str = "192.168.1.31:8031";
@@ -110,11 +109,17 @@ impl NozzleMoveTo {
 pub struct NozzleGetStatus {}
 
 pub async fn action(id: u8, cmd: &NozzleAction) -> crate::Result<NozzleStatus> {
-  let cmd = get_nozzle_buf(id, cmd).await?;
+  let packet = get_nozzle_buf(id, cmd).await?;
   let socket = get_udp_socket(PORT);
 
-  let resp = socket.send_recv(ADDR, &cmd).await?;
-  // TODO: Do something with the response
+  let resp = socket.send_recv(ADDR, &packet).await?;
+
+  use nozzles_memory::NozzleState;
+  NozzleMemory::get_mut(id).await.state = match &cmd {
+    NozzleAction::SuckStart => NozzleState::Sucking,
+    NozzleAction::SuckStop => NozzleState::Idle,
+    NozzleAction::Blow => NozzleState::Idle,
+  };
 
   nozzle_status_from_bytes(&resp)
 }
@@ -122,9 +127,10 @@ pub async fn action(id: u8, cmd: &NozzleAction) -> crate::Result<NozzleStatus> {
 pub async fn move_to(args: &NozzleMoveTo) -> crate::Result<NozzleStatus> {
   let socket = get_udp_socket(PORT);
 
-  set_memory(args.id, args.position < 1900);
   let cmd = get_nozzle_to_cmd(args);
   let resp = socket.send_recv(ADDR, &cmd).await?;
+
+  NozzleMemory::get_mut(args.id).await.position = args.position;
 
   nozzle_status_from_bytes(&resp)
 }

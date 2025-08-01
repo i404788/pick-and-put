@@ -9,7 +9,16 @@ pub async fn nozzle_move_to(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate:
 }
 
 #[handler(mutation)]
-pub async fn nozzle_initialize(_ctx: RouteCtx) -> crate::Result<()> {
+pub async fn nozzles_initialize(_ctx: RouteCtx) -> crate::Result<()> {
+  super::initialize().await
+}
+
+#[handler(mutation)]
+pub async fn nozzles_home(_ctx: RouteCtx) -> crate::Result<()> {
+  for id in 1..=8u8 {
+    super::action(id, &super::NozzleAction::SuckStop);
+  }
+
   super::initialize().await
 }
 

@@ -37,7 +37,10 @@ pub enum PnpError {
   Database(String),
 
   #[error("Database key `{key}` not found")]
-  KeyNotFound { key: String },
+  KeyNotFound {
+    key: String,
+    partition: &'static str,
+  },
 
   #[error("Bad request: {0}")]
   BadRequest(String),
