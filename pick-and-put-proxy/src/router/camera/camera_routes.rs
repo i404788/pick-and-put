@@ -32,7 +32,7 @@ pub async fn camera_capture_nozzle(
   let image_ref = image_save(image.clone())?;
 
   tokio::spawn(async move {
-    use crate::router::nozzle::{NozzleMemory, NozzleMemoryState};
+    use crate::router::nozzle::{NozzleMemory, NozzleMemoryState, NozzleRotate, rotate};
     use imageproc::image::GrayImage;
     use pick_and_put_lib::computer_vision::find_bounding_rect;
 
@@ -48,12 +48,24 @@ pub async fn camera_capture_nozzle(
       return;
     };
 
+    let angle = rect.rotation();
     let center_comp = rect.center();
     let offset_x = center_comp.x - img_width / 2.0;
     let offset_y = center_comp.y - img_height / 2.0;
 
-    NozzleMemory::get_mut(nozzle_id).await.state =
-      NozzleMemoryState::Component { offset_x, offset_y };
+    rotate(&NozzleRotate {
+      id: nozzle_id,
+      degrees: angle,
+      ..Default::default()
+    })
+    .await
+    .unwrap();
+
+    NozzleMemory::get_mut(nozzle_id).await.state = NozzleMemoryState::Component {
+      offset_x,
+      offset_y,
+      angle,
+    };
   });
 
   Ok(image_ref)

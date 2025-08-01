@@ -108,9 +108,9 @@ pub async fn move_to(args: HeadMoveTo) -> crate::Result<()> {
 }
 
 async fn assert_nozzles_up() -> crate::Result<()> {
-  use super::nozzle::{NozzleMoveTo, get_nozzle_ids_down, move_to};
+  use super::nozzle::{NozzleMemory, NozzleMoveTo, move_to};
 
-  let nozzles = get_nozzle_ids_down();
+  let nozzles = NozzleMemory::get_nozzles_down().await;
   if !nozzles.is_empty() {
     warn!("!! Nozzles down {nozzles:#?} !!");
   }

@@ -39,7 +39,9 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
 
   use crate::router::nozzle::{NozzleMemory, NozzleMemoryState};
   match NozzleMemory::get(nzid).await.state {
-    NozzleMemoryState::Component { offset_x, offset_y } => {
+    NozzleMemoryState::Component {
+      offset_x, offset_y, ..
+    } => {
       x += offset_x;
       y += offset_y;
     }
