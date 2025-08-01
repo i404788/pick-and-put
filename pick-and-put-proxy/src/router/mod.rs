@@ -27,6 +27,7 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     .handler(head::routes::head_move_to_wait)
     .handler(head::routes::head_subscribe_position)
     // Nozzle routes
+    .handler(nozzle::routes::nozzles_reset)
     .handler(nozzle::routes::nozzles_initialize)
     .handler(nozzle::routes::nozzle_action)
     .handler(nozzle::routes::nozzle_move_to)

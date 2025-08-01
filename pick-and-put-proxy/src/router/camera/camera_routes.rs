@@ -32,7 +32,7 @@ pub async fn camera_capture_nozzle(
   let image = ImageData::try_from(image)?;
   let image_ref = image_save(image.clone())?;
 
-  tokio::spawn(async move {
+  {
     use crate::router::nozzle::{NozzleMemory, NozzleMemoryState, NozzleRotate, rotate};
     use imageproc::image::GrayImage;
     use pick_and_put_lib::computer_vision::find_bounding_rect;
@@ -41,33 +41,33 @@ pub async fn camera_capture_nozzle(
     let img_height = image.height as f32;
 
     let gray_image = GrayImage::try_from(image).unwrap();
-    let Some(rect) = find_bounding_rect(&gray_image.into()) else {
+    if let Some(rect) = find_bounding_rect(&gray_image.into()) {
+      let angle = rect.rotation();
+      let center_comp = rect.center();
+      let offset_x = px_to_mm(center_comp.x - img_width / 2.0, side);
+      let offset_y = px_to_mm(center_comp.y - img_height / 2.0, side);
+
+      rotate(&NozzleRotate {
+        id: nozzle_id,
+        degrees: -angle,
+        ..Default::default()
+      })
+      .await
+      .unwrap();
+
+      dbg!(offset_x, offset_y, angle,);
+
+      NozzleMemory::get_mut(nozzle_id).await.state = NozzleMemoryState::Component {
+        offset_x,
+        offset_y,
+        angle,
+      };
+    } else {
       // TODO: Maybe nozzle is not sucking?
       NozzleMemory::get_mut(nozzle_id).await.state = NozzleMemoryState::SuckingEmpty;
       log::warn!("No component found for nozzle {nozzle_id} on {side:?}");
-
-      return;
-    };
-
-    let angle = rect.rotation();
-    let center_comp = rect.center();
-    let offset_x = px_to_mm(center_comp.x - img_width / 2.0, side);
-    let offset_y = px_to_mm(center_comp.y - img_height / 2.0, side);
-
-    rotate(&NozzleRotate {
-      id: nozzle_id,
-      degrees: -angle,
-      ..Default::default()
-    })
-    .await
-    .unwrap();
-
-    NozzleMemory::get_mut(nozzle_id).await.state = NozzleMemoryState::Component {
-      offset_x,
-      offset_y,
-      angle,
-    };
-  });
+    }
+  }
 
   Ok(image_ref)
 }
