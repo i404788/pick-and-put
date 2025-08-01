@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use qubit_macros::handler;
 
 use crate::RouteCtx;
+use crate::px_to_mm;
 use crate::router::camera::CameraSide;
 use crate::router::camera::CaptureArgs;
 use crate::router::images::ImageData;
@@ -50,12 +51,12 @@ pub async fn camera_capture_nozzle(
 
     let angle = rect.rotation();
     let center_comp = rect.center();
-    let offset_x = center_comp.x - img_width / 2.0;
-    let offset_y = center_comp.y - img_height / 2.0;
+    let offset_x = px_to_mm(center_comp.x - img_width / 2.0, side);
+    let offset_y = px_to_mm(center_comp.y - img_height / 2.0, side);
 
     rotate(&NozzleRotate {
       id: nozzle_id,
-      degrees: angle,
+      degrees: -angle,
       ..Default::default()
     })
     .await

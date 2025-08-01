@@ -2,6 +2,7 @@ mod camera_routes;
 mod capture_args;
 mod capture_nozzles;
 mod captured_image;
+mod px_conversion;
 
 pub mod routes {
   pub use super::camera_routes::*;
@@ -20,6 +21,7 @@ use crate::{
 pub use capture_args::*;
 pub use capture_nozzles::*;
 pub use captured_image::*;
+pub use px_conversion::*;
 
 #[derive(Debug)]
 enum Neoden5CameraRecv {

@@ -47,17 +47,17 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
     let resp = find_fiducial_zero(image.try_into()?)?;
 
     if let Some(resp) = &resp
-      && resp.x.abs() < 0.05
-      && resp.y.abs() < 0.05
+      && resp.x_mm().abs() < 0.05
+      && resp.y_mm().abs() < 0.05
     {
       info!("Found fiducial at {expected_x}; {expected_y}");
-      info!("  with accuracy {}; {}", resp.x, resp.y);
+      info!("  with accuracy {}; {}", resp.x_mm(), resp.y_mm());
 
       break;
     }
 
-    expected_x += resp.as_ref().map_or(2.0, |r| r.x);
-    expected_y += resp.as_ref().map_or(-2.0, |r| r.y);
+    expected_x += resp.as_ref().map_or(2.0, |r| r.x_mm());
+    expected_y += resp.as_ref().map_or(-2.0, |r| r.y_mm());
   }
 
   let cmd = get_overwrite_position_cmd(seq(), 34.0, 518.0);

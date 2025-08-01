@@ -5,7 +5,7 @@ import { Card, type UploadProps } from "antd";
 import useMessage from "antd/es/message/useMessage";
 import Dragger from "antd/es/upload/Dragger";
 import { useState } from "react";
-import { findBoundingRect, GrayImageWasm } from "@/pnp-lib/pick_and_put_lib";
+import { findBoundingRect, ImageWasm } from "@/pnp-lib/pick_and_put_lib";
 
 export default function Hello() {
   const [$msg, Context] = useMessage();
@@ -20,7 +20,7 @@ export default function Hello() {
         console.log("Processing file:", file);
         const buff = await file.arrayBuffer();
         const u8a = new Uint8Array(buff);
-        const wasmImage = GrayImageWasm.fromWebp(u8a);
+        const wasmImage = ImageWasm.fromWebp(u8a);
         const rect = findBoundingRect(wasmImage);
         if (!rect) {
           $msg.error("No bounding rectangle found in the image.");

@@ -8,11 +8,6 @@ import { CaptureArgsController } from "@/components/capture-args";
 import { useApiContext, useWebP } from "@/lib/api";
 import StateMachine from "./configure.sm";
 
-const RATO = 0.0258;
-function fromPxToMm(px: number): number {
-  return px * RATO;
-}
-
 export default function ConfigureParamPage() {
   const id = useParams().paramId as string;
   const api = useApiContext();
@@ -233,6 +228,11 @@ export default function ConfigureParamPage() {
       </div>
     </div>
   );
+}
+
+// 200 px on the Left Cam is 8mm
+function fromPxToMm(px: number): number {
+  return px * 0.04;
 }
 
 export function CrossedImage(props: {

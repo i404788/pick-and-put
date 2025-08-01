@@ -8,6 +8,7 @@ mod nozzle;
 mod pickplace;
 mod position;
 
+pub use camera::{CameraSide, px_to_mm};
 pub use head::initialize as head_initialize;
 pub use images::image_clean_temp;
 pub use nozzle::initialize as nozzle_initialize;
