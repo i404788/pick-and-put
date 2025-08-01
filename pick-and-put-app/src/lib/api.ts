@@ -1,28 +1,29 @@
-import { build_client, ws } from '@qubit-rs/client';
-import { useContext, useEffect, useMemo, useState } from 'react';
-import type { QubitServer as Api, ImageRef, PnpError } from '@/bindings';
-import { ApiContext } from '@/components/layouts/context-provider';
+import { build_client, ws } from "@qubit-rs/client";
+import { useContext, useEffect, useMemo, useState } from "react";
+import type { QubitServer as Api, ImageRef, PnpError } from "@/bindings";
+import { ApiContext } from "@/components/layouts/context-provider";
 
-export type { QubitServer as Api } from '@/bindings';
+export type { QubitServer as Api } from "@/bindings";
 
-const API_URL = 'ws://192.168.3.168:9944/rpc'; // Update this URL as needed
-
+const API_URL = "ws://192.168.3.168:9944/rpc"; // Update this URL as needed
 
 export function create_api(): Api {
   return build_client<Api>(ws(API_URL));
 }
 
-export function unwrap<P>(req: { Ok : P } | { Err : PnpError }): P {
-  if ('Ok' in req) {
+export function unwrap<P>(req: { Ok: P } | { Err: PnpError }): P {
+  if ("Ok" in req) {
     return req.Ok;
   } else {
     throw req.Err;
   }
 }
 
-
-type ApiFn<P, A extends unknown[]> = (...args: A) => Promise<{ Ok : P } | { Err : PnpError }>;
-type ApiAny<P, A extends unknown[]> = { query: ApiFn<P, A> } | { mutate: ApiFn<P, A> } | ApiFn<P, A>;
+type ApiFn<P, A extends unknown[]> = (...args: A) => Promise<{ Ok: P } | { Err: PnpError } | P>;
+type ApiAny<P, A extends unknown[]> =
+  | { query: ApiFn<P, A> }
+  | { mutate: ApiFn<P, A> }
+  | ApiFn<P, A>;
 
 interface UseApiReturn<P> {
   data: P | undefined;
@@ -32,7 +33,7 @@ interface UseApiReturn<P> {
 }
 
 export function useApiContext(): Api {
-  return useContext(ApiContext);  
+  return useContext(ApiContext);
 }
 
 export function useApi<P, A extends unknown[]>(use: ApiAny<P, A>, ...args: A): UseApiReturn<P> {
@@ -47,21 +48,30 @@ export function useApi<P, A extends unknown[]>(use: ApiAny<P, A>, ...args: A): U
     setLoading(true);
 
     let callFn: ApiFn<P, A>;
-    if ('query' in use) {
+    if ("query" in use) {
       callFn = use.query;
-    } else if ('mutate' in use) {
+    } else if ("mutate" in use) {
       callFn = use.mutate;
     } else {
       callFn = use;
     }
 
     try {
-      const result = await callFn(...args).then(unwrap);
+      const result = await callFn(...args);
+      if (typeof result !== "object" || result === null) {
         setResp(result);
-        setError(null);
+      } else if ("Ok" in result) {
+        setResp(result.Ok);
+      } else if ("Err" in result) {
+        throw result.Err;
+      } else {
+        setResp(result);
+      }
+
+      setError(null);
     } catch (error) {
-        setError(error as any);
-        setResp(undefined);
+      setError(error as any);
+      setResp(undefined);
     } finally {
       setLoading(false);
     }
@@ -73,12 +83,12 @@ export function useApi<P, A extends unknown[]>(use: ApiAny<P, A>, ...args: A): U
 export async function getWebP(api: Api, image: ImageRef): Promise<Blob> {
   const resp = unwrap(await api.image_get_webp.query(image));
   const bytes = Uint8Array.from(resp.data); // Ensure the data is in the correct format
-  return new Blob([bytes], { type: 'image/webp' });
+  return new Blob([bytes], { type: "image/webp" });
 }
 
-export function useWebP(api: Api, image: ImageRef | undefined): { src?: string, blob?: Blob } {
+export function useWebP(api: Api, image: ImageRef | undefined): { src?: string; blob?: Blob } {
   const [blob, setBlob] = useState<Blob>();
-  const src = useMemo(() => blob ?  URL.createObjectURL(blob) : undefined, [blob]);
+  const src = useMemo(() => (blob ? URL.createObjectURL(blob) : undefined), [blob]);
 
   useEffect(() => {
     if (image) {
@@ -87,18 +97,16 @@ export function useWebP(api: Api, image: ImageRef | undefined): { src?: string, 
     } else {
       setBlob(undefined);
     }
-  }, [api, image])
+  }, [api, image]);
 
   return { src, blob };
 }
-
 
 interface UseFnReturn<A extends unknown[], R> {
   result: R | undefined;
   running: boolean;
   run(...args: A): Promise<R>;
 }
-
 
 export function useFn<R, A extends unknown[]>(fn: (...args: A) => Promise<R>): UseFnReturn<A, R> {
   const [loading, setLoading] = useState<boolean>(false);
@@ -119,4 +127,3 @@ export function useFn<R, A extends unknown[]>(fn: (...args: A) => Promise<R>): U
 }
 
 // export async function useSub(api: Api, )
-

@@ -1,21 +1,7 @@
-import { assign, fromPromise, type PromiseActorLogic, setup, stateIn } from "xstate";
+import { assign, setup, stateIn } from "xstate";
 import type { CaptureArgs, FeederAction, FeederParams, ImageRef, NozzleAction } from "@/bindings";
 import { type Api, unwrap } from "@/lib/api";
-
-type ConvertActions<T> = {
-  [K in keyof T]: T[K] extends (...args: infer A) => Promise<infer R>
-    ? PromiseActorLogic<R, A>
-    : never;
-};
-
-function actors<const T extends Record<string, (...args: any[]) => Promise<any>>>(actions: T) {
-  return Object.fromEntries(
-    Object.entries(actions).map(([key, fn]) => [
-      key,
-      fromPromise(async ({ input }) => fn(...input)),
-    ]),
-  ) as ConvertActions<T>;
-}
+import { makeActors } from "@/lib/state-machines/make-actors";
 
 export default setup({
   types: {
@@ -48,7 +34,7 @@ export default setup({
       }),
     }),
   },
-  actors: actors({
+  actors: makeActors({
     async saveParams(api: Api, params: FeederParams) {
       return api.db_feeder_params_put.mutate(params).then(unwrap);
     },
@@ -68,12 +54,12 @@ export default setup({
         .mutate({ x, y, align: isLeft ? "CamLeft" : "CamRight" })
         .then(unwrap);
 
-      return api.camera_capture.query({ ...captA, side: isLeft ? "Left" : "Right" }).then(unwrap);
+      return api.camera_capture.query(isLeft ? "Left" : "Right", captA).then(unwrap);
     },
 
     async captureNozzle(api: Api, captA: CaptureArgs, nozzle: number, feeder: number) {
       return api.camera_capture_nozzle
-        .query(nozzle, { ...captA, side: feeder > 33 ? "Back" : "Front" })
+        .query(nozzle, feeder > 33 ? "Back" : "Front", captA)
         .then(unwrap);
     },
 
