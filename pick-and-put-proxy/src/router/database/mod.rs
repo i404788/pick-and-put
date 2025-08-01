@@ -74,12 +74,18 @@ pub trait DatabaseEntryDb: DatabaseEntry {
   }
 
   fn db_remove(id: &uuid::Uuid) -> crate::Result<()> {
-    let mut entry = Self::db_get(id)?;
-    for image_ref in entry.image_refs() {
-      image_remove(image_ref)?;
-    }
+    match Self::db_get(id) {
+      Err(e) => {
+        log::error!("Failed to remove images of {id}: {e}");
+      }
+      Ok(ref mut entry) => {
+        for image_ref in entry.image_refs() {
+          image_remove(image_ref)?;
+        }
+      }
+    };
 
-    Self::db().remove(entry.get_id().to_string())?;
+    Self::db().remove(id.to_string())?;
     Ok(())
   }
 

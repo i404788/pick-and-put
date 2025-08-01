@@ -4,4 +4,4 @@ export type Pickup = { nozzleId: number, } & ({ "Feeder": { feeder_id: number,
 /**
  * The `FeederParams` to use when picking up
  */
-params_id: string | null, } } | { "Place": { x: number, y: number, z: number | null, rotation: number | null, } } | { "Tray": { tray_id: string, start_x: number, start_y: number, } });
+params_id: string | null, } } | { "Place": { x: number, y: number, z: number | null, rotation: number | null, } } | { "Tray": { trayId: string, slotNr: number, startX: number, startY: number, } });

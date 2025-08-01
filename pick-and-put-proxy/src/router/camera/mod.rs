@@ -91,7 +91,7 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
   let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
 
   let args = *args;
-  const TIMEOUT: Duration = Duration::from_millis(300);
+  const TIME: Duration = Duration::from_millis(300);
   tokio::task::spawn(async move {
     let mut tries = 0;
     while tries <= 3 {
@@ -100,23 +100,20 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
       udp_data.drain();
       udp_cmd.drain();
 
-      match timeout(
-        TIMEOUT,
-        __capture(side, &args, udp_cmd, udp_data, &udp_addr),
-      )
-      .await
-      {
-        Ok(Ok(resp)) => {
-          // Keeping it clean.
-          udp_data.drain();
-          udp_cmd.drain();
+      let resp = timeout(TIME, __capture(side, &args, udp_cmd, udp_data, &udp_addr)).await;
 
-          return Ok(resp);
-        }
+      udp_data.drain();
+      udp_cmd.drain();
+
+      match resp {
+        Ok(Ok(resp)) => return Ok(resp),
+
         Ok(Err(e)) => {
-          log::error!("Camera {:?} errored: {e}", side);
+          log::error!("Camera {side:?} errored: {e}");
           log::info!("Resetting camera");
           udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
+          sleep(Duration::from_millis(100)).await;
+
           if tries >= 3 {
             return Err(e);
           }
@@ -124,8 +121,8 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
           continue;
         }
         Err(_) => {
-          log::error!("Camera {:?} timed out. Retrying ({tries}/3)", side);
-          // udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
+          log::error!("Camera {side:?} timed out. Retrying ({tries}/3)");
+          udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
           sleep(Duration::from_millis(100)).await;
           continue;
         }
@@ -175,7 +172,8 @@ async fn __capture(
     let buff = &buff_data[..size];
 
     if size == image_size + 4 {
-      image_raw[cursor][0..image_size].copy_from_slice(&buff[4..]);
+      let row = u16::from_le_bytes(buff[2..4].try_into()?) as usize;
+      image_raw[row][0..image_size].copy_from_slice(&buff[4..]);
       cursor += 1;
     } else if buff[0..6] == [0x01, 0x00, 0x00, 0x01, 0x00, 0x00] {
       debug!("End of image received");
