@@ -1,23 +1,42 @@
 /// A quick and dirty way to prevent any more Nozzle heads from braking.
 ///
 ///
-use std::sync::RwLock;
-
 use crate::router::nozzle::NOZZLE_COUNT;
 
-static NOZZLE_MEMORY: RwLock<[bool; NOZZLE_COUNT as usize]> =
-  RwLock::new([false; NOZZLE_COUNT as usize]);
+use std::sync::LazyLock;
+use tokio::sync::{RwLock, RwLockMappedWriteGuard, RwLockReadGuard, RwLockWriteGuard};
 
-pub(super) fn set_memory(nozzle_id: u8, down: bool) {
-  let mut mem = NOZZLE_MEMORY.write().unwrap();
-  mem[(nozzle_id - 1) as usize] = down;
+pub enum NozzleState {
+  Idle,
+  Sucking,
+  Component { offset_x: f32, offset_y: f32 },
 }
 
-pub fn get_nozzle_ids_down() -> Vec<u8> {
-  let mem = NOZZLE_MEMORY.read().unwrap();
-  mem[..]
-    .iter()
-    .enumerate()
-    .filter_map(|(index, down)| if *down { Some(index as u8 + 1) } else { None })
-    .collect()
+pub struct NozzleMemory {
+  pub state: NozzleState,
+  pub position: i16,
 }
+
+impl NozzleMemory {
+  pub const fn idle() -> Self {
+    Self {
+      state: NozzleState::Idle,
+      position: 2600,
+    }
+  }
+
+  pub async fn get<'a>(nozzle_id: u8) -> RwLockReadGuard<'a, Self> {
+    let mem = NOZZLE_MEMORY.read().await;
+    RwLockReadGuard::map(mem, |m| m.get(nozzle_id as usize).unwrap())
+  }
+
+  pub(super) async fn get_mut<'a>(nozzle_id: u8) -> RwLockMappedWriteGuard<'a, Self> {
+    let mem = NOZZLE_MEMORY.write().await;
+    RwLockWriteGuard::map(mem, |f: &mut MEMORY| f.get_mut(nozzle_id as usize).unwrap())
+  }
+}
+
+type MEMORY = [NozzleMemory; NOZZLE_COUNT as usize];
+
+static NOZZLE_MEMORY: LazyLock<RwLock<MEMORY>> =
+  LazyLock::new(|| RwLock::new([const { NozzleMemory::idle() }; NOZZLE_COUNT as usize]));
