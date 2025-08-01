@@ -8,6 +8,7 @@ use crate::router::{head, nozzle, position::Position};
 #[qubit::ts]
 pub enum PlacedownTo {
   Place { x: f32, y: f32, z: Option<i16> },
+  PlaceNoOffsets { x: f32, y: f32, z: Option<i16> },
   Waste,
 }
 
@@ -25,10 +26,13 @@ impl PlacedownTo {
     let z = nozzle::NozzleMoveTo::DOWN_POS;
     match *self {
       Self::Place { x, y, z: given_z } => Ok((x, y, given_z.unwrap_or(z))),
+
       PlacedownTo::Waste => {
         let (x, y) = Position::Wastebasket.into_xy()?;
         Ok((x, y, z))
       }
+
+      PlacedownTo::PlaceNoOffsets { x, y, z } => todo!(),
     }
   }
 }
