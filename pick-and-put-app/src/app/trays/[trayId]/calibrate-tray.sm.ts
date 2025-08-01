@@ -1,8 +1,20 @@
 import { assign, setup } from "xstate";
-import type { CaptureArgs, ImageRef, PnpError, Tray } from "@/bindings";
+import type { Align, CaptureArgs, ImageRef, PnpError, Tray } from "@/bindings";
 import { type Api, unwrap } from "@/lib/api";
 import { assignPartial } from "@/lib/partial-assign";
 import { makeActors } from "@/lib/state-machines/make-actors";
+
+export function getTraySlotPos(tray: Tray, nr: number): { x: number; y: number } {
+  const { slotCountY, slotDeltaX, slotDeltaY, lastUsedX, lastUsedY } = tray;
+
+  const slotY = nr % slotCountY;
+  const slotX = (nr - slotY) / slotCountY;
+
+  const x = lastUsedX + slotX * slotDeltaX;
+  const y = lastUsedY + slotY * slotDeltaY;
+
+  return { x, y };
+}
 
 export default setup({
   types: {
@@ -17,7 +29,6 @@ export default setup({
       saved: boolean;
       error?: PnpError;
       trayId?: string;
-      count: number;
       imageRef?: ImageRef;
       cArgs: CaptureArgs;
       assignTo?: "empty" | "filled";
@@ -35,8 +46,8 @@ export default setup({
       saved: false,
       tray: ({ context, event }) => assignPartial(context.tray, event),
     }),
-    setCount: assign({
-      count: ({ event }) => event.count,
+    setTesting: assign({
+      testing: ({ context, event }) => assignPartial(context.testing, event),
     }),
   },
 
@@ -47,9 +58,8 @@ export default setup({
     async load(api: Api, trayId?: string) {
       return trayId ? api.db_tray_get.query(trayId).then(unwrap) : null;
     },
-    async headToAndCapture(api: Api, x: number, y: number, cArgs: CaptureArgs) {
-      await api.head_move_to_wait.mutate({ align: "CamLeft", x, y }).then(unwrap);
-      return api.camera_capture.query("Left", cArgs).then(unwrap);
+    async headMoveTo(api: Api, x: number, y: number, align: Align = "CamLeft") {
+      await api.head_move_to_wait.mutate({ align, x, y }).then(unwrap);
     },
     async captureLeftCam(api: Api, cArgs: CaptureArgs) {
       return api.camera_capture.query("Left", cArgs).then(unwrap);
@@ -57,19 +67,34 @@ export default setup({
     async captureNozzle(api: Api, nozzle: number, cArgs: CaptureArgs) {
       return api.camera_capture_nozzle.query(nozzle, "Back", cArgs).then(unwrap);
     },
+
+    async nozzleMoveTo(api: Api, id: number, position: number) {
+      return api.nozzle_move_to.mutate({ id, position }).then(unwrap);
+    },
     async pickUp(
       api: Api,
-      fromNr: number,
       nozzleId: number,
-      tray_id: string,
-      start_x: number,
-      start_y: number,
+      trayId: string,
+      slotNr: number,
+      startX: number,
+      startY: number,
     ) {
-      return api.pickup.mutate(nozzleId, { Tray: { tray_id, start_x, start_y } });
+      return api.pickup.mutate(nozzleId, { Tray: { trayId, slotNr, startX, startY } });
+    },
+
+    async placeDown(api: Api, nozzleId: number, x, y) {
+      return api.placedown.mutate(nozzleId, { Place: { x, y, z: null } });
+    },
+
+    async wasteNozzle(api: Api, nozzleId: number) {
+      return api.placedown.mutate(nozzleId, "Waste").then(unwrap);
+    },
+    async dropNozzle(api: Api, nozzleId: number) {
+      return api.nozzle_action.mutate(nozzleId, "Blow").then(unwrap);
     },
   }),
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QGMCGAbAlgIwE6oBcwAVfATwGJkBBXKWAbQAYBdRUABwHtZMDMuAO3YgAHogCMAVgAsATgB0AZiYyAbDIDsADjlSmctXIA0IMpIBMWhU22apuzZqYWHUgL7vTaLHkIlyClhUADcwZjYkEG5efiERcQQpTVNzBAlVBX0mJjVdC20pOSUdT28MHHwiUlQyBXQuVAhMQSgKCCEwBRaQrgBrLp9K-xq6hqaWqAQerjQ4wQiIkRi+AWEoxIsJGQU5XJUlLWcNGSlUyTsbHNyJOzknCzKQIb9q8gVBVABbSaCwAiWURW8wSFyKCm0MhKUjUmhkWjkWnOCFc2gUalykO2Mm02gsmhKTxeVQCtQ+31+xP8gM4PFW8Q2iFhyKU+l2mjUalusgK8lORIqr1JdU+P1aFCIsABrGWdJBjPS2iUijhcjk+L0aisrORWiUCgsFk5FiUhqUGgFvhJowUwRCvw6gi6MwGCipbzJdsm00EvTma0WMqBcrWoIQJUUyW0tyM0Oj2mRSoNBPUTjhpykHi8z0F1ve7t+2FQyD6NOiIYZoESEi5mghRSUdjUDi26uRGTU+oc9i5eUz0iz5StI3zucIv0l0sitNioYVNaYdcKxSbLYkbbMkhrO27DlUtlh9ktww9dQLrQUXy4zQAZmRflewmXgXOq4h5F2tVDM1JpHoE5u6Q5BYBoGDIEgWIiyoOMeQo2ueUCXtemB3r8sD-AAwlwACughTrKs6VmITJMFINiFNoi6GC4ewmIBuhonsnbXBYTC3AYsF5mSCFIbe97iuh+HBoR6xvggXJMAoNbKp2UhGtsKT0S4uxSEotyUaaMLrpxI7cWO-AXlefG-Lg-y4GQz4VqJxEIPIaKLpREjSCaclFGoiYOAoPauHCrLgRa2busKbr6ZMvEofxbSmQQqADAAol8HAEBZQYzvS1mJASS4QeaSiHHicLuYBGT2ORGKkfCjY4oOObDqeIV1WFRkRSZ-yxWAABi2HoOglkiWGWUQjlnb5fi6jIvcigSKaBXFHlmk6fVPGPmA1CCBAGGoEl2Gme0nTdL6-SDPpwXLVwYRrRtW0EDtYA+n645CIG07lv1CrmnWUa2HYEENhYE0GAaMJGrChhqkegUnfBoWGedq3rZt227WAuC4FwuAKBw6CEDe6NfA1J6nTDiErZdiM3aZ92zI9CysH16Vhh9WQ6N9mi-cU-2AZykn3Jy2x6Hs0ZqItRONRe0XtXtToHb0rpBdDYuIRLAxU-6T106lr0Mwqg3RiaI04mNRVpLiahSZo9x6gYRpyCLCsnmFytgBQKNoxjWM43jBNwaOisKE7qs089BHa2JTmXJC5qQriqkYopaQZJmBpOS4Rh7FChp277DsXmgSOTB1qCYOgkB-AQWG4UJaXymHMhWF5hiFBkiJsXRJuUei0YHJmBistoWd6X7ecUwXRclxAZf0zXNnbJBEKquB01GDoEjIjoOyaAU67SCNNaaAPZ7EyF+etIXxel9F5lT6+M+QXWpwqCm0ZMI2yKyJJhp8y4OiQU5B8KJOMKHBMAlkgAAVQ4FQa6t1r5EU2AUfUEg2Z63sCuTmaQih1nVPcOEpFppyAgv-QBudoG4EmAAOS4AALyoSXKWzpDpyyhu8YhiFh47QodQ2hd0Zhq1piwWBGVEBmjRNuFwhwWZGF1JvXY3NN7IJUK4GQRC4AGTYaQzhNC6Gu3RpjbGBBca4HxvLFhqiwrsLIa0ShWieGHT4cHYSocbL4gKKBFQeQnCsjZm-C2biTSQlYvzW2kM6rBVYcfEep8x4XzMilF6L44HCPsCBF+nYjBKkOHoGQ0jFAyDYrcW4OJgJWBUVKIBICBgQAgRQAA7qgKU4RNYJKESiQ0dYSicn0LoHKeg17SGUIaS2rc8T9xCYTG04TgGgKqZAj2yAwAABEuA1P4SHaemxFySW2PsXEUI7CyDfv0i2Dh+blXUMosZPsyThMwBAOhUy+gQMEWGdcpw3EuF2eoU0xsmRyQhOcuOBhYxZmzIIa8cARAmNqGsm+iQfkIAALRkTVGqAq+JppKjhP-cYzRWgwsSUkeOYIDQg3wVsfy-9RSTHxS0pBRp0S9yNMqKwUIWTgkzGqVSUITidguUOcZ7wAAWmApQ0rDL+OsWpfwvwKC-VQ6DJAvy8tkE0BhdD3BrP-L0eLHHrOEeuLI1wuS-lkEUOSiYJCGpyOuIWBg9CPEuVxQ+isxUKgOYBU4IFN7NgIWqxsuQapQudTnEmyFUI6urrCkiZsILyA+YaXE9wJpqnrIiCCOQnCov-mdC6CNSFgFdWHFwiZWTKq1ASSEJyCHZqPk7QtNlNRDX8XkHeRhsnFVIvqKE9gLYysXFqGtQ8NFRPPhAet1Y8lkXkGqDQLM8k1nbIuHc+zeyFBNYG5h1yzERq1nqxU9x3kFEhF8o0LISjKCcocF+TgMlKFKWo7odyC26qjekQwlrWKQVxC-TMeJ20YL2Moc5bMCHqjrqM-lVy6iTIqeAjg479XJAvb+WM2w+7InKgoOuchKLyVcIYB1kGnUAO3eok+UBrHcIQyiPUUlGyslcLGpEgFkhm2wRpTFWwOKOt0tB0jESOEjvHtRyCpblwIO2MkSTGGlXYacJO-BEh71hTqWUndzSwxWGcFJWEwM8pckRGvNihqW2yRUInZTF45mTCWSs6j64nBYeSDOj6BDXC6nrtGaaRpeTKm0MLHj9UYMlkmBAkTqh9RqVUGzH1bE8oYbxAadUbMHD3BhL+TwnggA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QGMCGAbAlgIwE6oBcwAVfATwGJkBBXKWAbQAYBdRUABwHtZMDMuAO3YgAHogBMTABzSAdNIDsAVgAsyjQGZpTAIxMAbABoQZRAFpdu+bokGdATmVLlDiQ80BfTybRY8hCTkFLCoAG5gzGxIINy8-EIi4ggGiiZmCO4GcqqGmsr5ig4GTIqqit6+GDj4RKSolLBgBHJEsPyCUFEicXwCwjHJ1soSOaW6BpoSKpqquqrpFraKcsq6buW5UpoblSB+NYH1jc2t5N0xvQkDoEMOipo5syPLmkwSsosIugWPk6rSNTKSYlVSqPYHAJ1chydBcVAQTCdCgQIRgORIsJcADW6MhtSCDVh8MRnQQmK4aGuUQunB4fUSg0kElUcgchgkO0U0icsk0aVMiF0mn0qw+zmcTik0gkEOqUMJZDkglQAFskVAqPKCbTYvTrkkhc55IoDK5dGVlIomCMFoKEDpHjJSmDnIZpCK5f4CcdlWqNRQ2gRdVd+obvjy-kxiooJEDSgZjPb9NJWdbiu9DAmvYdoUTQmEA6jBOiKbi5PijjCCxryYIsVT+jTWD19WGmd8ZgowVIHKoHB4WZovtNlHILfdAWVtPzwT59tqq0TKx1NdhUMhsSG24zbkbZHJTebLdbbV99Py5O53KppQOHDmFb6VwGg9v4u2999jYezQ4Leop4sl8wLyNI9hqNaijCqaXjziuioVouq5yKqXCIgAZmQAZoRE74MjcYiSB6cj2Ka8yKCo9hzMoXwPI8+R9iUTBTAY7JwVU3pLkqL6dKh6GYFhAa4M0uBkPhBodh8fxKAYFFUamPwgTypHRqokwehaTDvI+PowrxUD8Zh2HIk0LRBhqEmfkRCCWOsCixrOtj-r8AoZG4TAOc40HLLYEy6dxSFcShaHGQGZlnA0Vm7jZli3qsBjqOpEzSPMHjnmpcjaUw5RyalIqlAFeY8chGpGYJJmaiJBCoLiACiqocAQ4ktpcO6Eck0mkbJ8mgTR54WqMOhSK4OjrGsc6cbmiEGeVQnItVtVgAAYgArug6DRR1xEyeR5QKf1yYJt2PKpu8EjzHMRUzaVfGhRVr5wAQABaW3hl1ZFyftfVKfaHgMU4HhffkF3SNdz63YZuFFmiGL1jieLITdwVldDZIUo2QjNtEdIfjFySOYe6xWDI5Rxq4dGzAorjqQOZplP24P6ZDSFNatuAwyWcNYuWCEQyjfFoGzHPo-DmOCNjrZ49tCCE9B-4pmTGgOF8t7ZLkkxTBapr3E4TPLizQsEOzAZgLguBcLgcgcOghAYZbqpBdN-O5mVRsm6LDaEE2rBvR2VjcoeygsVI7yUQY7h0VIbIDhoHpWjaF36yVAuGYtuIorDZaI8FyOu3x6dgHWXvUr7rW4wR70kZ9vXUb97kkTyrgfIr6nJ07UJlYXFBmxbVs23bDsd3pBup3IhfF5S3tY2XON6tL4Zy8TiuxsrGU6CdbgSJyQ4su3s3uyLUDLagmDoJAITNH7X7zKK3I-AO1gt9MXyJQ446cpmHm5IV8FIy7ndBaoGFhqE+Z8L7VTEtfGytgDyMVPMKB+w57SpE8v2JwiYdgXWmA+P+ucAG1DKhZToz0QgEC4BwaBBNOREwVqTVeFM-ojAULYYEiUpyxjBng52zMx7EKgKQiKBBzjl3npXDsagwIzDNPoSCIwvipTHICPsIwLpfTjO3fhFB1ybioUKSMqkYxxnUAmJMGQLysl7HJbSvJ8hcKmk+GE-CMQQHPhQDgmBNwAFVKGiNDPjYiwJxyyWcDscC0EBosjZOUcJOxSazE0U9MqHjNyQB8RQAA7qgdokQ-HtXetveQJR7jqXUCKbeZihSfxyDEjBagpCJkSe0ZJnjcQQHSQPZAYAAAiXAMkSzyQvKShTDFlESgUWwdhImsj7NyVIcTUwJO4Y4okziUltPSRAC2vi57+JltvD4ozSkTIqRleyYJuQ7GWACFiTSUKHw1AAOS4AALxeW44spZ4a83-k4pJQCQGdGeW88+k9xaSzakMr8IowSGOBFkTQMiFFqByNBAqUoLwcQXPgv5zSAXGyPsC95YAe7m0ttbW2BB7a4EdnzXF9zgEEqea84lYLp4DJYHohAiKcrjljPMDQOU2HIPMTIJ06xVA7DNLIG0k1sU8NWf8wyDzOhgPPhACgkCWq7PyR2RFA4rzBxkBoOM2966ICUDYSc3IbVKHyHcsqWS8Wak+dzBGw9ArOKdauNlpdOWDPEV+OMJF+QjGjHMgC0hzycl0NEooNpvJ2FsA6vinSNS9P6ZnLm2cPXFVaEqilG5019MEL6n2-qdVQpssGhiKhewRrKFG5Mth1YxMolMbQDh7HypWUqNZrSNSbKzt8nOCq+0FvWYOjgZaZ4VqloGmyMLWTFPhcURFaxImtptQ8Tkp0U2GS2RQjxyJXU5rpYq51chD0cGPVAGdHKuU1rkKG+t4FI0ZWjrM8CbF-wVLnPOQQ6E4AiHPRkCukkvzmF3QlJKcl7BpRFUKWN-5iiuHuFg487c4QIg1POiDNlUjnjeCaDQwo44WklO3FU6pOh4eskMbknkPCUTRYxJKGVchXjcH2O8A524AAtMDtDowEiM-4FAKycIYEo9gRxOFIsCfIywm7-gMO3GstHIULqGAUTyrg2LgWKPeTkXwDVzFQzoWMbFpjdtA7m3DWn8PJEsOyGDag4OpX7Ih7l2g2R5FmKUSMVh94s3uvNKAImZb6AkANDeswSZk2MY05ZI8U75yhlwQsmnwP0cQEa1YOxtDlD0GMuioo2OjVvhHOVdmD6Mo9hFxzuWEA8aJjydkuVJwq3tNaBiakShWilZKkLY9C6RfDP2UYZF75ZDJjaDKRQsoqBGFaEmVoKgpcCnVwFx9T7qvG-7bQ6tpNaUouaSpstg5LeKagzMMoRvpfzc656B2vz9iUQ07S6kNCTDjKZiYLC4wDmgkoH4tnfkXtXK96tIcg45SzDc-kTaMimmyPcYUXI0VxjU5tvNzjMCuLANDzqlFRjWEotcvQFoLtWDjDUuZDx2SLJqxD8dl71lpI4MTyQzo4caxyo6ZHFrwJXjbZMdtwcNsONS09hlO2iXn25z5gohieyuE0LOBR9hSICslUZ1IGh92syZaqvbkAlf8nuFx6CuRVN1ou7IbI99rBkTBNoKXPaZdeuyVDpronOSxgKz8SVw1OSEeTFIFYFzlFWlvE4ZQRu02dAzYRPZ71Q1in5PMCO8zuvmP0MhmJqRBoikN7jxC-bNxTqV+4a0WVislex3oAaeg42aXRR2o317b019nM+gXVpmNTDz4gOm9OlD7RYvkHH3ggA */
   id: "calibrateTray",
   initial: "loading",
 
@@ -92,7 +117,6 @@ export default setup({
       nozzleId: 1,
     },
 
-    count: 0,
     tray: {
       id: self.crypto.randomUUID(),
       name: "",
@@ -126,6 +150,9 @@ export default setup({
         tray.slotDeltaX > 0 &&
         tray.slotDeltaY > 0,
     },
+
+    "set.testing": { actions: "setTesting" },
+    "set.tray": { actions: "setTray" },
   },
 
   states: {
@@ -145,8 +172,6 @@ export default setup({
 
     naming: {
       on: {
-        set: { actions: "setTray" },
-
         calibrate: {
           target: "calibrating",
           guard: ({ context }) => context.tray.slotCountX > 0 && context.tray.slotCountY > 0,
@@ -178,10 +203,22 @@ export default setup({
       states: {
         modifying: {
           on: {
-            move: "moveAndCapture",
-            setCount: { actions: "setCount" },
-            set: { actions: "setTray" },
-            retry: "moveAndCapture",
+            move: {
+              target: "moving",
+              reenter: true,
+            },
+            retry: {
+              target: "capturing",
+              reenter: true,
+            },
+            "set.testing": {
+              reenter: true,
+              actions: "setTesting",
+            },
+            "set.tray": {
+              reenter: true,
+              actions: "setTray",
+            },
 
             retakeEmpty: {
               target: "retake",
@@ -192,25 +229,28 @@ export default setup({
               target: "retake",
               actions: assign({ assignTo: "filled" }),
             },
+
+            testZ: "testingZ",
           },
         },
 
-        moveAndCapture: {
-          invoke: {
-            src: "headToAndCapture",
-            input: ({ context }) => {
-              const count = context.count; // Adjust for zero-based index
-              const { slotCountY, slotDeltaX, slotDeltaY, lastUsedX, lastUsedY } = context.tray;
-
-              const slotY = count % slotCountY;
-              const slotX = (count - slotY) / slotCountY;
-
-              const x = lastUsedX + slotX * slotDeltaX;
-              const y = lastUsedY + slotY * slotDeltaY;
-
-              // debugger;
-              return [context.api, x, y, context.cArgs] as const;
+        moving: {
+          invoke: [
+            {
+              src: "headMoveTo",
+              input: ({ context }) => {
+                const { x, y } = getTraySlotPos(context.tray, context.testing.pickupNr);
+                return [context.api, x, y] as const;
+              },
+              onDone: "capturing",
             },
+          ],
+        },
+
+        capturing: {
+          invoke: {
+            src: "captureLeftCam",
+            input: ({ context }) => [context.api, context.cArgs],
             onDone: {
               target: "modifying",
               actions: assign({
@@ -256,14 +296,46 @@ export default setup({
 
         capturingFailed: {
           on: {
-            setCount: { actions: "setCount" },
             set: { actions: "setTray" },
-            retry: "moveAndCapture",
+            retry: "capturing",
+          },
+        },
+
+        testingZ: {
+          invoke: [
+            {
+              src: "headMoveTo",
+              input: ({ context }) => [
+                context.api,
+                context.testing.nozzleId,
+                context.tray.offsetZ ?? 0,
+                { Nozzle: context.testing.nozzleId },
+              ],
+            },
+            {
+              src: "nozzleMoveTo",
+              input: ({ context }) => [
+                context.api,
+                context.testing.nozzleId,
+                context.tray.offsetZ ?? 0,
+              ],
+            },
+          ],
+
+          on: {
+            stop: "capturing",
+            "set.tray": {
+              reenter: true,
+              target: "testingZ",
+              actions: assign({
+                tray: ({ context, event }) => assignPartial(context.tray, event.tray),
+              }),
+            },
           },
         },
       },
 
-      initial: "moveAndCapture",
+      initial: "moving",
 
       on: {
         back: "naming",
@@ -284,26 +356,22 @@ export default setup({
 
         pickedUp: {
           on: {
-            capture: "capturingNozzle",
             waste: "wasting",
             placeDown: "placingDown",
+            drop: "dropping",
           },
         },
 
         capturingNozzle: {
           invoke: {
-            src: "captureLeftCam",
+            src: "captureNozzle",
             input: ({ context }) => {
-              return [context.api, context.cArgs] as const;
+              return [context.api, context.testing.nozzleId, context.cArgs] as const;
             },
             onDone: {
               target: "pickedUp",
               actions: assign({
-                saved: false,
-                tray: ({ context: c, event }): Tray => ({
-                  ...c.tray,
-                  [c.assignTo === "empty" ? "slotEmptyImage" : "slotFilledImage"]: event.output,
-                }),
+                imageRef: ({ event }) => event.output,
               }),
             },
             onError: {
@@ -322,11 +390,55 @@ export default setup({
           },
         },
 
-        wasting: {},
+        wasting: {
+          invoke: {
+            src: "wasteNozzle",
+            input: ({ context }) => [context.api, context.testing.nozzleId],
+            onDone: "idle",
+          },
+        },
 
-        placingDown: {},
+        placingDown: {
+          invoke: {
+            src: "placeDown",
+            input: ({ context }) => {
+              const { x, y } = getTraySlotPos(context.tray, context.testing.placedownNr);
+              return [context.api, context.testing.nozzleId, x, y] as const;
+            },
+            onDone: "idle",
+          },
+        },
 
-        pickingUp: {},
+        pickingUp: {
+          invoke: {
+            src: "pickUp",
+            input: ({ context }) =>
+              [
+                context.api,
+                context.testing.nozzleId,
+                context.tray.id,
+                context.testing.pickupNr,
+                context.tray.lastUsedX,
+                context.tray.lastUsedY,
+              ] as const,
+            onDone: {
+              target: "capturingNozzle",
+              reenter: true,
+            },
+          },
+        },
+
+        dropping: {
+          invoke: {
+            src: "dropNozzle",
+            input: ({ context }) => [context.api, context.testing.nozzleId],
+            onDone: "idle",
+          },
+        },
+      },
+
+      on: {
+        back: "naming",
       },
 
       initial: "idle",

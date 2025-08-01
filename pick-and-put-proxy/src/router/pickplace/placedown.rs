@@ -35,7 +35,21 @@ impl PlacedownTo {
 
 pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   let nzid = args.nozzle_id;
-  let (x, y, z) = args.to.coords()?;
+  let (mut x, mut y, z) = args.to.coords()?;
+
+  use crate::router::nozzle::{NozzleMemory, NozzleMemoryState};
+  match NozzleMemory::get(nzid).await.state {
+    NozzleMemoryState::Component { offset_x, offset_y } => {
+      x += offset_x;
+      y += offset_y;
+    }
+    NozzleMemoryState::SuckingEmpty => {
+      log::warn!("Nozzle {nzid} is sucking empty. Failed to pickup?");
+    }
+    NozzleMemoryState::Idle | NozzleMemoryState::SuckingUnknown => {
+      log::warn!("Nozzle {nzid} is idle or sucking unknown. Placing down without offset.");
+    }
+  }
 
   head::move_and_wait(head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
 

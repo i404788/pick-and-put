@@ -1,5 +1,5 @@
-mod camera_capture;
 mod camera_routes;
+mod capture_args;
 mod capture_nozzles;
 mod captured_image;
 
@@ -17,7 +17,7 @@ use crate::{
   udp::{SimpleUdp, get_udp_socket},
 };
 
-pub use camera_capture::*;
+pub use capture_args::*;
 pub use capture_nozzles::*;
 pub use captured_image::*;
 

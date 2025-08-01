@@ -5,10 +5,10 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::computer_vision::bounding::AngledRect;
 
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-pub struct GrayImageWasm(#[cfg_attr(feature = "wasm", wasm_bindgen(skip))] pub RgbImage);
+pub struct ImageWasm(#[cfg_attr(feature = "wasm", wasm_bindgen(skip))] pub RgbImage);
 
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-impl GrayImageWasm {
+impl ImageWasm {
   #[cfg_attr(feature = "wasm", wasm_bindgen(js_name = "fromWebp"))]
   pub fn from_webp(mut webp_data: Vec<u8>) -> Self {
     let mut input = std::io::Cursor::new(&mut webp_data);
@@ -40,9 +40,22 @@ impl GrayImageWasm {
   }
 }
 
-impl From<&GrayImageWasm> for GrayImage {
-  fn from(image: &GrayImageWasm) -> Self {
+impl From<&ImageWasm> for GrayImage {
+  fn from(image: &ImageWasm) -> Self {
     let dynamic: DynamicImage = image.0.clone().into();
     dynamic.to_luma8()
+  }
+}
+
+impl From<DynamicImage> for ImageWasm {
+  fn from(image: DynamicImage) -> Self {
+    ImageWasm(image.to_rgb8())
+  }
+}
+
+impl From<GrayImage> for ImageWasm {
+  fn from(image: GrayImage) -> Self {
+    let dynamic: DynamicImage = image.into();
+    ImageWasm(dynamic.to_rgb8())
   }
 }

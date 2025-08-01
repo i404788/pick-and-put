@@ -11,11 +11,10 @@ use std::{collections::BTreeMap, time::Duration};
 use log::{debug, warn};
 use tokio::time::{Instant, sleep};
 
-use crate::{
-  PacketBuilder, ensure, router::nozzle::nozzles_memory::NozzleMemory, seq, udp::get_udp_socket,
-};
+use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
 
 pub use nozzle_status::*;
+pub use nozzles_memory::{NozzleMemory, NozzleMemoryState};
 
 const PORT: u16 = 8031;
 const ADDR: &str = "192.168.1.31:8031";
@@ -114,11 +113,11 @@ pub async fn action(id: u8, cmd: &NozzleAction) -> crate::Result<NozzleStatus> {
 
   let resp = socket.send_recv(ADDR, &packet).await?;
 
-  use nozzles_memory::NozzleState;
+  use nozzles_memory::NozzleMemoryState;
   NozzleMemory::get_mut(id).await.state = match &cmd {
-    NozzleAction::SuckStart => NozzleState::Sucking,
-    NozzleAction::SuckStop => NozzleState::Idle,
-    NozzleAction::Blow => NozzleState::Idle,
+    NozzleAction::SuckStart => NozzleMemoryState::SuckingUnknown,
+    NozzleAction::SuckStop => NozzleMemoryState::Idle,
+    NozzleAction::Blow => NozzleMemoryState::Idle,
   };
 
   nozzle_status_from_bytes(&resp)
@@ -216,6 +215,7 @@ pub async fn initialize() -> crate::Result<()> {
     let cmd = get_nozzle_to_cmd(&NozzleMoveTo::to(id, 3600));
     socket.send_to(ADDR, &cmd).await?;
     sleep(Duration::from_millis(50)).await;
+    NozzleMemory::get_mut(id).await.position = 2600;
   }
 
   socket.send_recv(ADDR, &[seq(), 0x04]).await?;

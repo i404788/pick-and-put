@@ -4,7 +4,7 @@ use imageproc::{contours::find_contours_with_threshold, geometry::min_area_rect}
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use super::image::GrayImageWasm;
+use super::image::ImageWasm;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "wasm", wasm_bindgen(inspectable))]
@@ -20,6 +20,12 @@ impl AngledRect {
 
   pub fn polygon(&self) -> [Point<f32>; 4] {
     [self.0[0], self.0[1], self.0[2], self.0[3]]
+  }
+
+  pub fn center(&self) -> Point<f32> {
+    let x = (self.0[0].x + self.0[2].x) / 2.0;
+    let y = (self.0[0].y + self.0[2].y) / 2.0;
+    Point { x, y }
   }
 }
 
@@ -45,10 +51,17 @@ impl AngledRect {
     let dy = self.0[3].y - self.0[0].y;
     (dx * dx + dy * dy).sqrt()
   }
+
+  #[cfg_attr(feature = "wasm", wasm_bindgen(getter, js_name = "center"))]
+  pub fn center_js(&self) -> Vec<f32> {
+    let x = (self.0[0].x + self.0[2].x) / 2.0;
+    let y = (self.0[0].y + self.0[2].y) / 2.0;
+    vec![x, y]
+  }
 }
 
 #[cfg_attr(feature = "wasm", wasm_bindgen(js_name = "findBoundingRect"))]
-pub fn find_bounding_rect(image: &GrayImageWasm) -> Option<AngledRect> {
+pub fn find_bounding_rect(image: &ImageWasm) -> Option<AngledRect> {
   let extremes = find_extremes(&image.into());
   let contours = find_contours_with_threshold::<i32>(&image.into(), extremes.max_value - 50);
 

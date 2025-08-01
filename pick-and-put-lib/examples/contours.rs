@@ -7,7 +7,7 @@ use imageproc::{
 };
 
 fn main() {
-  let mut image = open("./middle.webp").unwrap();
+  let mut image = open("./image.webp").unwrap();
 
   let gray = image.clone().into_luma8();
   let extremes = find_extremes(&gray);

@@ -1,7 +1,7 @@
 import { CameraFilled } from "@ant-design/icons";
 import { Button, Card, Result } from "antd";
 import { CrossedImage } from "@/app/feeder-params/[paramId]/configure/page";
-import type { CaptureArgs } from "@/bindings";
+import type { CaptureArgs, PnpError } from "@/bindings";
 import { CaptureArgsController } from "./capture-args";
 
 export function CameraSidebar(props: {
@@ -9,27 +9,36 @@ export function CameraSidebar(props: {
   args?: CaptureArgs;
   onArgs?: (args: CaptureArgs) => void;
   loading?: boolean;
-  error?: boolean | string;
+  error?: boolean | PnpError | string;
   retry?: () => void;
   retryDisabled?: boolean;
   actions?: React.ReactNode;
   onXY?: (x: number, y: number, e: MouseEvent) => void;
   className?: string;
 }) {
+  let error: string | undefined;
+  if (props.error) {
+    if (typeof props.error === "string") {
+      error = props.error;
+    } else if (typeof props.error === "boolean") {
+      error = "An error occurred while capturing the image.";
+    } else if ("message" in props.error && typeof props.error.message === "string") {
+      error = `${props.error.kind}: ${props.error.message}`;
+    } else {
+      error = `Error kind: ${props.error.kind}`;
+    }
+  }
+
   return (
     <Card
       className={props.className}
       style={{ overflow: "hidden" }}
       cover={
-        props.error ? (
+        error ? (
           <Result
             status="error"
             title="Camera error"
-            subTitle={
-              typeof props.error === "string"
-                ? props.error
-                : "An error occurred while capturing the image."
-            }
+            subTitle={error}
             extra={[
               props.retry && (
                 <Button type="primary" key="retry" onClick={() => props.retry?.()}>

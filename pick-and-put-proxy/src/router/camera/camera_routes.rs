@@ -5,6 +5,7 @@ use qubit_macros::handler;
 use crate::RouteCtx;
 use crate::router::camera::CameraSide;
 use crate::router::camera::CaptureArgs;
+use crate::router::images::ImageData;
 use crate::router::images::ImageRef;
 
 use crate::router::images::image_save;
@@ -27,7 +28,35 @@ pub async fn camera_capture_nozzle(
   args: super::CaptureArgs,
 ) -> crate::Result<ImageRef> {
   let image = super::capture_nozzle(nozzle_id, side, args).await?;
-  image_save(image.try_into()?)
+  let image = ImageData::try_from(image)?;
+  let image_ref = image_save(image.clone())?;
+
+  tokio::spawn(async move {
+    use crate::router::nozzle::{NozzleMemory, NozzleMemoryState};
+    use imageproc::image::GrayImage;
+    use pick_and_put_lib::computer_vision::find_bounding_rect;
+
+    let img_width = image.width as f32;
+    let img_height = image.height as f32;
+
+    let gray_image = GrayImage::try_from(image).unwrap();
+    let Some(rect) = find_bounding_rect(&gray_image.into()) else {
+      // TODO: Maybe nozzle is not sucking?
+      NozzleMemory::get_mut(nozzle_id).await.state = NozzleMemoryState::SuckingEmpty;
+      log::warn!("No component found for nozzle {nozzle_id} on {side:?}");
+
+      return;
+    };
+
+    let center_comp = rect.center();
+    let offset_x = center_comp.x - img_width / 2.0;
+    let offset_y = center_comp.y - img_height / 2.0;
+
+    NozzleMemory::get_mut(nozzle_id).await.state =
+      NozzleMemoryState::Component { offset_x, offset_y };
+  });
+
+  Ok(image_ref)
 }
 
 #[handler(query)]
