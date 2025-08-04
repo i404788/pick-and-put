@@ -9,7 +9,4 @@
     "name": "Proxy",
     "path": "./pick-and-put-proxy"
   }],
-
-  "rust-analyzer.cargo.features": ["wasm"],
-  "rust-analyzer.check.features": ["wasm"]
 }

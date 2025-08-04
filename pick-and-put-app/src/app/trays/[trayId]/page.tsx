@@ -2,8 +2,10 @@
 
 import {
   ArrowLeftOutlined,
+  ColumnHeightOutlined,
   ControlOutlined,
   DeleteFilled,
+  NumberOutlined,
   ReloadOutlined,
   ToolOutlined,
 } from "@ant-design/icons";
@@ -43,8 +45,12 @@ export default function CreateTrayPage() {
     },
   });
 
-  if ($.matches("calibrating")) {
-    return <CalibratingScreen $={$} send={send} />;
+  if ($.matches("calibratingXY")) {
+    return <CalibratingXYScreen $={$} send={send} />;
+  }
+
+  if ($.matches("calibratingZ")) {
+    return <CalibratingZScreen $={$} send={send} />;
   }
 
   if ($.matches("testing")) {
@@ -113,11 +119,20 @@ export default function CreateTrayPage() {
 
         <Button
           type={$.can({ type: "save" }) ? "default" : "primary"}
-          onClick={() => send({ type: "calibrate" })}
-          disabled={!$.can({ type: "calibrate" })}
-          icon={<ControlOutlined />}
+          onClick={() => send({ type: "calibrateZ" })}
+          disabled={!$.can({ type: "calibrateZ" })}
+          icon={<ColumnHeightOutlined />}
         >
-          Calibrate
+          Calibrate Z
+        </Button>
+
+        <Button
+          type={$.can({ type: "save" }) ? "default" : "primary"}
+          onClick={() => send({ type: "calibrateXY" })}
+          disabled={!$.can({ type: "calibrateXY" })}
+          icon={<NumberOutlined />}
+        >
+          Calibrate XY
         </Button>
         <Button
           onClick={() => send({ type: "test" })}
@@ -125,6 +140,51 @@ export default function CreateTrayPage() {
           icon={<ToolOutlined />}
         >
           Test
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function CalibratingZScreen({ $, send }: TrayPageMachine) {
+  return (
+    <Card className="max-w-xl">
+      <Descriptions
+        title="Create Tray"
+        items={[
+          {
+            label: "offset Z",
+            children: (
+              <InputNumber
+                size="small"
+                step={10}
+                value={$.context.tray.offsetZ}
+                onChange={(value) => send({ type: "set.tray", offsetZ: value })}
+              />
+            ),
+          },
+        ]}
+      />
+
+      <div className="mt-4 flex items-center gap-2">
+        <Button
+          loading={$.matches("saving")}
+          type={$.can({ type: "save" }) ? "primary" : "default"}
+          disabled={!$.can({ type: "save" }) || $.context.saved}
+          onClick={() => send({ type: "save" })}
+        >
+          Save
+        </Button>
+
+        <div className="flex-1"></div>
+
+        <Button
+          type="link"
+          onClick={() => send({ type: "back" })}
+          disabled={!$.can({ type: "back" })}
+          icon={<ArrowLeftOutlined />}
+        >
+          Return
         </Button>
       </div>
     </Card>
@@ -257,7 +317,7 @@ function TestingScreen({ $, send }: TrayPageMachine) {
   );
 }
 
-function CalibratingScreen({ $, send }: TrayPageMachine) {
+function CalibratingXYScreen({ $, send }: TrayPageMachine) {
   const api = $.context.api;
   const ctx = $.context;
   const { src } = useWebP(api, ctx.imageRef);
@@ -400,7 +460,7 @@ function CalibratingScreen({ $, send }: TrayPageMachine) {
           className="max-w-xl"
           extra={
             <Checkbox
-              value={$.matches({ calibrating: "testingZ" })}
+              value={$.matches({ calibratingXY: "testingZ" })}
               onChange={(e) =>
                 e.target.checked ? send({ type: "testZ" }) : send({ type: "stop" })
               }

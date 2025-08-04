@@ -82,8 +82,8 @@ export default setup({
       return api.pickup.mutate(nozzleId, { Tray: { trayId, slotNr, startX, startY } });
     },
 
-    async placeDown(api: Api, nozzleId: number, x, y) {
-      return api.placedown.mutate(nozzleId, { Place: { x, y, z: null } });
+    async placeDown(api: Api, nozzleId: number, x, y, z: number) {
+      return api.placedown.mutate(nozzleId, { PlaceNoOffsets: { x, y, z } });
     },
 
     async wasteNozzle(api: Api, nozzleId: number) {
@@ -92,9 +92,14 @@ export default setup({
     async dropNozzle(api: Api, nozzleId: number) {
       return api.nozzle_action.mutate(nozzleId, "Blow").then(unwrap);
     },
+
+    async nozzlesHome(api: Api) {
+      // api.
+      // api.nozzle_action
+    },
   }),
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QGMCGAbAlgIwE6oBcwAVfATwGJkBBXKWAbQAYBdRUABwHtZMDMuAO3YgAHogBMTABzSAdNIDsAVgAsyjQGZpTAIxMAbABoQZRAFpdu+bokGdATmVLlDiQ80BfTybRY8hCTkFLCoAG5gzGxIINy8-EIi4ggGiiZmCO4GcqqGmsr5ig4GTIqqit6+GDj4RKSolLBgBHJEsPyCUFEicXwCwjHJ1soSOaW6BpoSKpqquqrpFraKcsq6buW5UpoblSB+NYH1jc2t5N0xvQkDoEMOipo5syPLmkwSsosIugWPk6rSNTKSYlVSqPYHAJ1chydBcVAQTCdCgQIRgORIsJcADW6MhtSCDVh8MRnQQmK4aGuUQunB4fUSg0kElUcgchgkO0U0icsk0aVMiF0mn0qw+zmcTik0gkEOqUMJZDkglQAFskVAqPKCbTYvTrkkhc55IoDK5dGVlIomCMFoKEDpHjJSmDnIZpCK5f4CcdlWqNRQ2gRdVd+obvjy-kxiooJEDSgZjPb9NJWdbiu9DAmvYdoUTQmEA6jBOiKbi5PijjCCxryYIsVT+jTWD19WGmd8ZgowVIHKoHB4WZovtNlHILfdAWVtPzwT59tqq0TKx1NdhUMhsSG24zbkbZHJTebLdbbV99Py5O53KppQOHDmFb6VwGg9v4u2999jYezQ4Leop4sl8wLyNI9hqNaijCqaXjziuioVouq5yKqXCIgAZmQAZoRE74MjcYiSB6cj2Ka8yKCo9hzMoXwPI8+R9iUTBTAY7JwVU3pLkqL6dKh6GYFhAa4M0uBkPhBodh8fxKAYFFUamPwgTypHRqokwehaTDvI+PowrxUD8Zh2HIk0LRBhqEmfkRCCWOsCixrOtj-r8AoZG4TAOc40HLLYEy6dxSFcShaHGQGZlnA0Vm7jZli3qsBjqOpEzSPMHjnmpcjaUw5RyalIqlAFeY8chGpGYJJmaiJBCoLiACiqocAQ4ktpcO6Eck0mkbJ8mgTR54WqMOhSK4OjrGsc6cbmiEGeVQnItVtVgAAYgArug6DRR1xEyeR5QKf1yYJt2PKpu8EjzHMRUzaVfGhRVr5wAQABaW3hl1ZFyftfVKfaHgMU4HhffkF3SNdz63YZuFFmiGL1jieLITdwVldDZIUo2QjNtEdIfjFySOYe6xWDI5Rxq4dGzAorjqQOZplP24P6ZDSFNatuAwyWcNYuWCEQyjfFoGzHPo-DmOCNjrZ49tCCE9B-4pmTGgOF8t7ZLkkxTBapr3E4TPLizQsEOzAZgLguBcLgcgcOghAYZbqpBdN-O5mVRsm6LDaEE2rBvR2VjcoeygsVI7yUQY7h0VIbIDhoHpWjaF36yVAuGYtuIorDZaI8FyOu3x6dgHWXvUr7rW4wR70kZ9vXUb97kkTyrgfIr6nJ07UJlYXFBmxbVs23bDsd3pBup3IhfF5S3tY2XON6tL4Zy8TiuxsrGU6CdbgSJyQ4su3s3uyLUDLagmDoJAITNH7X7zKK3I-AO1gt9MXyJQ446cpmHm5IV8FIy7ndBaoGFhqE+Z8L7VTEtfGytgDyMVPMKB+w57SpE8v2JwiYdgXWmA+P+ucAG1DKhZToz0QgEC4BwaBBNOREwVqTVeFM-ojAULYYEiUpyxjBng52zMx7EKgKQiKBBzjl3npXDsagwIzDNPoSCIwvipTHICPsIwLpfTjO3fhFB1ybioUKSMqkYxxnUAmJMGQLysl7HJbSvJ8hcKmk+GE-CMQQHPhQDgmBNwAFVKGiNDPjYiwJxyyWcDscC0EBosjZOUcJOxSazE0U9MqHjNyQB8RQAA7qgdokQ-HtXetveQJR7jqXUCKbeZihSfxyDEjBagpCJkSe0ZJnjcQQHSQPZAYAAAiXAMkSzyQvKShTDFlESgUWwdhImsj7NyVIcTUwJO4Y4okziUltPSRAC2vi57+JltvD4ozSkTIqRleyYJuQ7GWACFiTSUKHw1AAOS4AALxeW44spZ4a83-k4pJQCQGdGeW88+k9xaSzakMr8IowSGOBFkTQMiFFqByNBAqUoLwcQXPgv5zSAXGyPsC95YAe7m0ttbW2BB7a4EdnzXF9zgEEqea84lYLp4DJYHohAiKcrjljPMDQOU2HIPMTIJ06xVA7DNLIG0k1sU8NWf8wyDzOhgPPhACgkCWq7PyR2RFA4rzBxkBoOM2966ICUDYSc3IbVKHyHcsqWS8Wak+dzBGw9ArOKdauNlpdOWDPEV+OMJF+QjGjHMgC0hzycl0NEooNpvJ2FsA6vinSNS9P6ZnLm2cPXFVaEqilG5019MEL6n2-qdVQpssGhiKhewRrKFG5Mth1YxMolMbQDh7HypWUqNZrSNSbKzt8nOCq+0FvWYOjgZaZ4VqloGmyMLWTFPhcURFaxImtptQ8Tkp0U2GS2RQjxyJXU5rpYq51chD0cGPVAGdHKuU1rkKG+t4FI0ZWjrM8CbF-wVLnPOQQ6E4AiHPRkCukkvzmF3QlJKcl7BpRFUKWN-5iiuHuFg487c4QIg1POiDNlUjnjeCaDQwo44WklO3FU6pOh4eskMbknkPCUTRYxJKGVchXjcH2O8A524AAtMDtDowEiM-4FAKycIYEo9gRxOFIsCfIywm7-gMO3GstHIULqGAUTyrg2LgWKPeTkXwDVzFQzoWMbFpjdtA7m3DWn8PJEsOyGDag4OpX7Ih7l2g2R5FmKUSMVh94s3uvNKAImZb6AkANDeswSZk2MY05ZI8U75yhlwQsmnwP0cQEa1YOxtDlD0GMuioo2OjVvhHOVdmD6Mo9hFxzuWEA8aJjydkuVJwq3tNaBiakShWilZKkLY9C6RfDP2UYZF75ZDJjaDKRQsoqBGFaEmVoKgpcCnVwFx9T7qvG-7bQ6tpNaUouaSpstg5LeKagzMMoRvpfzc656B2vz9iUQ07S6kNCTDjKZiYLC4wDmgkoH4tnfkXtXK96tIcg45SzDc-kTaMimmyPcYUXI0VxjU5tvNzjMCuLANDzqlFRjWEotcvQFoLtWDjDUuZDx2SLJqxD8dl71lpI4MTyQzo4caxyo6ZHFrwJXjbZMdtwcNsONS09hlO2iXn25z5gohieyuE0LOBR9hSICslUZ1IGh92syZaqvbkAlf8nuFx6CuRVN1ou7IbI99rBkTBNoKXPaZdeuyVDpronOSxgKz8SVw1OSEeTFIFYFzlFWlvE4ZQRu02dAzYRPZ71Q1in5PMCO8zuvmP0MhmJqRBoikN7jxC-bNxTqV+4a0WVislex3oAaeg42aXRR2o317b019nM+gXVpmNTDz4gOm9OlD7RYvkHH3ggA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QGMCGAbAlgIwE6oBcwAVfATwGJkBBXKWAbQAYBdRUABwHtZMDMuAO3YgAHogBMAZgBsARgB0ADgDsAVnkqALDKVStagDQgyiORIC+F42ix5CJchVioAbmGZskIbr35CRcQQZFWNTBAkmJgUDKTk5AE5ZJTklNKUrGwwcfCJSVEpYMAIFIlh+QShPEV8+AWFvIOktFQU5LQSopK1IlQkjEzMpJjU2pgS5NTUlEYSErUyQWxyHfMLi0vJq71r-BtAmqSnldTUVOXlZAfDzcbaNcZSmCQk5hesl7Ps88gV0LlQEEwlQoECEYAUwNcXAA1hDlt9HAU-gCgZUEFCuGg9p5tpweHUAo0zCpZAoQhJ1KoVDIJDI1FIwoglFpFAlXlNaUo1Ew5Ex3lk7LkkWQFIJUABbYFQChlAh4nwEvaBRCyLRaGJSGaqRLNSlMhDqiQKaYs+kyKTzaQZD4I4VrMWS6VUL7CgBaCt29RVCEt7QU-T5fKpIQN3NGTD6Kj0kZUKkjCUWdtWv3FUpByaIAA0AJqepXe4kISa6BQ081XWRXA3xOnkjR8nqk+PmJOulPIlyuZ1gwQQzFwhSZkUKLvSjGCaHY+q41g1AtEg6qpQJE3RyZxtQSFpamsqVcvc3PeN9NTtNtCjuizPS3OyuDyuc7Bf7MRmDRKMsyCv0qv0g0MoorLRnMlqUh0li2u2PzIjelS5goEpcECABmZDOkh7j5n4hZLhEpLkqotJSPo0aRO0BoyEwUhli0nQpAkMxagKnyXjB17QbeOaIchmBoc6uDFLgZDYYSr5NARug0tIpFKORWgGtoMgxAk+5yMMHQdDIF4rOxQ6cfB3FIah6EgkUJRytKonKkWqkKHEdKspETBMaoYbsgocwTPI3LahoOmIg6cFQAhxl8aZMrmZsBTWbhb7FkwynURMUQtPIWhxIygwIPurT8lRvKTCkW42oKukjsFoW8fxIKCQQqBwgAohKHAECJT74jhi7xZSNFScRsnyQajGjJ0PQjEciXmJBZWBb8lVGdVEUUHVDVgAAYgArug6Cxd1El9URMktHJvIKdlaSrgkZ78joPIhPMAX2vNBkhYt3Ygr2-aTrC8LQRVr1VR9UATlOhAzqwe3iYg5w0ecSTXdIciks8lEjAGdEGKysYXE9V76WxXH6a1m24D24KQj9g7DkFgPcWgJNk+imLTkIs5eJ1Yk+rDZaJJaW5xCjEgGhln5xupZzmGqMiJlBbEA4ThnEwQpPOmAuC4FwuAKBw6CEChWsSgT5W04rb3K6rzM-azgjs-OXXQ8WRVljypzqYlRFo9ESRMc80zsrIeN6QtCirXCoIUwOf3y6bulE2HYCg1i4Ns5DHWKg7Pq9YR0kkSdQ3ZfuylzPu0xSNJ6kzaxJsvWbCEJxQ6ua9ruv64bxtzbBdOh8Ua1JzbdvPpnRY8-D-NI0L7k0ddfIpEoFpOSoQcK3HSsMyrTNQOtqCYOgkDOMUUM+upnRlqdZ4MtIcbneEW6rlNEGsokFpVzTter+b6+W1vO97xAK1CXahzDOXMizmFLLIXk6hpIJAtEoACPJNT7hZEkF4iUWJv2RJZEE2BUDIBhEfIsaoNSixcvDPUoRsq0mNNoFGpJVJnVlrNZ6WCHzSkhBAPeFAOCYHwQAVQ4IQvC-Q4j2XVBlKiIR+SURePcS4OgogyTUMvB02CoA614XCCAAiKAAHdUDlA8OnL0+0zCdDht+LQaQGQuQtDIRSlJ6zpQytRdo88VG-DURo-BkAdGt2QGAAAIlwXRttjEvmPuYr8MgrHcmGPPWQMjjQlnUgo54JFlFyxrqw8o7CeE+O0RwUEmtBHhOHnhRI1FomxJsQk+x2UzzKXNMjC010MrqA8Tkio6iv6bwAHJcAAF6DK4V9Sm0Jqb-VUWwyoFt+lDJGYnFmKcwksCET1Bi0SqwkWuucA0RxFAPVpJfRs2ksmd1FF43p0oBnDK4U3LWOs9YEANrgI2mDLkzJ6agRmNyFl737iswenMbJ4SkNuDUag0rgu5EVYW2UeijSmhMcwFxy5L3OSwz5uTZnXMqNvXe+86rCXWUEPOGpqISHiOYeexF9nqBiMivoSRkpTE6di7pCh9E4plGMqOHcsWlC+Vygx3TAU4jTsAkxjsXjTBNOCqIiVtBalgQ41cKSpjljktudlQqeVPLwdKYJoSI59nGb9AV+MvH+KNSEwQ4qIZrLKaA4R-RPyX0VSEUWqqqHSCccjVI5hYG6F1dazR0odF8qptHbJHK8nhsqAIh1qcnVSoiUWCQmzyzbP5ns31fUGznBSK8b8pVq4XL1ZyiAJSeGfUjtGy1ekvHVq4BwWtINlkStTfbF1PU3Xyuckq719Tb6pDkRcKlfIRjI11cFN0PFgbEC4AABU0ZtIpUaJkxorXOhd0ol2rvweu5NqzSWIBcdEeefsXK8nLlMRS-J7Iy05LodoJEMXMPxruzCYBbmLONYIU130t2NpXt8aU86f1-r3gBk9wKQGgvihe5QVF+g3vUqcRSZ4UO7Poje-Qs7XqQa4O4aDYBI31pAx8xtEGF2-v+eRjgcHJU9sQ2SiYGpAy8kjNMUM2Up2tG1aSBiuhqKEbNsRkyzpcH4LPYaYYl7UM8hmBh+9F1rr2ReBXFTsxxMf0k+FZ0UUCBbGdWx89CmUPXpU3e64MM5hPtgWdFTpJX5TPfuBpWYUaoyhkwQszcVDjKQ0DyI4GhZCpBrOMYutjpCZqSM-KwHxBDITgCID5rHAtmHsuApyURXJ8fCCuTygEXIkX5M-Mt1H-iAmlJl0xxYzhi2-OF38di7MIBZNEFJkQ4iMQMJkz9ek0x1aHr2slKm1wrhiWkE8YYLT+smFqbc2g3Mx1+AAC0wOUerjstytFpGlNIBgoEjrMaueMcRUiWhSC0HVmL8ZjkqLtrOrwVIl1LuyfcJE9ytFiNSjKfINIYPc13OuOYXtFg6Dlxytx8NuWygcgMsMF5qGusMOQenPPm28xFSHFTUbZVAiVl4iRC0zDW7GmjXmSOjZBVlw0p8GTzBm4BMCAEZi0X3HSLoCNBvlsFSHPFUB8fxXZDQxIWk5IZMYhzmiK32QFVAtdLHuR469zhKLoIVjjRSRZQlxX6l3LJM3PMLQUQaVVdBxxcHczpQEr-lroY35GUyx8olek25KLDAUGdKiFwMM0iYQLq1XynfFhPJ5SMzwkgLz5AkA0jk2hFziOadk7JQ3CswJwsA4eIWtH0EadQbx+TwN9brhsVF9Dp6kJn-V+StECPD8jY4nR4yvCrNjBPiO9AxAbG01k8hg-UauT8jefy7m57G+Z30vJPwxPUhcbQbj5j7PpMoF43IaSWnjM8M5Q2Ryj9+fi3+kBw+F+NJGS6pJhhXY61qaeK475o+jCMVQdfOXcu6Xn-kB20iToq3hXCHjA1GaVpHiB5A6A-RDybWFRtUqAAx-0QVEysShWAhciAMQDR3VQbC3CclSX3xgMPzgITSgCb2nwZ0clGF621TOE3xviwIcw1W3FRX0EIJH2FRbTbTpwQ0oP5FXB0AnU+2u0oXCA6ALSH3Ghv3cQe2DiI3D3N3BQHTpBfifwAg8lkGuhnnaCr2gOo2-Vp0qAPTXQ4AUJvWUO-BhWukon3Bw1NDjFUEiH530KIzozI0QIoIa3VEYhNHmDkhGkRQ6yjEc2mChVeGohclV3BkqGI1IwY3IPpy8I6HdT8NeG5ECLDD6E00pH3DmGcj0Ot2pygAMx8wUMmHVRRktFFh5G7yKxZE8haFPHGFj3OCiO6QQjAFEDqGe08Mdl0F13ZCVUmHNyVSizHT0ErgDW8LZSSyAA */
   id: "calibrateTray",
   initial: "loading",
 
@@ -172,14 +177,16 @@ export default setup({
 
     naming: {
       on: {
-        calibrate: {
-          target: "calibrating",
-          guard: ({ context }) => context.tray.slotCountX > 0 && context.tray.slotCountY > 0,
-        },
-
         test: {
           target: "testing",
           guard: ({ context }) => !!context.saved,
+        },
+
+        calibrateZ: "calibratingZ",
+
+        calibrateXY: {
+          target: "calibratingXY",
+          guard: ({ context }) => context.tray.slotCountX > 0 && context.tray.slotCountY > 0,
         },
       },
     },
@@ -199,7 +206,7 @@ export default setup({
       },
     },
 
-    calibrating: {
+    calibratingXY: {
       states: {
         modifying: {
           on: {
@@ -207,14 +214,17 @@ export default setup({
               target: "moving",
               reenter: true,
             },
+
             retry: {
               target: "capturing",
               reenter: true,
             },
+
             "set.testing": {
               reenter: true,
               actions: "setTesting",
             },
+
             "set.tray": {
               reenter: true,
               actions: "setTray",
@@ -229,8 +239,6 @@ export default setup({
               target: "retake",
               actions: assign({ assignTo: "filled" }),
             },
-
-            testZ: "testingZ",
           },
         },
 
@@ -301,44 +309,14 @@ export default setup({
           },
         },
 
-        testingZ: {
-          invoke: [
-            {
-              src: "headMoveTo",
-              input: ({ context }) => [
-                context.api,
-                context.testing.nozzleId,
-                context.tray.offsetZ ?? 0,
-                { Nozzle: context.testing.nozzleId },
-              ],
-            },
-            {
-              src: "nozzleMoveTo",
-              input: ({ context }) => [
-                context.api,
-                context.testing.nozzleId,
-                context.tray.offsetZ ?? 0,
-              ],
-            },
-          ],
-
-          on: {
-            stop: "capturing",
-            "set.tray": {
-              reenter: true,
-              target: "testingZ",
-              actions: assign({
-                tray: ({ context, event }) => assignPartial(context.tray, event.tray),
-              }),
-            },
-          },
+        exiting: {
+          invoke: {},
         },
       },
 
       initial: "moving",
 
       on: {
-        back: "naming",
         test: {
           target: "testing",
           guard: ({ context }) => !!context.saved,
@@ -403,7 +381,13 @@ export default setup({
             src: "placeDown",
             input: ({ context }) => {
               const { x, y } = getTraySlotPos(context.tray, context.testing.placedownNr);
-              return [context.api, context.testing.nozzleId, x, y] as const;
+              return [
+                context.api,
+                context.testing.nozzleId,
+                x,
+                y,
+                context.tray.offsetZ ?? 0,
+              ] as const;
             },
             onDone: "idle",
           },
@@ -442,6 +426,52 @@ export default setup({
       },
 
       initial: "idle",
+    },
+
+    calibratingZ: {
+      states: {
+        movingToPickup: {
+          invoke: {
+            src: "headMoveTo",
+            input: ({ context }) => {
+              const { x, y } = getTraySlotPos(context.tray, 0);
+              return [context.api, x, y, { Nozzle: 1 }] as const;
+            },
+            onDone: "moveNozzleDown",
+          },
+        },
+        moveNozzleDown: {
+          invoke: {
+            src: "nozzleMoveTo",
+            input: ({ context }) => [
+              context.api,
+              context.testing.nozzleId,
+              context.tray.offsetZ ?? 0,
+            ],
+            onDone: "modifying",
+          },
+        },
+        moveNozzleUp: {
+          invoke: {
+            src: "nozzleMoveTo",
+            input: ({ context }) => [context.api, context.testing.nozzleId, 2000],
+            onDone: "#calibrateTray.naming",
+          },
+        },
+        modifying: {
+          on: {
+            back: "moveNozzleUp",
+
+            "set.tray": {
+              actions: "setTray",
+              target: "moveNozzleDown",
+              reenter: true,
+            },
+          },
+        },
+      },
+
+      initial: "movingToPickup",
     },
   },
 });

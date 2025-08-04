@@ -11,46 +11,46 @@ import { TestingNozzles } from "@/components/pages/testing-nozzles";
 import { unwrap } from "@/lib/api";
 
 export default function TestingPage() {
-	const api = useContext(ApiContext);
+  const api = useContext(ApiContext);
 
-	// api.useEffect((msg) => {
-	// 	if (msg.type === "Errored") {
-	// 		const error = msg.intoErrored();
-	// 		console.error("Received error:", error.message);
-	// 	} else {
-	// 		console.log(`Received ${msg.type}:`, msg.toJSON());
-	// 	}
-	// });
+  // api.useEffect((msg) => {
+  // 	if (msg.type === "Errored") {
+  // 		const error = msg.intoErrored();
+  // 		console.error("Received error:", error.message);
+  // 	} else {
+  // 		console.log(`Received ${msg.type}:`, msg.toJSON());
+  // 	}
+  // });
 
-	const [msg, context] = useMessage();
-	async function reinitializeNozzle() {
-		await api.nozzle_initialize.mutate().then(unwrap);
-		msg.success("Reinitialized nozzle");
-	}
+  const [msg, context] = useMessage();
+  async function reinitializeNozzle() {
+    await api.nozzles_initialize.mutate().then(unwrap);
+    msg.success("Reinitialized nozzle");
+  }
 
-	async function reinitializeHead() {
-		await api.head_initialize.mutate().then(unwrap);
-		msg.success("Reinitialized head");
-	}
+  async function reinitializeHead() {
+    await api.head_initialize.mutate().then(unwrap);
+    msg.success("Reinitialized head");
+  }
 
-	return (
-		<div className="grid gi xl:grid-cols-3 grid-cols-2 gap-4">
-			{context}
+  return (
+    <div className="grid gi xl:grid-cols-3 grid-cols-2 gap-4">
+      {context}
 
-			<TestingHead api={api} />
-			<TestingNozzles api={api} />
-			<TestingCamera api={api} />
-			<TestingConveyor api={api} />
-			<TestingCameraNozzle api={api} />
+      <TestingHead api={api} />
+      <TestingNozzles api={api} />
+      <TestingCamera api={api} />
+      <TestingConveyor api={api} />
+      <TestingCameraNozzle api={api} />
 
-			<div className="flex gap-2">
-				<Button className="flex-1" onClick={reinitializeHead}>
-					Reinitialize head
-				</Button>
-				<Button className="flex-1" onClick={reinitializeNozzle}>
-					Reinitialize nozzle
-				</Button>
-			</div>
-		</div>
-	);
+      <div className="flex gap-2">
+        <Button className="flex-1" onClick={reinitializeHead}>
+          Reinitialize head
+        </Button>
+        <Button className="flex-1" onClick={reinitializeNozzle}>
+          Reinitialize nozzle
+        </Button>
+      </div>
+    </div>
+  );
 }
