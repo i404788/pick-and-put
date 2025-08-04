@@ -94,12 +94,11 @@ export default setup({
     },
 
     async nozzlesHome(api: Api) {
-      // api.
-      // api.nozzle_action
+      await api.nozzles_reset.mutate();
     },
   }),
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QGMCGAbAlgIwE6oBcwAVfATwGJkBBXKWAbQAYBdRUABwHtZMDMuAO3YgAHogBMAZgBsARgB0ADgDsAVnkqALDKVStagDQgyiORIC+F42ix5CJchVioAbmGZskIbr35CRcQQZFWNTBAkmJgUDKTk5AE5ZJTklNKUrGwwcfCJSVEpYMAIFIlh+QShPEV8+AWFvIOktFQU5LQSopK1IlQkjEzMpJjU2pgS5NTUlEYSErUyQWxyHfMLi0vJq71r-BtAmqSnldTUVOXlZAfDzcbaNcZSmCQk5hesl7Ps88gV0LlQEEwlQoECEYAUwNcXAA1hDlt9HAU-gCgZUEFCuGg9p5tpweHUAo0zCpZAoQhJ1KoVDIJDI1FIwoglFpFAlXlNaUo1Ew5Ex3lk7LkkWQFIJUABbYFQChlAh4nwEvaBRCyLRaGJSGaqRLNSlMhDqiQKaYs+kyKTzaQZD4I4VrMWS6VUL7CgBaCt29RVCEt7QU-T5fKpIQN3NGTD6Kj0kZUKkjCUWdtWv3FUpByaIAA0AJqepXe4kISa6BQ081XWRXA3xOnkjR8nqk+PmJOulPIlyuZ1gwQQzFwhSZkUKLvSjGCaHY+q41g1AtEg6qpQJE3RyZxtQSFpamsqVcvc3PeN9NTtNtCjuizPS3OyuDyuc7Bf7MRmDRKMsyCv0qv0g0MoorLRnMlqUh0li2u2PzIjelS5goEpcECABmZDOkh7j5n4hZLhEpLkqotJSPo0aRO0BoyEwUhli0nQpAkMxagKnyXjB17QbeOaIchmBoc6uDFLgZDYYSr5NARug0tIpFKORWgGtoMgxAk+5yMMHQdDIF4rOxQ6cfB3FIah6EgkUJRytKonKkWqkKHEdKspETBMaoYbsgocwTPI3LahoOmIg6cFQAhxl8aZMrmZsBTWbhb7FkwynURMUQtPIWhxIygwIPurT8lRvKTCkW42oKukjsFoW8fxIKCQQqBwgAohKHAECJT74jhi7xZSNFScRsnyQajGjJ0PQjEciXmJBZWBb8lVGdVEUUHVDVgAAYgArug6Cxd1El9URMktHJvIKdlaSrgkZ78joPIhPMAX2vNBkhYt3Ygr2-aTrC8LQRVr1VR9UATlOhAzqwe3iYg5w0ecSTXdIciks8lEjAGdEGKysYXE9V76WxXH6a1m24D24KQj9g7DkFgPcWgJNk+imLTkIs5eJ1Yk+rDZaJJaW5xCjEgGhln5xupZzmGqMiJlBbEA4ThnEwQpPOmAuC4FwuAKBw6CEChWsSgT5W04rb3K6rzM-azgjs-OXXQ8WRVljypzqYlRFo9ESRMc80zsrIeN6QtCirXCoIUwOf3y6bulE2HYCg1i4Ns5DHWKg7Pq9YR0kkSdQ3ZfuylzPu0xSNJ6kzaxJsvWbCEJxQ6ua9ruv64bxtzbBdOh8Ua1JzbdvPpnRY8-D-NI0L7k0ddfIpEoFpOSoQcK3HSsMyrTNQOtqCYOgkDOMUUM+upnRlqdZ4MtIcbneEW6rlNEGsokFpVzTter+b6+W1vO97xAK1CXahzDOXMizmFLLIXk6hpIJAtEoACPJNT7hZEkF4iUWJv2RJZEE2BUDIBhEfIsaoNSixcvDPUoRsq0mNNoFGpJVJnVlrNZ6WCHzSkhBAPeFAOCYHwQAVQ4IQvC-Q4j2XVBlKiIR+SURePcS4OgogyTUMvB02CoA614XCCAAiKAAHdUDlA8OnL0+0zCdDht+LQaQGQuQtDIRSlJ6zpQytRdo88VG-DURo-BkAdGt2QGAAAIlwXRttjEvmPuYr8MgrHcmGPPWQMjjQlnUgo54JFlFyxrqw8o7CeE+O0RwUEmtBHhOHnhRI1FomxJsQk+x2UzzKXNMjC010MrqA8Tkio6iv6bwAHJcAAF6DK4V9Sm0Jqb-VUWwyoFt+lDJGYnFmKcwksCET1Bi0SqwkWuucA0RxFAPVpJfRs2ksmd1FF43p0oBnDK4U3LWOs9YEANrgI2mDLkzJ6agRmNyFl737iswenMbJ4SkNuDUag0rgu5EVYW2UeijSmhMcwFxy5L3OSwz5uTZnXMqNvXe+86rCXWUEPOGpqISHiOYeexF9nqBiMivoSRkpTE6di7pCh9E4plGMqOHcsWlC+Vygx3TAU4jTsAkxjsXjTBNOCqIiVtBalgQ41cKSpjljktudlQqeVPLwdKYJoSI59nGb9AV+MvH+KNSEwQ4qIZrLKaA4R-RPyX0VSEUWqqqHSCccjVI5hYG6F1dazR0odF8qptHbJHK8nhsqAIh1qcnVSoiUWCQmzyzbP5ns31fUGznBSK8b8pVq4XL1ZyiAJSeGfUjtGy1ekvHVq4BwWtINlkStTfbF1PU3Xyuckq719Tb6pDkRcKlfIRjI11cFN0PFgbEC4AABU0ZtIpUaJkxorXOhd0ol2rvweu5NqzSWIBcdEeefsXK8nLlMRS-J7Iy05LodoJEMXMPxruzCYBbmLONYIU130t2NpXt8aU86f1-r3gBk9wKQGgvihe5QVF+g3vUqcRSZ4UO7Poje-Qs7XqQa4O4aDYBI31pAx8xtEGF2-v+eRjgcHJU9sQ2SiYGpAy8kjNMUM2Up2tG1aSBiuhqKEbNsRkyzpcH4LPYaYYl7UM8hmBh+9F1rr2ReBXFTsxxMf0k+FZ0UUCBbGdWx89CmUPXpU3e64MM5hPtgWdFTpJX5TPfuBpWYUaoyhkwQszcVDjKQ0DyI4GhZCpBrOMYutjpCZqSM-KwHxBDITgCID5rHAtmHsuApyURXJ8fCCuTygEXIkX5M-Mt1H-iAmlJl0xxYzhi2-OF38di7MIBZNEFJkQ4iMQMJkz9ek0x1aHr2slKm1wrhiWkE8YYLT+smFqbc2g3Mx1+AAC0wOUerjstytFpGlNIBgoEjrMaueMcRUiWhSC0HVmL8ZjkqLtrOrwVIl1LuyfcJE9ytFiNSjKfINIYPc13OuOYXtFg6Dlxytx8NuWygcgMsMF5qGusMOQenPPm28xFSHFTUbZVAiVl4iRC0zDW7GmjXmSOjZBVlw0p8GTzBm4BMCAEZi0X3HSLoCNBvlsFSHPFUB8fxXZDQxIWk5IZMYhzmiK32QFVAtdLHuR469zhKLoIVjjRSRZQlxX6l3LJM3PMLQUQaVVdBxxcHczpQEr-lroY35GUyx8olek25KLDAUGdKiFwMM0iYQLq1XynfFhPJ5SMzwkgLz5AkA0jk2hFziOadk7JQ3CswJwsA4eIWtH0EadQbx+TwN9brhsVF9Dp6kJn-V+StECPD8jY4nR4yvCrNjBPiO9AxAbG01k8hg-UauT8jefy7m57G+Z30vJPwxPUhcbQbj5j7PpMoF43IaSWnjM8M5Q2Ryj9+fi3+kBw+F+NJGS6pJhhXY61qaeK475o+jCMVQdfOXcu6Xn-kB20iToq3hXCHjA1GaVpHiB5A6A-RDybWFRtUqAAx-0QVEysShWAhciAMQDR3VQbC3CclSX3xgMPzgITSgCb2nwZ0clGF621TOE3xviwIcw1W3FRX0EIJH2FRbTbTpwQ0oP5FXB0AnU+2u0oXCA6ALSH3Ghv3cQe2DiI3D3N3BQHTpBfifwAg8lkGuhnnaCr2gOo2-Vp0qAPTXQ4AUJvWUO-BhWukon3Bw1NDjFUEiH530KIzozI0QIoIa3VEYhNHmDkhGkRQ6yjEc2mChVeGohclV3BkqGI1IwY3IPpy8I6HdT8NeG5ECLDD6E00pH3DmGcj0Ot2pygAMx8wUMmHVRRktFFh5G7yKxZE8haFPHGFj3OCiO6QQjAFEDqGe08Mdl0F13ZCVUmHNyVSizHT0ErgDW8LZSSyAA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QGMCGAbAlgIwE6oBcwAVfATwGJkBBXKWAbQAYBdRUABwHtZMDMuAO3YgAHogCMATgDsUgHQSALAA4ArExlK1agGwy1SgDQgyiAEzKAzPPUS5SpRPMbzAXzcm0WPIRLkKWFQANzBmNiQQbl5+IRFxBH0TMwRzJiZ5bSsJFXNzXQ01XJkPLwwcfCJSVEpYMAJ5Ilh+QShwkWi+AWFIhOldJUzLFRUtXRddKzVkyXdPEG8Kv2ra+sbydsjO2J7QPtkbZRUlfSV08xkVXRnU8ysFFSYlKSkrx80pK1KF8t8q8nk6C4qAgmFaFAgQjA8jBwS4AGtoYs-v4aoDgaDWghYVw0DtwptODwunFehZzIMpExxtplEwcnorDcrEwFDIZAUrGd2cpLN9kZVUWR5AALLgAWzAFCaBEJUWJO3iiFGN3s0nk5hGrxGanuTE1-N+gpWoolUoFfgAWnLtt0lQgThkskcZEx7topMZTIhdCobGkWS97I4rOzDT5jQCxZKqEa-AANACaNoVdrJDsemV1LrdnrUnpujgk8ld2SUVimhi5anDS3+aKCwTBUAhUJhgjhiPkFvrwsbzexHdxhG6BNYHVTpL2iCsKgUaku1npzk9TO9CHsCjyBWeugkVj3F1rKJNPebSelcFl462k92Ykk+ZUJYKe79zis5k+qqUrvkAyYfNVBeQxjmPSM0TPVok3kcUuFBAAzMhmwoODQhTGI02nBAWWfX0tBeKQ1AkCR6VVNJi03X0ngrEYTnA5YASgqAYLgxDkPBXB6lwMgMJJe8Elw-9RmeECSLI9d93LeQpC-XRXnLe4CIY3tuzjFoWMTWD4MwJCULqBoZWbPjFXTfdzHkbIXDVaxdAKKQfypTIWS0UNPyuFShTUiMR2grS2N0jiWwM9YahMrCHw3Jx5Fzal6VdaldH1VV3UydlfXkz5q08091PPfydL0zj6lQREAFFxQ4AheJvIlMKnSKhPw0SiPEiRVSKGwK3zT8SPLUZdBypi8r87T2JQriCFKsAADEAFd0HQcKGsEpg8JEwjiNI9rJNUGRLNyUZdS0UZ8iGyCRs07Sm3BSFBGhHEux7LzmNYrgbqgQc4TxUdWGWgTEBOksGVkHQuUAmRyP1f85H0NJqRkfI5jKHzVNerS0CqubcBQu6HqHJ71Jey6YMxghsYHHEfqEMcIjq-j7SBmQQYMXUzgXVU3V0DU3VIqYTlnc7hXRtSsZx8EwFwXAuFweQOHQQgEJl8VvLrYnUfy0XyfFz6qZHGm-tq+V6oBjdpBsAipAkAZf0eWdVWkZ8D1kT1LGyOypCF1W-k1ybptbe7207JEidyjXRr9xEvuHfFDbp42GfTJqNrE7aUs9IYpB3Fwv0uL55mesO619krEQoSXpdl+XFeV72IOFkmtMjsBo+pwRaYnE3GdUYH1FBtmIcc4tZ01D3f2Z+4vZFsmKdaGbUEwdBIECep-vtXk1BLFRnFZfQD2tlQHfyTJPmUItnieGsC9D4bw6umedfnxfl8mni17MlkuvzTUuSmSZNAdr+Ww8k-R+k9NbUMXsjKtBhBAJeFAOCYGQPCAAqhwd+2EJjD3LHnd0qhpiSQKMWESIx6SyVyJ+KBV5mxyyQYiCAaCKAAHdUDNDCEbW0K1JBZRfHofcxEkqOEPpJAw+1QxqEsM4Z4zgwLX1Rl5aBUBaHIMgIw6uyAwAABEuBMPbhwu868eEcj4VMa2TxVCqiIbYE6jxpCajuMjH48iTSKOUfQxhEBpboP0V3MyRjXz8LMUIjqJxLInSLLJAYR45FqxcdQmBD9mwADkuAAC9UnwLxkHBEIdnEAlcYk1oKT0lL1bvrPRLAMGRU1M8Xh+hxiAVDAAySs5h4KSOBWeGSgqHNBoYUqAxSMlSgrjLOWCsCBK1wCrQu+T4lKP6YM0petY6VJ8YnbCn4tDyEMJlXIAZJg-h0P+Fw6QKxc2eD0jSWtZ5QCfkvCAFBX41Xjpw02FYtm8wPPU44KpdqAUUBSOcIECh+hKDEk8szekwJYVClsWTHq5NiZCq5MKNJlJWVUhIeQRjbOyNkdQy4BjXBEUUaxxEvwQ0+J7cF9dGhzLGagZAzZtG6IDvjYOddGJolceo5lOjBDot+qsl5Bj0zYufNmfFGgSJEssbqMJzxtASKzkRMFKMkXcvpYg5BzYPFtgRZy1SPK6G6o4IKg2wrO7rOqccNkr4ORpGOs0lI1t5WhkVToOSqrLk0M8VwDgiDbr6oJoiiFmrYXyD9QGymQ424d1vL4zBmoJV4oZISk4IT9obVZMq4iEip6XUtNdZsxAuAAAU6FzQ4Gy7JhM8kXTvkWtCJby2VrNcsoVmKZx5Espqa2SUcjbyIjcCiGQ7CPDsPofMBbG3XTAIsrR-Ka0GpmQ24urQm3vXnWkoZLKBUdotV2nCPb3L9vpCMaQBCXVXDEa8SYEgFxFD3INGlXKG6zoCkVYKawCAbDWaZDZJ6+12XPUOq93DlC2DvZcekvV87qrDe+9dUBLQUGjOwkVibIocgeH2ukcgXLmFVJ8DIzgJGAX1LvaQXswCiC6EGwOK6b5olo-R3WsbynxvpgByKD7Xh1JyFZT835JKaAsnOP0+hpDpEPDO5DF50NHr48+Yxb4hNfjXC66QlFVAHicEoE5XIfXgkU-+iKgkPbOVZk4NUdxwMbj4YoA8lxtDbxkMJjw8xBDwTgCIVdKRuPmckMSlIc4ZKSoo-zcYjj-PohBM2K1PGEhJHXEJU5zg7KhkItSL26HEtBZwklLeZHjr3D9Jpmc2Rtm8wMxoN0eLcuYGaPlrhCAJH7XGBoPcoYtDOEhpJF4JZeY4c+L6fNr7VL9laC102eR5zpH1HZNIdsvQuvZFmMslgtAnCzvBpxGqkM+z8jN+0xxLJkZsuWOy+YbiehU26QCokuRnGpQh2lItP1BROx-frLr8zD1AekX8dwDByaO1dZt02E3WoSBIzeuo5xnEmO5-Iv3JD2GfFRM4v85Jg8qJrfp33sKqt7oYdzBnQxEckjkDI+gs7Y-LHJCQePfJXWbkTyKxEOsiWeFoGTiMfxhaSnmIia0FzM4m+reTGNUBi2bHcyAHO+hnGLEjmnAwijuYqxuPI+1HCTFUL6QFORjNQCV5Idz+0qQ0lAo8KnLqNNQck+MO3e5umS7iRGzAcCwDm9SOPSy-U7iBj6mjjcBQLLutIXYihMXmPCmNSohhHA-cY83tbiktvkq7X3IoAigjMvW1N9cnWC6-csh7gBdkGhcjyRC5Ie48OnBJXGFnRGX5i-9IVxAcvwOYqXHyEpU6BYc8WzWl+FV5jRjF9RQl6HSWLCaG5wYJwVJVCkXrxucnYTXAHgr+yOP9aE9aoVky1oe6-fLdp3IAwXJRhEU39bTU1jVAq-1HcRwxftXwlNZfqdPN8U1pCIMpLFn8SE388hnti8o1A0zd58Cs0g5BMhhcNAVctAw8H07gFVWp-4ZV3c3s31DVmxLQ-cBhVR2QHg71pA19PhcgWcNJN0PpS0K1kEq1U9nBiMrhLIuciIvxFJ5J6DiC50F0L94DWtyMYpOsngH1Dd7BiN7AAUJFxhlB5I+pBCN0xpAo59AtWtpN-wkcQN9BmYflVRRhixXhpAB87I+5D8Dt5BWMNJy885FBWQDNHBXQJF7d0dMxHYphjg4ZHgwUPAgA */
   id: "calibrateTray",
   initial: "loading",
 
@@ -166,7 +165,7 @@ export default setup({
         src: "load",
         input: ({ context }) => [context.api, context.trayId],
         onDone: {
-          target: "naming",
+          target: "home",
           actions: assign({
             saved: true,
             tray: ({ context, event }) => event.output ?? context.tray,
@@ -175,7 +174,7 @@ export default setup({
       },
     },
 
-    naming: {
+    home: {
       on: {
         test: {
           target: "testing",
@@ -308,10 +307,6 @@ export default setup({
             retry: "capturing",
           },
         },
-
-        exiting: {
-          invoke: {},
-        },
       },
 
       initial: "moving",
@@ -321,6 +316,8 @@ export default setup({
           target: "testing",
           guard: ({ context }) => !!context.saved,
         },
+
+        home: "exiting",
       },
     },
 
@@ -421,11 +418,14 @@ export default setup({
         },
       },
 
-      on: {
-        back: "naming",
-      },
-
       initial: "idle",
+
+      on: {
+        home: {
+          target: "exiting",
+          reenter: true,
+        },
+      },
     },
 
     calibratingZ: {
@@ -440,6 +440,7 @@ export default setup({
             onDone: "moveNozzleDown",
           },
         },
+
         moveNozzleDown: {
           invoke: {
             src: "nozzleMoveTo",
@@ -451,17 +452,9 @@ export default setup({
             onDone: "modifying",
           },
         },
-        moveNozzleUp: {
-          invoke: {
-            src: "nozzleMoveTo",
-            input: ({ context }) => [context.api, context.testing.nozzleId, 2000],
-            onDone: "#calibrateTray.naming",
-          },
-        },
+
         modifying: {
           on: {
-            back: "moveNozzleUp",
-
             "set.tray": {
               actions: "setTray",
               target: "moveNozzleDown",
@@ -472,6 +465,18 @@ export default setup({
       },
 
       initial: "movingToPickup",
+
+      on: {
+        home: "exiting",
+      },
+    },
+
+    exiting: {
+      invoke: {
+        src: "nozzlesHome",
+        input: ({ context }) => [context.api],
+        onDone: "home",
+      },
     },
   },
 });

@@ -96,11 +96,6 @@ impl NozzleMoveTo {
       ..Default::default()
     }
   }
-
-  pub fn with_speed(mut self, speed: u8) -> Self {
-    self.speed = Some(speed);
-    self
-  }
 }
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -212,8 +207,11 @@ pub async fn initialize() -> crate::Result<()> {
   let socket = get_udp_socket(PORT);
 
   for id in 1..=8 {
+    action(id, &NozzleAction::SuckStop).await?;
+
     let cmd = get_nozzle_to_cmd(&NozzleMoveTo::to(id, 3600));
     socket.send_to(ADDR, &cmd).await?;
+
     sleep(Duration::from_millis(50)).await;
     NozzleMemory::get_mut(id).await.position = 2600;
   }
