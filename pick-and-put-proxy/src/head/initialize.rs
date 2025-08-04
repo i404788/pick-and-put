@@ -5,10 +5,8 @@ use tokio::time::sleep;
 
 use crate::{
   PacketBuilder,
-  router::{
-    camera::{CameraSide, CaptureArgs, capture},
-    head::HeadMoveTo,
-  },
+  camera::{CameraSide, CaptureArgs, capture},
+  head::HeadMoveTo,
   seq,
   udp::get_udp_socket,
   vision::find_fiducial_zero,

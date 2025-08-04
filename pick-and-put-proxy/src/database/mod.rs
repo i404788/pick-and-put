@@ -1,4 +1,4 @@
-use crate::router::images::{ImageRef, image_persist, image_remove};
+use crate::images::{ImageRef, image_persist, image_remove};
 
 pub mod attached_nozzles;
 pub mod components;

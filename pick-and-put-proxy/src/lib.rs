@@ -12,3 +12,13 @@ mod utils;
 pub use utils::*;
 
 pub mod vision;
+
+pub(crate) mod camera;
+pub(crate) mod conveyor;
+pub(crate) mod database;
+pub(crate) mod feeder;
+pub(crate) mod head;
+pub(crate) mod images;
+pub(crate) mod nozzle;
+pub(crate) mod pickplace;
+pub(crate) mod position;

@@ -4,7 +4,7 @@ use std::time::Duration;
 use tokio::time::sleep;
 
 use crate::PnpError;
-use crate::router::position::Position;
+use crate::position::Position;
 
 use super::super::{camera, head, nozzle};
 use super::{CameraSide, CaptureArgs, CapturedImage};

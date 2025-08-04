@@ -3,13 +3,10 @@ use std::collections::BTreeMap;
 use qubit_macros::handler;
 
 use crate::RouteCtx;
-use crate::px_to_mm;
-use crate::router::camera::CameraSide;
-use crate::router::camera::CaptureArgs;
-use crate::router::images::ImageData;
-use crate::router::images::ImageRef;
 
-use crate::router::images::image_save;
+use crate::camera::{CameraSide, CaptureArgs};
+use crate::images::{ImageData, ImageRef, image_save};
+use crate::px_to_mm;
 
 #[handler(query)]
 pub async fn camera_capture(
@@ -33,7 +30,7 @@ pub async fn camera_capture_nozzle(
   let image_ref = image_save(image.clone())?;
 
   {
-    use crate::router::nozzle::{NozzleMemory, NozzleMemoryState, NozzleRotate, rotate};
+    use crate::nozzle::{NozzleMemory, NozzleMemoryState, NozzleRotate, rotate};
     use imageproc::image::GrayImage;
     use pick_and_put_lib::computer_vision::find_bounding_rect;
 

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use tokio::time::sleep;
 
-use crate::router::{head, nozzle, position::Position};
+use crate::{head, nozzle, position::Position};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[qubit::ts]
@@ -39,7 +39,7 @@ impl PlacedownTo {
 pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   let nzid = args.nozzle_id;
 
-  use crate::router::nozzle::{NozzleMemory, NozzleMemoryState};
+  use crate::nozzle::{NozzleMemory, NozzleMemoryState};
 
   let (offset_x, offset_y) = match NozzleMemory::get(nzid).await.state {
     NozzleMemoryState::Component {

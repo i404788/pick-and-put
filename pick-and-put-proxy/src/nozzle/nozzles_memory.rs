@@ -1,7 +1,7 @@
 /// A quick and dirty way to prevent any more Nozzle heads from braking.
 ///
 ///
-use crate::router::nozzle::NOZZLE_COUNT;
+use crate::nozzle::NOZZLE_COUNT;
 
 use std::sync::LazyLock;
 use tokio::sync::{RwLock, RwLockMappedWriteGuard, RwLockReadGuard, RwLockWriteGuard};

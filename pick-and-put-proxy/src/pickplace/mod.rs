@@ -13,13 +13,13 @@ pub mod routes {
 
   #[qubit_macros::handler(mutation)]
   pub async fn pickup(_ctx: Ctx, nozzle_id: u8, from: PickUpFrom) -> crate::Result<()> {
-    use crate::router::pickplace::pickup::Pickup;
+    use crate::pickplace::pickup::Pickup;
     super::pickup::pickup(&Pickup { nozzle_id, from }).await
   }
 
   #[qubit_macros::handler(mutation)]
   pub async fn placedown(_ctx: Ctx, nozzle_id: u8, to: PlacedownTo) -> crate::Result<()> {
-    use crate::router::pickplace::placedown::PlaceDown;
+    use crate::pickplace::placedown::PlaceDown;
     super::placedown::placedown(&PlaceDown { nozzle_id, to }).await
   }
 }

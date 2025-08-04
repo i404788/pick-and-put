@@ -4,9 +4,9 @@ macro_rules! make_routes {
     ::paste::paste! {
       pub mod routes {
         use super::*;
-        use $crate::router::database::DatabaseEntryDb;
+        use $crate::database::DatabaseEntryDb;
 
-        trait __AssertImpl: $crate::router::database::DatabaseEntry {}
+        trait __AssertImpl: $crate::database::DatabaseEntry {}
         impl __AssertImpl for $ident {}
 
         #[qubit_macros::handler(query)]

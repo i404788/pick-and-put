@@ -12,10 +12,10 @@ pub struct ImageData {
 
 impl_serialization!(ImageData);
 
-impl TryFrom<crate::router::camera::CapturedImage> for ImageData {
+impl TryFrom<crate::camera::CapturedImage> for ImageData {
   type Error = PnpError;
 
-  fn try_from(captured: crate::router::camera::CapturedImage) -> Result<Self, PnpError> {
+  fn try_from(captured: crate::camera::CapturedImage) -> Result<Self, PnpError> {
     let grayimage: GrayImage = captured.try_into()?;
     grayimage.try_into()
   }

@@ -1,5 +1,5 @@
 use crate::make_routes;
-use crate::router::{database::DatabaseEntry, images::ImageRef};
+use crate::{database::DatabaseEntry, images::ImageRef};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]

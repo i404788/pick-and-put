@@ -1,5 +1,5 @@
 use crate::PnpError;
-use crate::router::images::ImageData;
+use crate::images::ImageData;
 
 use imageproc::image::GrayImage;
 use imageproc::image::{self, DynamicImage};

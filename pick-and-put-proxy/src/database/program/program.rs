@@ -1,4 +1,4 @@
-use crate::{make_routes, router::database::DatabaseEntry};
+use crate::{database::DatabaseEntry, make_routes};
 
 use super::ProgramStep;
 
@@ -11,10 +11,21 @@ struct Program {
   description: Option<String>,
   kicad_file_id: Option<uuid::Uuid>,
 
+  components: Vec<ProgramComponent>,
+  fiducials: Vec<(f32, f32)>,
+
   created_at: chrono::DateTime<chrono::Utc>,
   last_used: Option<chrono::DateTime<chrono::Utc>>,
+}
 
-  steps: Vec<ProgramStep>,
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[qubit::ts(optional_fields)]
+struct ProgramComponent {
+  component_id: uuid::Uuid,
+  rotation: f64,
+  x: f64,
+  y: f64,
 }
 
 impl DatabaseEntry for Program {

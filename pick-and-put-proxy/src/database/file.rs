@@ -1,4 +1,4 @@
-use crate::{make_routes, router::database::DatabaseEntry};
+use crate::{database::DatabaseEntry, make_routes};
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
