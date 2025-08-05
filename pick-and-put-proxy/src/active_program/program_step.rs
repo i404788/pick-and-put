@@ -6,5 +6,5 @@ pub enum ProgramStep {
   HeadMoveTo(head::HeadMoveTo),
   PlaceDown(pickplace::PlaceDown),
   PickUp(pickplace::Pickup),
-  AlignNozzles(pickplace::NozzlesAlign),
+  AlignNozzle(u8, camera::CaptureArgs),
 }

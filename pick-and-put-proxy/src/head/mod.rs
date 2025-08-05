@@ -16,7 +16,7 @@ use std::{fmt::Display, time::Duration};
 use log::{debug, warn};
 use tokio::time::sleep;
 
-use crate::{PacketBuilder, Subscribable, ensure, seq, udp::get_udp_socket};
+use crate::{Notifier, PacketBuilder, ensure, seq, udp::get_udp_socket};
 
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -39,7 +39,7 @@ impl Display for HeadPosition {
 pub(crate) const ADDR: &str = "192.168.1.32:8032";
 pub(crate) const PORT: u16 = 8032;
 
-pub(crate) static POSITION: Subscribable<HeadPosition> = Subscribable::new();
+pub(crate) static POSITION: Notifier<HeadPosition> = Notifier::new();
 
 macro_rules! send_forget {
   ($msg: expr) => {
@@ -52,7 +52,7 @@ pub async fn wait_until(x: f32, y: f32, align: Align) -> crate::Result<()> {
   loop {
     sleep(Duration::from_millis(100)).await;
     let pos = get_position().await?;
-    send_forget!(pos);
+    send_forget!(&pos);
 
     debug!("Waiting for pos {x}:{y}: {pos}");
     if pos.current_x >= x - 4.0
@@ -102,7 +102,7 @@ pub async fn move_to(args: HeadMoveTo) -> crate::Result<()> {
   debug!("Received move response: {size:?} bytes");
 
   let pos = parse_move_resp(&buff[..size])?;
-  send_forget!(pos);
+  send_forget!(&pos);
 
   Ok(())
 }
@@ -140,7 +140,7 @@ pub async fn get_position() -> crate::Result<HeadPosition> {
   debug!("Received get pos response: {size:?} bytes");
 
   let pos = parse_move_resp(&buff[..size])?;
-  send_forget!(pos);
+  send_forget!(&pos);
 
   Ok(pos)
 }

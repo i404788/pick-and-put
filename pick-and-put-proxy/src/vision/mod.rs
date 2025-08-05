@@ -1,4 +1,7 @@
+mod detect_matrix;
 mod fiducial_zero;
+
+pub use detect_matrix::*;
 pub use fiducial_zero::*;
 
 use crate::{CameraSide, px_to_mm};

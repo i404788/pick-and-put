@@ -13,6 +13,7 @@ pub use utils::*;
 
 pub mod vision;
 
+pub(crate) mod active_program;
 pub(crate) mod camera;
 pub(crate) mod conveyor;
 pub(crate) mod database;

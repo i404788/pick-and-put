@@ -221,6 +221,14 @@ pub async fn initialize() -> crate::Result<()> {
   Ok(())
 }
 
+pub async fn reset() -> crate::Result<()> {
+  for id in 1..=8u8 {
+    action(id, &NozzleAction::SuckStop).await?;
+  }
+
+  initialize().await
+}
+
 async fn get_nozzle_buf(id: u8, action: &NozzleAction) -> crate::Result<Vec<u8>> {
   let mut out = Vec::with_capacity(16);
   out.push(seq());

@@ -16,7 +16,7 @@ pub struct Component {
 
   /// This is the ID of the feeder that this component is expected to be in.
   /// Only if the component was in the feeder last time it was used.
-  pub expected_in_feeder_id: Option<u32>,
+  pub expected_in_feeder_id: Option<u8>,
 
   pub image: Option<ImageRef>,
 }

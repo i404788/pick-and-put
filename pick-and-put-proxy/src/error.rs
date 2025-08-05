@@ -42,6 +42,21 @@ pub enum PnpError {
     partition: &'static str,
   },
 
+  #[error("Missing component {component_id} in program {program_id}")]
+  MissingComponent {
+    component_id: uuid::Uuid,
+    program_id: uuid::Uuid,
+  },
+
+  #[error("Missing any nozzle for component {component_id} in program {program_id}")]
+  NoAllowedNozzlesForComponent {
+    component_id: uuid::Uuid,
+    program_id: uuid::Uuid,
+  },
+
+  #[error("No active program compiled")]
+  NoActiveProgram,
+
   #[error("Bad request: {0}")]
   BadRequest(String),
 

@@ -1,11 +1,18 @@
 use crate::images::{ImageRef, image_persist, image_remove};
 
-pub mod attached_nozzles;
-pub mod components;
-pub mod feeder_params;
-pub mod file;
-pub mod program;
-pub mod tray;
+pub(crate) mod attached_nozzles;
+pub(crate) mod components;
+pub(crate) mod feeder_params;
+pub(crate) mod file;
+pub(crate) mod program;
+pub(crate) mod tray;
+
+pub use attached_nozzles::*;
+pub use components::*;
+pub use feeder_params::*;
+pub use file::*;
+pub use program::*;
+pub use tray::*;
 
 pub trait DatabaseEntry: serde::de::DeserializeOwned + serde::Serialize {
   const PARTITION: &'static str;

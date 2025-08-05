@@ -15,11 +15,7 @@ pub async fn nozzles_initialize(_ctx: RouteCtx) -> crate::Result<()> {
 
 #[handler(mutation)]
 pub async fn nozzles_reset(_ctx: RouteCtx) -> crate::Result<()> {
-  for id in 1..=8u8 {
-    super::action(id, &super::NozzleAction::SuckStop).await?;
-  }
-
-  super::initialize().await
+  super::reset().await
 }
 
 #[handler(mutation)]

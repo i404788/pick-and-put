@@ -1,13 +1,12 @@
 use std::sync::LazyLock;
 
-use futures::lock::Mutex;
-use tokio::sync::mpsc::Sender;
+use tokio::sync::{Mutex, RwLock, mpsc::Sender};
 
-pub struct Subscribable<T: Clone> {
+pub struct Notifier<T: Clone> {
   subs: LazyLock<Mutex<Vec<Sender<T>>>>,
 }
 
-impl<T: Clone> Subscribable<T> {
+impl<T: Clone> Notifier<T> {
   pub const fn new() -> Self {
     Self {
       subs: LazyLock::new(Default::default),
@@ -20,10 +19,57 @@ impl<T: Clone> Subscribable<T> {
     futures::stream::unfold(rx, |mut rx| async move { Some((rx.recv().await?, rx)) })
   }
 
-  pub async fn send(&self, item: T) {
-    let subs = self.subs.lock().await;
-    for sub in subs.iter() {
-      let _ = sub.try_send(item.clone());
+  pub async fn send(&self, item: &T) {
+    let mut subs = self.subs.lock().await;
+    let mut to_remove: Vec<usize> = Vec::new();
+
+    for (i, sub) in subs.iter().enumerate() {
+      if sub.is_closed() {
+        to_remove.push(i);
+        continue;
+      }
+
+      if let Err(e) = sub.try_send(item.clone()) {
+        log::warn!("Failed to send item to subscriber {i}: {e}");
+        to_remove.push(i);
+      }
     }
+
+    for i in to_remove.iter() {
+      subs.remove(*i);
+    }
+  }
+}
+
+impl<T: Clone> Default for Notifier<T> {
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
+pub struct SubscribableValue<T: Clone> {
+  pub value: RwLock<T>,
+  pub notifier: Notifier<T>,
+}
+
+impl<T: Clone> SubscribableValue<T> {
+  pub const fn new(value: T) -> Self {
+    Self {
+      value: RwLock::const_new(value),
+      notifier: Notifier::new(),
+    }
+  }
+
+  pub async fn get(&self) -> T {
+    self.value.read().await.clone()
+  }
+
+  pub async fn set(&self, value: T) {
+    *self.value.write().await = value.clone();
+    self.notifier.send(&value).await;
+  }
+
+  pub async fn subscribe(&self) -> impl futures::Stream<Item = T> {
+    self.notifier.subscribe().await
   }
 }

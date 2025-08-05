@@ -1,31 +1,31 @@
 use crate::{database::DatabaseEntry, make_routes};
 
-use super::ProgramStep;
-
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
-struct Program {
-  id: uuid::Uuid,
-  name: String,
-  description: Option<String>,
-  kicad_file_id: Option<uuid::Uuid>,
+pub struct Program {
+  pub id: uuid::Uuid,
+  pub name: String,
+  pub description: Option<String>,
+  pub kicad_file_id: Option<uuid::Uuid>,
 
-  components: Vec<ProgramComponent>,
-  fiducials: Vec<(f32, f32)>,
+  pub components: Vec<ProgramComponent>,
+  pub fiducials: Vec<(f32, f32)>,
 
-  created_at: chrono::DateTime<chrono::Utc>,
-  last_used: Option<chrono::DateTime<chrono::Utc>>,
+  pub board_size: (f32, f32),
+
+  pub created_at: chrono::DateTime<chrono::Utc>,
+  pub last_used: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
-struct ProgramComponent {
-  component_id: uuid::Uuid,
-  rotation: f64,
-  x: f64,
-  y: f64,
+pub struct ProgramComponent {
+  pub id: uuid::Uuid,
+  pub rotation: Option<f32>,
+  pub x: f32,
+  pub y: f32,
 }
 
 impl DatabaseEntry for Program {
