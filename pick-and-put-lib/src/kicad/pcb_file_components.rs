@@ -1,31 +1,43 @@
-use std::collections::HashMap;
-
-use kicad_parser_rs::common::{Footprint, FootprintType};
+use kicad_parser_rs::common::Footprint;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-#[wasm_bindgen(getter_with_clone)]
+#[wasm_bindgen(getter_with_clone, inspectable)]
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-pub struct KicadComponent {
+pub struct KicadFileComponent {
   pub footprint_id: String,
   pub name: String,
   pub value: Option<String>,
+  pub fiducial: bool,
   pub description: Option<String>,
+
+  pub placed: bool,
+  pub x: Option<f32>,
+  pub y: Option<f32>,
+  pub angle: Option<f32>,
 }
 
-impl TryFrom<Footprint> for KicadComponent {
+impl TryFrom<Footprint> for KicadFileComponent {
   type Error = String;
 
-  fn try_from(footprint: Footprint) -> Result<Self, Self::Error> {
-    let footprint_id = footprint
+  fn try_from(fp: Footprint) -> Result<Self, Self::Error> {
+    let footprint_id = fp
       .library_link
       .clone()
       .ok_or("Footprint `library_link` is missing")?;
 
-    let value = footprint
+    let value = fp
       .properties
       .get("Value")
-      .or_else(|| footprint.properties.get("value"))
+      .or_else(|| fp.properties.get("value"))
       .cloned();
+
+    let fiducial = fp
+      .properties
+      .get("Reference")
+      .or_else(|| fp.properties.get("reference"))
+      .cloned()
+      .map(|r| r.starts_with("FID"))
+      .unwrap_or(false);
 
     let name = footprint_id
       .split(":")
@@ -36,31 +48,14 @@ impl TryFrom<Footprint> for KicadComponent {
     Ok(Self {
       name,
       value,
+      fiducial,
 
-      description: footprint.description,
+      description: fp.description,
       footprint_id,
+      placed: fp.placed,
+      x: fp.position.as_ref().map(|f| f.x as f32),
+      y: fp.position.as_ref().map(|f| f.y as f32),
+      angle: fp.position.as_ref().and_then(|r| r.angle).map(|a| a as f32),
     })
   }
-}
-
-#[wasm_bindgen(js_name = "getComponentsFromPcbFile")]
-pub fn get_components_from_pcb_file(
-  pcb: &super::KicadPcbFile,
-) -> Result<Vec<KicadComponent>, String> {
-  let mut out: HashMap<String, KicadComponent> = HashMap::new();
-
-  for footprint in pcb.get_pcb().footprints.iter() {
-    let Some(attrs) = &footprint.attributes else {
-      continue;
-    };
-
-    if attrs.footprint_type != FootprintType::Smd {
-      continue;
-    }
-
-    let component: KicadComponent = footprint.clone().try_into()?;
-    out.insert(component.footprint_id.clone(), component);
-  }
-
-  Ok(out.into_values().collect())
 }

@@ -8,51 +8,61 @@ import { useContext } from "react";
 import { ApiContext } from "./context-provider";
 
 export default function Navbar() {
-	const api = useContext(ApiContext);
-	// const [wsStatus, $wsStatus] = useState<WsStatus>("initializing");
-	// ws.useEffectInternal((ev) => $wsStatus(ev.type));
+  const api = useContext(ApiContext);
+  // const [wsStatus, $wsStatus] = useState<WsStatus>("initializing");
+  // ws.useEffectInternal((ev) => $wsStatus(ev.type));
 
-	// useEffect(() => {
-	// 	if (ws.isOpen()) {
-	// 		$wsStatus("ws-opened");
-	// 	}
-	// });
+  // useEffect(() => {
+  // 	if (ws.isOpen()) {
+  // 		$wsStatus("ws-opened");
+  // 	}
+  // });
 
-	const pathname = usePathname();
-	const routes: MenuItemType[] = [
-		{
-			key: "/",
-			label: <Link href="/">Home</Link>,
-			type: "item",
-		},
-		{
-			key: "/testing",
-			label: <Link href="/testing">Testing</Link>,
-			type: "item",
-		},
-		{
-			key: "/components",
-			label: <Link href="/components">Components</Link>,
-			type: "item",
-		},
-		{
-			key: "/nozzles",
-			label: <Link href="/nozzles">Nozzles</Link>,
-			type: "item",
-		},
-	];
+  const pathname = usePathname();
+  const routes: MenuItemType[] = [
+    {
+      key: "/",
+      label: <Link href="/">Home</Link>,
+      type: "item",
+    },
+    {
+      key: "/testing",
+      label: <Link href="/testing">Testing</Link>,
+      type: "item",
+    },
+    {
+      key: "/components",
+      label: <Link href="/components">Components</Link>,
+      type: "item",
+    },
+    {
+      key: "/nozzles",
+      label: <Link href="/nozzles">Nozzles</Link>,
+      type: "item",
+    },
+    {
+      key: "/trays",
+      label: <Link href="/trays">Trays</Link>,
+      type: "item",
+    },
+    {
+      key: "/programs",
+      label: <Link href="/programs">Programs</Link>,
+      type: "item",
+    },
+  ];
 
-	return (
-		<>
-			<Menu
-				theme="dark"
-				mode="horizontal"
-				selectedKeys={[pathname]}
-				items={routes}
-				style={{ flex: 1, minWidth: 0 }}
-			/>
+  return (
+    <>
+      <Menu
+        theme="dark"
+        mode="horizontal"
+        selectedKeys={[pathname]}
+        items={routes}
+        style={{ flex: 1, minWidth: 0 }}
+      />
 
-			{/* {wsStatus === "initializing" && (
+      {/* {wsStatus === "initializing" && (
 				<Tag icon={<SyncOutlined spin />} bordered={false} color="processing">
 					Initializing
 				</Tag>
@@ -67,6 +77,6 @@ export default function Navbar() {
 					Errored
 				</Tag>
 			)} */}
-		</>
-	);
+    </>
+  );
 }

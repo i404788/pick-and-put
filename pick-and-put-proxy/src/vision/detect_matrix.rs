@@ -13,7 +13,7 @@ impl OffsetMatrix {
 
 use nalgebra::Matrix4;
 
-pub fn detect_matrix(image: GrayImage) -> crate::Result<OffsetMatrix> {
+pub fn fiducial_matrix(image: GrayImage) -> crate::Result<OffsetMatrix> {
   todo!();
   // let matrix = detect_matrix_impl(args).await?;
 }

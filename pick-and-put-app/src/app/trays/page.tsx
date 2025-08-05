@@ -12,13 +12,13 @@ export default function TraysPage() {
   const router = useRouter();
   const api = useContext(ApiContext);
   const { data: trays, reload } = useApi(async (): Promise<Tray[]> => {
-    const ids = await api.db_tray_list_ids.query().then(unwrap);
-    const list = ids.map((id) => api.db_tray_get.query(id).then(unwrap));
+    const ids = await api.db.trays.ids.query().then(unwrap);
+    const list = ids.map((id) => api.db.trays.get.query(id).then(unwrap));
     return Promise.all(list);
   });
 
   const { run: remove, running: removing } = useFn(async (id: string) => {
-    await api.db_tray_remove.mutate(id).then(unwrap);
+    await api.db.trays.remove.mutate(id).then(unwrap);
     await reload();
   });
 

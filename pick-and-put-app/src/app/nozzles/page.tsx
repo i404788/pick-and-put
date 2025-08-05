@@ -11,71 +11,67 @@ import { ApiContext } from "@/components/layouts/context-provider";
 import { type Api, useApi, useWebP } from "@/lib/api";
 
 const IconText = ({ icon, text }: { icon: React.FC; text: string }) => (
-	<Space>
-		{React.createElement(icon)}
-		{text}
-	</Space>
+  <Space>
+    {React.createElement(icon)}
+    {text}
+  </Space>
 );
 
-function NozzleItem(props: {
-	nozzleId: string;
-	msg: MessageInstance;
-	api: Api;
-}): React.ReactNode {
-	const router = useRouter();
-	const { nozzleId, api, msg } = props;
-	const { data: nozzle } = useApi(() => api.db_nozzle_get.query(nozzleId));
-	const { src: imageSrc } = useWebP(api, nozzle?.image);
-	const actions: React.ReactNode[] = [];
+function NozzleItem(props: { nozzleId: string; msg: MessageInstance; api: Api }): React.ReactNode {
+  const router = useRouter();
+  const { nozzleId, api, msg } = props;
+  const { data: nozzle } = useApi(() => api.db.nozzleDefs.get.query(nozzleId));
+  const { src: imageSrc } = useWebP(api, nozzle?.image);
+  const actions: React.ReactNode[] = [];
 
-	const items: ItemType[] = [];
+  const items: ItemType[] = [];
 
-	actions.push(
-		<Dropdown menu={{ items }}>
-			<a className="flex content-center gap-2" href="#">
-				Actions
-				<EllipsisOutlined className="mt-1" />
-			</a>
-		</Dropdown>,
-	);
+  actions.push(
+    <Dropdown menu={{ items }}>
+      <a className="flex content-center gap-2" href="#">
+        Actions
+        <EllipsisOutlined className="mt-1" />
+      </a>
+    </Dropdown>,
+  );
 
-	if (!nozzle) {
-		return "loading";
-	}
+  if (!nozzle) {
+    return "loading";
+  }
 
-	return (
-		<List.Item key={nozzle.id} actions={actions}>
-			<List.Item.Meta
-				avatar={<Avatar size="large" src={imageSrc} />}
-				title={nozzle.id}
-				description={nozzle.name}
-			/>
-		</List.Item>
-	);
+  return (
+    <List.Item key={nozzle.id} actions={actions}>
+      <List.Item.Meta
+        avatar={<Avatar size="large" src={imageSrc} />}
+        title={nozzle.id}
+        description={nozzle.name}
+      />
+    </List.Item>
+  );
 }
 
 export default function NozzlesPage() {
-	const [msg, ConsumeContext] = useMessage();
-	const api = useContext(ApiContext);
-	const { data: ids } = useApi(() => api.db_nozzle_list_ids.query());
+  const [msg, ConsumeContext] = useMessage();
+  const api = useContext(ApiContext);
+  const { data: ids } = useApi(() => api.db.nozzleDefs.ids.query());
 
-	return (
-		<div className="grid max-w-6xl mx-auto">
-			{ConsumeContext}
+  return (
+    <div className="grid max-w-6xl mx-auto">
+      {ConsumeContext}
 
-			<div className="flex justify-end">
-				<Button type="primary" href="/nozzles/create" icon={<PlusOutlined />}>
-					Create
-				</Button>
-			</div>
+      <div className="flex justify-end">
+        <Button type="primary" href="/nozzles/create" icon={<PlusOutlined />}>
+          Create
+        </Button>
+      </div>
 
-			<List
-				dataSource={ids}
-				pagination={false}
-				size="large"
-				itemLayout="vertical"
-				renderItem={(id) => <NozzleItem nozzleId={id} api={api} msg={msg} />}
-			/>
-		</div>
-	);
+      <List
+        dataSource={ids}
+        pagination={false}
+        size="large"
+        itemLayout="vertical"
+        renderItem={(id) => <NozzleItem nozzleId={id} api={api} msg={msg} />}
+      />
+    </div>
+  );
 }
