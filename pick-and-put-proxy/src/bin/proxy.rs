@@ -1,10 +1,11 @@
+use axum::routing::post;
 use log::*;
 use pick_and_put_proxy::{
-  RouteCtx, get_router,
+  RouteCtx, axum_file_handler, get_router,
   udp::{SimpleUdp, UDP_SOCKETS},
 };
 use tokio::net::TcpListener;
-use tower_http::cors::CorsLayer;
+use tower_http::{cors::CorsLayer, services::ServeDir};
 
 const RECV_PORTS: [u16; 13] = [
   8031, // Head interface
@@ -53,6 +54,8 @@ async fn main() {
   // Nest into an Axum rouer
   let axum_router = axum::Router::<()>::new()
     .nest_service("/rpc", qubit_service)
+    .nest_service("/files", ServeDir::new(axum_file_handler::PATH))
+    .route("/upload/{path}", post(axum_file_handler::save_request_body))
     .layer(cors);
 
   // Start a Hyper server

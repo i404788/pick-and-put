@@ -5,8 +5,8 @@ use crate::{RouteCtx, database::components::Component, make_router};
 use super::*;
 
 #[qubit_macros::handler(mutation)]
-async fn r#do(_ctx: RouteCtx, id: u8, action: FeederAction) -> crate::Result<()> {
-  super::feeder_action(id, action).await
+async fn action(_ctx: RouteCtx, id: u8, do_action: FeederAction) -> crate::Result<()> {
+  super::feeder_action(id, do_action).await
 }
 
 /// Returns all the components that are expected to be in feeders.
@@ -24,7 +24,7 @@ async fn componentSetActive(_ctx: RouteCtx, id: u8, component_id: uuid::Uuid) ->
 
 make_router!(
   //
-  r#do,
+  action,
   componentsActive,
   componentSetActive
 );

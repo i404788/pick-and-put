@@ -11,6 +11,7 @@ pub use router::*;
 mod utils;
 pub use utils::*;
 
+pub mod axum_file_handler;
 pub mod vision;
 
 pub(crate) mod active_program;

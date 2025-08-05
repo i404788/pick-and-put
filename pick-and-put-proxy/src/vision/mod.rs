@@ -15,8 +15,8 @@ pub struct CenteredPxPoint {
 impl CenteredPxPoint {
   pub fn from_topleft(x: f32, y: f32, width: f32, height: f32, side: CameraSide) -> Self {
     CenteredPxPoint {
-      x: x + width / 2.0,
-      y: y + height / 2.0,
+      x: x - width / 2.0,
+      y: y - height / 2.0,
       side,
     }
   }

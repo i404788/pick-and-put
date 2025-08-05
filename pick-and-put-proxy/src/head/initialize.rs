@@ -1,6 +1,7 @@
 use std::time::Duration;
 
-use log::info;
+use imageproc::image::GrayImage;
+use log::{debug, info};
 use tokio::time::sleep;
 
 use crate::{
@@ -39,23 +40,50 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
 
   info!("Searching for zero fiducial");
   loop {
+    debug!("Moving to {expected_x}; {expected_y}");
     super::move_and_wait(HeadMoveTo::new_center(expected_x, expected_y)).await?;
-    let image = capture(CameraSide::Left, &CaptureArgs::flash()).await?;
 
-    let resp = find_fiducial_zero(image.try_into()?)?;
+    debug!("Capturing at {expected_x}; {expected_y}");
+    let image: GrayImage = capture(CameraSide::Left, &CaptureArgs::flash())
+      .await?
+      .try_into()?;
 
-    if let Some(resp) = &resp
-      && resp.x_mm().abs() < 0.05
-      && resp.y_mm().abs() < 0.05
-    {
-      info!("Found fiducial at {expected_x}; {expected_y}");
-      info!("  with accuracy {}; {}", resp.x_mm(), resp.y_mm());
+    debug!("Finding at {expected_x}; {expected_y}");
+    let resp = find_fiducial_zero(image.clone())?;
 
-      break;
+    if let Some(resp) = &resp {
+      if resp.x_mm().abs() < 0.05 && resp.y_mm().abs() < 0.05 {
+        info!("Found fiducial at {expected_x}; {expected_y}");
+        info!("  with accuracy {}; {}", resp.x_mm(), resp.y_mm());
+
+        break;
+      } else {
+        info!(
+          "Found fiducial at {expected_x} + {}; {expected_y} + {}",
+          resp.x_mm() / 2.0,
+          resp.y_mm() / 2.0
+        );
+
+        expected_x += resp.x_mm() / 2.0;
+        expected_y += resp.y_mm() / 2.0;
+      }
+    } else {
+      info!("No fiducial found. Moving 2mm to the right and down");
+
+      expected_x += 2.0;
+      expected_y += -2.0;
     }
 
-    expected_x += resp.as_ref().map_or(2.0, |r| r.x_mm());
-    expected_y += resp.as_ref().map_or(-2.0, |r| r.y_mm());
+    // if expected_y > 525.0 || expected_x < 450.0 {
+    //   log::error!("Failed to find fiducial zero after several attempts.");
+    //   image.save("failed.png").unwrap();
+
+    //   return Err(crate::PnpError::MachineError(
+    //     "Failed to find fiducial zero".to_string(),
+    //   ));
+    // }
+
+    debug!("Feducial not found, moving to {expected_x}; {expected_y}");
   }
 
   let cmd = get_overwrite_position_cmd(seq(), 34.0, 518.0);

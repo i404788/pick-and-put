@@ -7,7 +7,7 @@ pub struct ProgramDef {
   pub id: uuid::Uuid,
   pub name: String,
   pub description: Option<String>,
-  pub kicad_file_id: uuid::Uuid,
+  pub kicad_file_path: String,
 
   pub components: Vec<ProgramDefComponent>,
   pub fiducials: Vec<(f32, f32)>,

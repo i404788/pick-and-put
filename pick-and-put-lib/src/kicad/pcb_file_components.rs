@@ -10,7 +10,8 @@ pub struct KicadFileComponent {
   pub fiducial: bool,
   pub description: Option<String>,
 
-  pub placed: bool,
+  pub ignore: bool,
+
   pub x: Option<f32>,
   pub y: Option<f32>,
   pub angle: Option<f32>,
@@ -37,7 +38,8 @@ impl TryFrom<Footprint> for KicadFileComponent {
       .or_else(|| fp.properties.get("reference"))
       .cloned()
       .map(|r| r.starts_with("FID"))
-      .unwrap_or(false);
+      .unwrap_or(false)
+      || value == Some("Fiducial".to_string());
 
     let name = footprint_id
       .split(":")
@@ -52,7 +54,8 @@ impl TryFrom<Footprint> for KicadFileComponent {
 
       description: fp.description,
       footprint_id,
-      placed: fp.placed,
+      ignore: fp.attributes.map(|f| f.do_not_populate).unwrap_or(false),
+
       x: fp.position.as_ref().map(|f| f.x as f32),
       y: fp.position.as_ref().map(|f| f.y as f32),
       angle: fp.position.as_ref().and_then(|r| r.angle).map(|a| a as f32),

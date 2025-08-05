@@ -23,8 +23,9 @@ macro_rules! make_db_routes {
       }
 
       #[qubit_macros::handler(mutation)]
-      async fn put(_ctx: $crate::RouteCtx, mut value: $ident) -> $crate::Result<()> {
-        $ident::db_put(&mut value)
+      async fn put(_ctx: $crate::RouteCtx, mut value: $ident) -> $crate::Result<$ident> {
+        $ident::db_put(&mut value)?;
+        Ok(value)
       }
 
       $crate::make_router!(

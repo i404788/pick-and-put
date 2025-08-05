@@ -5,13 +5,13 @@ use crate::{RouteCtx, make_router};
 use super::*;
 
 #[handler(mutation)]
-async fn r#move(_ctx: RouteCtx, args: Move) -> crate::Result<()> {
+async fn moveTo(_ctx: RouteCtx, args: Move) -> crate::Result<()> {
   super::conveyor_move(&args).await?;
   Ok(())
 }
 
 #[handler(mutation)]
-async fn r#do(_ctx: RouteCtx, args: ConveyorAction) -> crate::Result<()> {
+async fn action(_ctx: RouteCtx, args: ConveyorAction) -> crate::Result<()> {
   super::conveyor_action(&args).await?;
   Ok(())
 }
@@ -24,7 +24,7 @@ async fn setTrackSize(_ctx: RouteCtx, track_size: f32) -> crate::Result<()> {
 
 make_router!(
   //
-  r#move,
-  r#do,
+  moveTo,
+  action,
   setTrackSize
 );

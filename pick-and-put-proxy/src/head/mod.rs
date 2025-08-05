@@ -97,7 +97,6 @@ pub async fn move_to(args: HeadMoveTo) -> crate::Result<()> {
 
   let mut buff = [0u8; 1024];
   let size = udp.recv_buff(&mut buff).await?;
-  debug!("Received move response: {size:?} bytes");
 
   let pos = parse_move_resp(&buff[..size])?;
   send_forget!(&pos);
@@ -135,7 +134,6 @@ pub async fn get_position() -> crate::Result<HeadPosition> {
 
   let mut buff = [0u8; 1024];
   let size = udp.recv_buff(&mut buff).await?;
-  debug!("Received get pos response: {size:?} bytes");
 
   let pos = parse_move_resp(&buff[..size])?;
   send_forget!(&pos);

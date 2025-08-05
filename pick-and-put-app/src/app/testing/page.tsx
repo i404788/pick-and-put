@@ -24,12 +24,12 @@ export default function TestingPage() {
 
   const [msg, context] = useMessage();
   async function reinitializeNozzle() {
-    await api.nozzles_initialize.mutate().then(unwrap);
+    await api.nozzle.initialize.mutate().then(unwrap);
     msg.success("Reinitialized nozzle");
   }
 
   async function reinitializeHead() {
-    await api.head_initialize.mutate().then(unwrap);
+    await api.head.initialize.mutate().then(unwrap);
     msg.success("Reinitialized head");
   }
 
