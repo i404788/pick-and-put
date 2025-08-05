@@ -4,9 +4,7 @@ mod capture_nozzles;
 mod captured_image;
 mod px_conversion;
 
-pub mod routes {
-  pub use super::camera_routes::*;
-}
+pub use camera_routes::router;
 
 use std::{sync::Arc, time::Duration};
 

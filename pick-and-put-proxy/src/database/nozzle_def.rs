@@ -1,17 +1,16 @@
-use crate::make_db_routes;
 use crate::{database::DatabaseEntry, images::ImageRef};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
-pub struct AttachedNozzle {
+pub struct NozzleDef {
   pub id: uuid::Uuid,
   pub name: String,
   pub image: ImageRef,
 }
 
-impl DatabaseEntry for AttachedNozzle {
-  const PARTITION: &'static str = "attached_nozzles";
+impl DatabaseEntry for NozzleDef {
+  const PARTITION: &'static str = "nozzle_defs";
 
   fn get_id(&self) -> uuid::Uuid {
     self.id
@@ -26,4 +25,4 @@ impl DatabaseEntry for AttachedNozzle {
   }
 }
 
-make_db_routes!(AttachedNozzle);
+crate::make_db_routes!(NozzleDef);

@@ -1,8 +1,6 @@
 mod conveyor_routes;
 
-pub mod routes {
-  pub use super::conveyor_routes::*;
-}
+pub use conveyor_routes::router;
 
 use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
 

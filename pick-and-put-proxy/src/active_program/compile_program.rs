@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use super::ProgramStep;
 use crate::{
   active_program::ActiveProgram,
-  database::{AttachedNozzle, Component, DatabaseEntryDb, FeederParams, Program},
+  database::{Component, DatabaseEntryDb, FeederParams, NozzleDef, ProgramDef},
   pickplace::PlacedownTo,
 };
 
@@ -70,16 +70,16 @@ impl TrayMemory {
 }
 
 struct NozzleMemory {
-  definitions: BTreeMap<u8, AttachedNozzle>,
+  definitions: BTreeMap<u8, NozzleDef>,
   occupied: BTreeMap<u8, PlacedownTo>,
 }
 
 impl NozzleMemory {
   pub fn new(map: BTreeMap<u8, uuid::Uuid>) -> crate::Result<Self> {
-    let mut definitions: BTreeMap<u8, AttachedNozzle> = BTreeMap::new();
+    let mut definitions: BTreeMap<u8, NozzleDef> = BTreeMap::new();
 
     for (id, nozzle_id) in map {
-      let nozzle = AttachedNozzle::db_get(&nozzle_id)?;
+      let nozzle = NozzleDef::db_get(&nozzle_id)?;
       definitions.insert(id, nozzle);
     }
 
@@ -143,7 +143,7 @@ impl NozzleMemory {
 }
 
 pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActiveProgram> {
-  let program = Program::db_get(&args.program_id)?;
+  let program = ProgramDef::db_get(&args.program_id)?;
 
   let mut tray_mem: TrayMemory = TrayMemory::new();
   let mut nozzle_mem = NozzleMemory::new(args.nozzles)?;

@@ -2,24 +2,20 @@ use std::collections::BTreeMap;
 
 use qubit_macros::handler;
 
-use crate::RouteCtx;
+use crate::{RouteCtx, make_router};
 
 use crate::camera::{CameraSide, CaptureArgs};
 use crate::images::{ImageData, ImageRef, image_save};
 use crate::px_to_mm;
 
 #[handler(query)]
-pub async fn camera_capture(
-  _ctx: RouteCtx,
-  side: CameraSide,
-  args: CaptureArgs,
-) -> crate::Result<ImageRef> {
+async fn capture(_ctx: RouteCtx, side: CameraSide, args: CaptureArgs) -> crate::Result<ImageRef> {
   let image = super::capture(side, &args).await?;
   image_save(image.try_into()?)
 }
 
 #[handler(query)]
-pub async fn camera_capture_nozzle(
+async fn captureNozzle(
   _ctx: RouteCtx,
   nozzle_id: u8,
   side: CameraSide,
@@ -70,7 +66,7 @@ pub async fn camera_capture_nozzle(
 }
 
 #[handler(query)]
-pub async fn camera_capture_all_nozzles(
+async fn captureAllNozzles(
   _ctx: RouteCtx,
   side: CameraSide,
   args: super::CaptureArgs,
@@ -82,3 +78,10 @@ pub async fn camera_capture_all_nozzles(
     .map(|(id, img)| Ok((id, image_save(img.try_into()?)?)))
     .collect::<crate::Result<BTreeMap<u8, ImageRef>>>()
 }
+
+make_router!(
+  //
+  capture,
+  captureNozzle,
+  captureAllNozzles,
+);

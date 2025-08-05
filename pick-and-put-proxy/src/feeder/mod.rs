@@ -1,9 +1,7 @@
 mod components_in_feeders;
 mod feeder_routes;
 
-pub mod routes {
-  pub use super::feeder_routes::*;
-}
+pub use feeder_routes::router;
 
 use crate::{PacketBuilder, PnpError, ensure, seq, udp::get_udp_socket};
 

@@ -1,11 +1,11 @@
-use crate::{database::Program, vision::OffsetMatrix};
+use crate::{database::ProgramDef, vision::OffsetMatrix};
 
 use super::ProgramStep;
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[qubit::ts]
 pub struct ActiveProgram {
-  pub program: Program,
+  pub program: ProgramDef,
 
   /// How many boards were finished of this program.
   pub finished: usize,

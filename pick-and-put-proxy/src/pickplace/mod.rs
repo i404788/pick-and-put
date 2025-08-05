@@ -6,6 +6,8 @@ pub use align::*;
 pub use pickup::*;
 pub use placedown::*;
 
+use crate::make_router;
+
 pub mod routes {
   use super::pickup::PickUpFrom;
   use super::placedown::PlacedownTo;

@@ -1,17 +1,17 @@
 use crate::images::{ImageRef, image_persist, image_remove};
 
-pub(crate) mod attached_nozzles;
 pub(crate) mod components;
 pub(crate) mod feeder_params;
 pub(crate) mod file;
-pub(crate) mod program;
+pub(crate) mod nozzle_def;
+pub(crate) mod program_def;
 pub(crate) mod tray;
 
-pub use attached_nozzles::*;
 pub use components::*;
 pub use feeder_params::*;
 pub use file::*;
-pub use program::*;
+pub use nozzle_def::*;
+pub use program_def::*;
 pub use tray::*;
 
 pub trait DatabaseEntry: serde::de::DeserializeOwned + serde::Serialize {
@@ -116,9 +116,9 @@ impl<T> DatabaseEntryDb for T where T: DatabaseEntry {}
 pub fn router() -> ::qubit::Router<crate::RouteCtx> {
   ::qubit::Router::new()
     .nest("components", components::router())
-    .nest("attached_nozzles", attached_nozzles::router())
-    .nest("feeder_params", feeder_params::router())
+    .nest("nozzleDefs", nozzle_def::router())
+    .nest("programDefs", program_def::router())
+    .nest("feederParams", feeder_params::router())
     .nest("files", file::router())
-    .nest("programs", program::router())
     .nest("trays", tray::router())
 }
