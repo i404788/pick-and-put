@@ -2,9 +2,7 @@ mod nozzle_routes;
 mod nozzle_status;
 mod nozzles_memory;
 
-pub mod routes {
-  pub use super::nozzle_routes::*;
-}
+pub use nozzle_routes::router;
 
 use std::{collections::BTreeMap, time::Duration};
 

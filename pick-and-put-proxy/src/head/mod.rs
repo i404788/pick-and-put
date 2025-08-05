@@ -4,9 +4,7 @@ mod head_routes;
 mod initialize;
 mod offsets;
 
-pub mod routes {
-  pub use super::head_routes::*;
-}
+pub use head_routes::router;
 
 pub use head_move_to::*;
 pub use initialize::initialize;

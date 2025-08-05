@@ -1,4 +1,4 @@
-use crate::{database::DatabaseEntry, images::ImageRef, make_routes};
+use crate::{database::DatabaseEntry, images::ImageRef, make_db_routes};
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -47,4 +47,4 @@ impl DatabaseEntry for Tray {
   }
 }
 
-make_routes!(Tray);
+make_db_routes!(Tray);

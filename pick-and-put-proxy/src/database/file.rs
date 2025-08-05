@@ -1,4 +1,4 @@
-use crate::{database::DatabaseEntry, make_routes};
+use crate::{database::DatabaseEntry, make_db_routes};
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,4 +23,4 @@ impl DatabaseEntry for File {
   }
 }
 
-make_routes!(File);
+make_db_routes!(File);

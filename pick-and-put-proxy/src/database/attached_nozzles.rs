@@ -1,4 +1,4 @@
-use crate::make_routes;
+use crate::make_db_routes;
 use crate::{database::DatabaseEntry, images::ImageRef};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -26,4 +26,4 @@ impl DatabaseEntry for AttachedNozzle {
   }
 }
 
-make_routes!(AttachedNozzle);
+make_db_routes!(AttachedNozzle);

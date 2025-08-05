@@ -1,5 +1,5 @@
 use crate::database::DatabaseEntry;
-use crate::make_routes;
+use crate::make_db_routes;
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,4 +36,4 @@ impl DatabaseEntry for FeederParams {
   }
 }
 
-make_routes!(FeederParams);
+make_db_routes!(FeederParams);
