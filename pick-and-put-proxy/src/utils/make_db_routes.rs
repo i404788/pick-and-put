@@ -1,6 +1,6 @@
 #[macro_export]
 macro_rules! make_db_routes {
-  ($ident: ident) => {
+  ($ident: ident $(, $other: ident)*) => {
     ::pastey::paste! {
       use $crate::database::DatabaseEntryDb;
 
@@ -31,7 +31,8 @@ macro_rules! make_db_routes {
         get,
         ids,
         put,
-        remove
+        remove,
+        $($other),*
       );
     }
   };

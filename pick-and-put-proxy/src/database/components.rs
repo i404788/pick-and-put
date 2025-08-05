@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use crate::database::DatabaseEntry;
 use crate::images::ImageRef;
 use crate::make_db_routes;
@@ -37,4 +39,28 @@ impl DatabaseEntry for Component {
   }
 }
 
-make_db_routes!(Component);
+#[qubit_macros::handler(query)]
+pub fn findByFootprintIds(
+  _ctx: crate::RouteCtx,
+  footprint_ids: Vec<String>,
+) -> crate::Result<BTreeMap<String, Component>> {
+  let mut out = BTreeMap::new();
+  for id in Component::db_list_ids()? {
+    let comp = Component::db_get(&id)?;
+
+    if let Some(matched_footprint) = footprint_ids
+      .iter()
+      .find(|id| comp.kicad_footprint == Some(id.to_string()))
+    {
+      out.insert(matched_footprint.clone(), comp);
+    }
+  }
+
+  Ok(out)
+}
+
+make_db_routes!(
+  Component,
+  // Other routes
+  findByFootprintIds
+);

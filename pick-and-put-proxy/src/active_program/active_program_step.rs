@@ -3,7 +3,7 @@ use imageproc::image::GrayImage;
 
 use crate::{
   position::Position,
-  vision::{OffsetMatrix, detect_matrix},
+  vision::{OffsetMatrix, fiducial_matrix},
 };
 
 pub async fn active_program_step() -> crate::Result<()> {
@@ -38,9 +38,9 @@ pub async fn active_program_step() -> crate::Result<()> {
 
       try_join!(
         // Then lets move the board in
-        move_conveyer(0, board_width as u16),
         move_conveyer(1, board_width as u16),
         move_conveyer(2, board_width as u16),
+        move_conveyer(3, board_width as u16),
       )?;
 
       active.matrix = None;
@@ -68,7 +68,7 @@ pub async fn active_program_step() -> crate::Result<()> {
         .await?
         .try_into()?;
 
-        matrixes.push(detect_matrix(image)?);
+        matrixes.push(fiducial_matrix(image)?);
       }
 
       active.matrix = Some(OffsetMatrix::mean_of(&matrixes));
