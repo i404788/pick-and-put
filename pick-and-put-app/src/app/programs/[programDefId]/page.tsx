@@ -1,13 +1,12 @@
 "use client";
 import Card from "antd/es/card/Card";
 import { useParams } from "next/navigation";
-import { use } from "react";
-import { ApiContext } from "@/components/layouts/context-provider";
-import { useApi } from "@/lib/api";
+import { useApiContext } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 
 export default function ProgramsPage() {
   const id = useParams().programDefId!.toString();
-  const api = use(ApiContext);
+  const api = useApiContext();
   const { data: programDef } = useApi(api.db.programDefs.get, id);
 
   if (!programDef) {

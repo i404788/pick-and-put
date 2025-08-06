@@ -4,7 +4,6 @@ import {
   CameraOutlined,
   DeleteOutlined,
   EllipsisOutlined,
-  ImportOutlined,
   PlusOutlined,
   SlidersOutlined,
   TagOutlined,
@@ -20,7 +19,8 @@ import React, { useContext, useState } from "react";
 import type { Component } from "@/bindings";
 import { DatabaseTable } from "@/components/db-table";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { type Api, unwrap, useApi } from "@/lib/api";
+import { type Api, unwrap } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 
 const IconText = ({ icon, text }: { icon: React.FC; text: string }) => (
   <Space>
@@ -38,7 +38,7 @@ function ComponentItem(props: {
   const { api, msg } = props;
   const router = useRouter();
   const actions: React.ReactNode[] = [];
-  const { data: item, error } = useApi(api.db_component_get.query, props.compId);
+  const { data: item, error } = useApi(api.db.components.get, props.compId);
 
   if (error) {
     return <div>Error loading component: {error.kind}</div>;

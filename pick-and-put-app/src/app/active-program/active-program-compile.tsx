@@ -5,8 +5,9 @@ import { uniqueBy } from "remeda";
 import type { ProgramDefComponent } from "@/bindings";
 import { ImageRefImage } from "@/components/image-ref-image";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { unwrap, useApi } from "@/lib/api";
+import { unwrap } from "@/lib/api";
 import { NOZZLE_AMOUNT, repeat } from "@/lib/nozzles";
+import { useApi } from "@/lib/use-api";
 import type { ActiveProgramProps } from "./page";
 
 export function ActiveProgramCompile({ $, send }: ActiveProgramProps) {
@@ -23,27 +24,54 @@ export function ActiveProgramCompile({ $, send }: ActiveProgramProps) {
 
   if ($.matches({ compile: "choose" })) {
     return (
-      <Card>
-        <Select
-          value={defId}
-          onChange={$defId}
-          options={programs?.map((p) => ({ label: p.name, value: p.id })) ?? []}
+      <Card className="w-2xl" title="Compile Program">
+        <Descriptions
+          title="Compile Overview"
+          column={2}
+          items={[
+            {
+              label: "Program",
+              children: (
+                <Select
+                  size="small"
+                  value={defId}
+                  onChange={$defId}
+                  options={programs?.map((p) => ({ label: p.name, value: p.id })) ?? []}
+                />
+              ),
+            },
+            {
+              label: "Amount",
+              children: (
+                <InputNumber
+                  size="small"
+                  value={amount}
+                  onChange={(v) => $amount(v ?? 1)}
+                  min={1}
+                  max={1000}
+                  step={1}
+                />
+              ),
+            },
+          ]}
         />
-        <InputNumber value={amount} onChange={(v) => $amount(v ?? 1)} min={1} max={1000} step={1} />
-        <Button
-          type="primary"
-          disabled={!$.can({ type: "compile", programDefId: defId, amount })}
-          onClick={() => send({ type: "compile", programDefId: defId!, amount })}
-        >
-          Compile
-        </Button>
+
+        <div className="flex justify-end mt-2">
+          <Button
+            type="primary"
+            disabled={!$.can({ type: "next", id: defId, amount })}
+            onClick={() => send({ type: "next", id: defId!, amount })}
+          >
+            Next
+          </Button>
+        </div>
       </Card>
     );
   }
 
   if ($.matches({ compile: "overview" })) {
     return (
-      <div className="grid gap-4">
+      <div className="grid gap-4 w-2xl">
         <Card>
           <Descriptions
             title="Compile Overview"

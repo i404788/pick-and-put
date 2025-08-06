@@ -7,7 +7,8 @@ import { useContext } from "react";
 import type { ProgramDef, Tray } from "@/bindings";
 import { DatabaseTable } from "@/components/db-table";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { unwrap, useApi, useFn } from "@/lib/api";
+import { unwrap, useFn } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 
 export default function ProgramsPage() {
   const router = useRouter();

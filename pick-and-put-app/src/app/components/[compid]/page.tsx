@@ -6,7 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useContext } from "react";
 import { FeederParams } from "@/app/feeder-params/[paramId]/page";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { unwrap, useApi, useFn, useWebP } from "@/lib/api";
+import { unwrap, useFn, useWebP } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 
 export default function ComponentPage() {
   const id = useParams().compid as string;

@@ -1,4 +1,4 @@
-import { assign, fromCallback, fromEventObservable, setup, spawnChild, stopChild } from "xstate";
+import { assign, fromCallback, setup, spawnChild, stopChild } from "xstate";
 import type {
   ActiveProgram,
   CompileProgramArgs,
@@ -11,6 +11,7 @@ import { makeActors } from "@/lib/state-machines/make-actors";
 
 export default setup({
   types: {
+    tags: "" as "loading",
     context: {} as {
       api: Api;
       active?: ActiveProgram;
@@ -62,7 +63,7 @@ export default setup({
     ),
   },
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAZgAclawEZLAVkcuX1gGzWXlgOwuADQgAJ6IAJyOlIHq6nbx1uouthEALAC+GSGCWHiExORUNHSMLGwclLL8lLnCBWLFkmUyDDwKxgw6qo66SCDIBkYqDKYWCH4h4Qi2XhEOc7a2lrZOEYH+WTkYeSKF4nKiRZRyABboBmDMHGaKOqaDhp1jVupplDZp1v6W6+qWaVSXimiH8b0oHgiES8czcXlsLi8WwGO3qRwO6KadAAtBAwAAzRjDdisdicNp8ASo-KYk60koQXEEomdVrtJQjbpaB5DZ79cYpaLWCLJfxLCK2H5pSwghBgryUZJQzwiwFQzbZFFCGn7KiHXUSHH4sCQMCoWCkyrVKnavaNOkGhnY42m81s+QctRae79R7E0b8yJLD7WL6WRxpdSOdJi2U-aLrGFwlwSwXIuo6+36+3oLhmrgkMAAd2YsDAikoLrxqB9+ieIxeCEcSWi-kcCNSba8aRT1llMPeYq8LjDaWjziRmozduO2eOufzhZLZYrDHQAC91xRawNeQ3A03HPDKF4ARFrK5-MOnI5+y51Iq4slu7ZHO4VunqTOMQaF6gC8WzBztu3K+nuJgHs2UYxO2KTrEePbnnGiKULMEqvqmcQflOX4NLOtLYLAhhQAwzomtWlrkjwNTTnhP72oRxGkVWZruh0nLeqBdb+o2UGtrBnYIb2sqeA+sRvCk1gXoCjifradF6rSwFgNi06UVUFI0bhSk6bqqlfmxnpdJxfTcXyoDjI4-jWah-hpNZIrQtGATIfY3gSvC57LEethybsCmUNgcjKHm+m2qW5aBcFJB5jufrmeYVjpKhIopD4qRpBEMphIgb62O8F5JCsHjCm8mQ4fJBHRaF06UH+AHLooYDIHVDByGAcXgQGFmvJYHzDl4R5+HYqx9jlTZ+GJvzeIiVnuGOflogaQUhSptWwE1yDqdatTact1VrV+lAbc1hmdFypm7vWEE9Qglj-P1s3DjYSxSbKEYBDEV7hhKER+K4LhZJqa54vAvp7Y0PLXd1iUINi0aytiLiUFCqNo+j1iLZmxwMmUUM8Qe0qyq+EJPmkw5WeoXjqGKWPfopur4wl4yZbKaRfB895KheSzwpjFX+bpWbnJcTP7rd6xxp9Q5+FE3Z2SOdMBcphqMnihIMATZni7D3jvOednWS4V7Sj2wLjWC7wrM9vj3XEEpK0LOOSGRrpg9rN2w0bqHOF8+XOPE6i2HG4LW8Nk3275AtLVmtL1UuYue5ZVnI-EQJipKPzCshD5-U4V6OOof1F-z2yVQaKuMSQJGu9Wicw5ZbjROGCKBL8Yo2P2KwLB5EqAh4qSOxXTsUGFuz17xTcfLBbfrMsY3TP4UmoYsV6hv8Xg-EPDEHWPwgTwevzvZYm8fN9QfRplY5R2Xgv7ate94HVeb-gnYHQ421nvT2qezBGV7njiD2bexwVoxUOraY6m0D63W+NEOaCJ2b5TFJLcaEYxwo0vt8Vw9kT4aiyEAA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAZgAclawEZLAVkcuX1gGzWXlgOwuADQgAJ6IAJyOlIHq6nbx1uouthEALAC+GSGCWHiExORUNHSMLGwclLL8lLnCBWLFkmUyDDwKxgw6qo66SCDIBkYqDKYWCH4h4Qi2XhEOc7a2lrZOEYH+WTkYeSKF4nKiRZRyABboBmDMHGaKOqaDhp1jVupplDZp1v6W6+qWaVSXimiH8b0oHgiES8czcXlsLi8WwGO3qRwO6KadAAtBAwAAzRjDdisdicNp8ASo-KYk60koQXEEomdVrtJQjbpaB5DZ79cYpaLWCLJfxLCK2H5pSwghBgryUZJQzwiwFQzbZFFCGn7KiHXUSHH4sCQMCoWCkyrVKnavaNOkGhnY42m81s+QctRae79R7E0b8yJLD7WL6WRxpdSOdJi2U-aLrGFwlwSwXIuo6+36+3oLhmrgkMAAd2Y2aKPv0TxGLwQjiS0X8jgRqUbXjSKesccRlFmEts0YRcRW6epduOZfEufzhZLsDAikoDHQAC9lxQKwNedXA7XHPDKF4ARFrK5-F5PI5HLLz+pFXFkm3++5h5qM2OMQap6gC8XmHOFy6eKoBufp8qA4x1lGMRNik6x7u2x7Xm2MSzC4YZpNGzhIq+o4NOOtLYLAhhQAwzomkBlrkjwNRvnhH72oRxGkYBZruh0nLetyvpbiYO6QQ2MEtvBHayp4t6xG8KTWCegKOCOtp0XqtITmA2JvpRVQUjRuHKbpupqaObGel0nF9JW-o1o4-jWT2-hpNZIrQtGARdvY3gSvCx7LHutjybsimUNgcjKHmBm2n+86BcFJB5iBPEBuBVjpD2IopD4qRpBEMphIgl62O8J5JCsHjCm8mQ4QpBHRaFb6UF+P6zooYDIHVDByGAcVVrxiUIJY-wfOeXh7n4dirJ2OW1n44m-N4iJWe4GF+WiBpBSFqm1bATXIBp1q1DpK3Veto6UJtzVGZ0XJmZuXUJeYryWANc3njYSzSbKEYBDEZ7hhKER+K4LhZJqS54vAvr7Y0PI3TW2LRrK2IuJQULKl8oYpi9ckVf59LNEwUMWTu0qyv2EL3mk55WeoXjqGKS2Zvhur42Bd0IJlsppF8HwuHEYoZY27bWHT75KQaZwXHOTPbj16xxp9YrPVEbZ2WhQsBSphqMnihIMAT5nM+M3jvMednWS4Z7Su2wITWC7wrM9vh9XEEqq3p9pOix5qS91LOmz2zhfPlzjxOothxuCdsjVNTu+Vjy1ZrS9Uzl7t0QVZiPxECvPWTYERdref1OGejjqH9JeC7H9P0ccjEkCRZGusnlluNE4YIoEvxijY14rAsHkSoCHipC7ouu0UYW7I3fHNx8MHt+syzjdM-jST2ixnqG-xeD8w8MYd4-CJPPW-O9lhbx833LxhUQvTv1d77VifFofPv+O97bp7MEZnsecTtrf4irRikdW0J0trPwNo2Sg80EQc3ymKGWE0IwYSRtGL4Pw0I-C3kDDIQA */
   id: "programCompile",
   initial: "loading",
 
@@ -72,6 +73,8 @@ export default setup({
 
   states: {
     loading: {
+      tags: ["loading"],
+
       invoke: {
         src: "loadActive",
         input: ({ context }) => [context.api],
@@ -106,6 +109,8 @@ export default setup({
         },
 
         "load-definition": {
+          tags: ["loading"],
+
           invoke: {
             src: "loadDefinition",
             input: ({ context, event }) => [context.api, event.id],
@@ -121,6 +126,8 @@ export default setup({
         },
 
         "load-feeders": {
+          tags: ["loading"],
+
           invoke: {
             src: "loadFeeders",
             input: ({ context }) => [context.api],
@@ -138,7 +145,7 @@ export default setup({
                     ]),
                   );
 
-                  for (const componentId in requestedIds) {
+                  for (const componentId of requestedIds) {
                     if (old[componentId]) continue;
                     const inFeeder = inFeeders[componentId];
                     if (!inFeeder) continue;
@@ -183,14 +190,18 @@ export default setup({
         },
 
         "assign-feeder": {
+          tags: ["loading"],
+
           invoke: {
             src: "setFeederActive",
-            input: ({ context, event }) => [context.api, event.feederId, event.componentId],
+            input: ({ context, event }) => [context.api, event.componentId, event.feederId],
             onDone: "load-feeders",
           },
         },
 
         "compile-program": {
+          tags: ["loading"],
+
           invoke: {
             src: "compileProgram",
             input: ({ context }) => {

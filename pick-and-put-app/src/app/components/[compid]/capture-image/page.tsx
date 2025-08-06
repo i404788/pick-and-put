@@ -2,18 +2,17 @@
 
 import { Button, Card, Image, Select } from "antd";
 import { useParams, useRouter } from "next/navigation";
-import { useContext, useState } from "react";
-import { ImageRef } from "@/bindings";
+import { useState } from "react";
 import { CaptureArgsController, useCaptureArgs } from "@/components/capture-args";
-import { ApiContext } from "@/components/layouts/context-provider";
-import { unwrap, useApi, useFn, useWebP } from "@/lib/api";
+import { unwrap, useApiContext, useFn, useWebP } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 
 export default function ComponentCaptureImage() {
   const compid = useParams().compid as string;
-  const api = useContext(ApiContext);
+  const api = useApiContext();
   const router = useRouter();
 
-  const { data: component, reload } = useApi(api.db_component_get, compid);
+  const { data: component, reload } = useApi(api.db.components.get, compid);
 
   const { src: oldImg } = useWebP(component?.image);
 
@@ -24,7 +23,7 @@ export default function ComponentCaptureImage() {
     run: getFeederXY,
     running: gettingFeederXY,
     result: feederXY,
-  } = useFn((id: number) => api.find_feeder_xy.mutate(id).then(unwrap));
+  } = useFn((id: number) => api.position_of.query({ Feeder: id }).then(unwrap));
 
   const {
     run: capture,
@@ -36,21 +35,21 @@ export default function ComponentCaptureImage() {
 
     const camLeft = feederId < 15 || (feederId > 33 && feederId < 51);
 
-    await api.head_move_to_wait.mutate({
+    await api.head.moveToWait.mutate({
       align: camLeft ? "CamLeft" : "CamRight",
       x,
       y,
     });
 
-    return api.camera_capture.query({ ...cArgs, side: camLeft ? "Left" : "Right" }).then(unwrap);
+    return api.camera.capture.query(camLeft ? "Left" : "Right", cArgs).then(unwrap);
   });
 
   const { src: newImg } = useWebP(imageRef);
 
   const { running: submitting, run: submit } = useFn(async () => {
     if (!imageRef) throw new Error("No image captured");
-    const comp = await api.db_component_get.query(compid).then(unwrap);
-    await api.db_component_put.mutate({ ...comp, image: imageRef }).then(unwrap);
+    const comp = await api.db.components.get.query(compid).then(unwrap);
+    await api.db.components.put.mutate({ ...comp, image: imageRef }).then(unwrap);
 
     router.push(`/components/${compid}`);
   });

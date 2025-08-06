@@ -7,11 +7,12 @@ import type { MessageInstance } from "antd/es/message/interface";
 import useMessage from "antd/es/message/useMessage";
 import React, { useContext } from "react";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { type Api, useApi, useWebP } from "@/lib/api";
+import { type Api, useWebP } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 
 function NozzleItem(props: { nozzleId: string; msg: MessageInstance; api: Api }): React.ReactNode {
   const { data: nozzle } = useApi(props.api.db.nozzleDefs.get, props.nozzleId);
-  const { src: imageSrc } = useWebP(props.api, nozzle?.image);
+  const { src: imageSrc } = useWebP(nozzle?.image);
   const actions: React.ReactNode[] = [];
 
   const items: ItemType[] = [];

@@ -1,5 +1,6 @@
 "use client";
 import { useMachine } from "@xstate/react";
+import { Spin } from "antd";
 import { use } from "react";
 import type { AnyEventObject, StateFrom } from "xstate";
 import { ApiContext } from "@/components/layouts/context-provider";
@@ -15,8 +16,13 @@ export default function ActiveProgram() {
   const api = use(ApiContext);
   const [$, send] = useMachine(activeProgramSm, { input: { api } });
 
-  if ($.matches("loading")) {
-    return <div>Loading...</div>;
+  if ($.hasTag("loading")) {
+    return (
+      <div className="flex flex-col size-full justify-center gap-4">
+        <Spin />
+        {typeof $.value === "string" ? $.value : JSON.stringify($.value)}
+      </div>
+    );
   }
 
   if ($.matches("compile")) {

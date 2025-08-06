@@ -15,25 +15,28 @@ import { ErrorCatcher } from "./error-catcher";
 // };
 
 export default function RootLayout({
-	children,
+  children,
 }: Readonly<{
-	children: React.ReactNode;
+  children: React.ReactNode;
 }>) {
-	return (
-		<AntdRegistry>
-			<Layout>
-				<ErrorCatcher>
-					<Header style={{ display: "flex", alignItems: "center" }}>
-						<Navbar />
-					</Header>
+  return (
+    <AntdRegistry>
+      <Layout>
+        <ErrorCatcher>
+          <Header style={{ display: "flex", alignItems: "center" }}>
+            <Navbar />
+          </Header>
 
-					<Content>
-						<div className="mx-4 my-6 min-h-[90svh] grid justify-center items-start">
-							{children}
-						</div>
-					</Content>
-				</ErrorCatcher>
-			</Layout>
-		</AntdRegistry>
-	);
+          <Content>
+            <div
+              className="px-4 py-6 grid justify-center items-start"
+              style={{ minHeight: "calc(100svh - 64px)", boxSizing: "border-box" }}
+            >
+              {children}
+            </div>
+          </Content>
+        </ErrorCatcher>
+      </Layout>
+    </AntdRegistry>
+  );
 }

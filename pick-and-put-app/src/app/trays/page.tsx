@@ -3,14 +3,13 @@
 import { DeleteFilled } from "@ant-design/icons";
 import { Button, Card, Popconfirm, Table } from "antd";
 import { useRouter } from "next/navigation";
-import { useContext } from "react";
 import type { Tray } from "@/bindings";
-import { ApiContext } from "@/components/layouts/context-provider";
-import { unwrap, useApi, useFn } from "@/lib/api";
+import { unwrap, useApiContext, useFn } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 
 export default function TraysPage() {
   const router = useRouter();
-  const api = useContext(ApiContext);
+  const api = useApiContext();
   const { data: trays, reload } = useApi(async (): Promise<Tray[]> => {
     const ids = await api.db.trays.ids.query().then(unwrap);
     const list = ids.map((id) => api.db.trays.get.query(id).then(unwrap));

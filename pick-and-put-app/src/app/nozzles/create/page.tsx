@@ -13,7 +13,7 @@ export default function TestingPage() {
   const router = useRouter();
 
   const [nozzle, $nozzle] = useState<NozzleDef>({
-    id: self.crypto.randomUUID(),
+    id: crypto.randomUUID(),
     name: "",
     image: null!,
   });
@@ -35,6 +35,8 @@ export default function TestingPage() {
     const imageRef = await api.camera.captureNozzle
       .query(nowOnNozzleId, "Back", { brightness_prec: 0.5 })
       .then(unwrap);
+
+    console.log("Captured image ref:", imageRef);
 
     $nozzle({ ...nozzle, image: imageRef });
   }
