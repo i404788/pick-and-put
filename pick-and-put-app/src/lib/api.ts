@@ -11,15 +11,20 @@ export function create_api(): Api {
   return build_client<Api>(ws(`ws://${API_URL}/rpc`));
 }
 
-export function unwrap<P>(req: { Ok: P } | { Err: PnpError }): P {
-  if ("Ok" in req) {
+export function unwrap<P>(req: { Ok: P } | { Err: PnpError } | P): P {
+  if (typeof req !== "object" || req === null) {
+    return req as P;
+  } else if ("Ok" in req) {
     return req.Ok;
-  } else {
+  } else if ("Err" in req) {
     throw req.Err;
+  } else {
+    return req as P;
   }
 }
 
-type ApiFn<P, A extends unknown[]> = (...args: A) => Promise<{ Ok: P } | { Err: PnpError } | P>;
+type ApiReturn<P> = Promise<{ Ok: P } | { Err: PnpError } | P>;
+type ApiFn<P, A extends unknown[]> = (...args: A) => ApiReturn<P>;
 type ApiAny<P, A extends unknown[]> =
   | { query: ApiFn<P, A> }
   | { mutate: ApiFn<P, A> }
@@ -57,17 +62,8 @@ export function useApi<P, A extends unknown[]>(use: ApiAny<P, A>, ...args: A): U
     }
 
     try {
-      const result = await callFn(...args);
-      if (typeof result !== "object" || result === null) {
-        setResp(result);
-      } else if ("Ok" in result) {
-        setResp(result.Ok);
-      } else if ("Err" in result) {
-        throw result.Err;
-      } else {
-        setResp(result);
-      }
-
+      const result = await callFn(...args).then(unwrap);
+      setResp(result);
       setError(null);
     } catch (error) {
       setError(error as any);
@@ -86,16 +82,17 @@ export async function getWebP(api: Api, image: ImageRef): Promise<Blob> {
   return new Blob([bytes], { type: "image/webp" });
 }
 
-export function useWebP(api: Api, image: ImageRef | undefined): { src?: string; blob?: Blob } {
-  const [blob, setBlob] = useState<Blob>();
+export function useWebP(image: ImageRef | undefined): { src?: string; blob?: Blob } {
+  const api = useContext(ApiContext);
+  const [blob, $blob] = useState<Blob>();
   const src = useMemo(() => (blob ? URL.createObjectURL(blob) : undefined), [blob]);
 
   useEffect(() => {
     if (image) {
-      setBlob(undefined);
-      getWebP(api, image).then(setBlob);
+      $blob(undefined);
+      getWebP(api, image).then($blob);
     } else {
-      setBlob(undefined);
+      $blob(undefined);
     }
   }, [api, image]);
 

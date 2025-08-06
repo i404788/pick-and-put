@@ -13,62 +13,62 @@ interface DatabaseTableProps<T = unknown> {
   onEdit?: (id: string) => void;
   onCreate?: () => void;
   uploadForCreate?: boolean;
+  className?: string;
 }
 
-export function DatabaseTable<T>(props: DatabaseTableProps<T>) {
+export function DatabaseTable<T extends { id: string }>(props: DatabaseTableProps<T>) {
   return (
-    <Card
-      title={props.title}
-      className="w-2xl"
-      extra={
-        props.uploadForCreate ? (
-          <Button onClick={() => props.onCreate?.()} icon={<UploadOutlined />}>
-            Upload
-          </Button>
-        ) : (
-          <Button onClick={() => props.onCreate?.()} icon={<PlusOutlined />}>
-            Create
-          </Button>
-        )
-      }
-    >
-      <Table
-        dataSource={props.data}
-        columns={[
-          ...props.columns,
+    <Table
+      bordered
+      className={props.className}
+      dataSource={props.data}
+      rowKey={"id"}
+      columns={[
+        ...props.columns,
 
-          {
-            width: 100,
-            dataIndex: "id",
-            render: (id) => (
-              <div className="flex">
+        {
+          width: 100,
+          dataIndex: "id",
+          align: "center",
+
+          title: props.uploadForCreate ? (
+            <Button onClick={() => props.onCreate?.()} icon={<UploadOutlined />}>
+              Upload
+            </Button>
+          ) : (
+            <Button onClick={() => props.onCreate?.()} icon={<PlusOutlined />}>
+              Create
+            </Button>
+          ),
+
+          render: (id) => (
+            <div className="flex justify-center gap-2">
+              <Button
+                key="edit"
+                type="link"
+                onClick={() => props.onEdit?.(id)}
+                icon={<EditFilled />}
+              />
+
+              <Popconfirm
+                title="Are you sure?"
+                description="Are you sure you want to delete the entry?"
+                onConfirm={() => props.onRemove?.(id)}
+                cancelText="No"
+                okText="Yes"
+              >
                 <Button
-                  key="edit"
+                  key="remove"
                   type="link"
-                  onClick={() => props.onEdit?.(id)}
-                  icon={<EditFilled />}
+                  danger
+                  loading={props.removing}
+                  icon={<DeleteFilled />}
                 />
-
-                <Popconfirm
-                  title="Are you sure?"
-                  description="Are you sure you want to delete the entry?"
-                  onConfirm={() => props.onRemove?.(id)}
-                  cancelText="No"
-                  okText="Yes"
-                >
-                  <Button
-                    key="remove"
-                    type="link"
-                    danger
-                    loading={props.removing}
-                    icon={<DeleteFilled />}
-                  />
-                </Popconfirm>
-              </div>
-            ),
-          },
-        ]}
-      />
-    </Card>
+              </Popconfirm>
+            </div>
+          ),
+        },
+      ]}
+    />
   );
 }

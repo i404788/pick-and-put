@@ -17,7 +17,7 @@ async fn componentsActive(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, Componen
 }
 
 /// Marks the following feeder to have component with the given ID in it.
-#[qubit_macros::handler(query)]
+#[qubit_macros::handler(mutation)]
 async fn componentSetActive(_ctx: RouteCtx, id: u8, component_id: uuid::Uuid) -> crate::Result<()> {
   super::set_feeder_component(id, component_id)
 }

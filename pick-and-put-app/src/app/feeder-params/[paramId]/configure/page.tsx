@@ -13,7 +13,7 @@ export default function ConfigureParamPage() {
   const api = useApiContext();
 
   const [$, send] = useMachine(StateMachine, { input: { api, paramId: id } });
-  const { src: imgSrc } = useWebP(api, $.context.imageRef);
+  const { src: imgSrc } = useWebP($.context.imageRef);
 
   const router = useRouter();
 

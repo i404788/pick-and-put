@@ -6,7 +6,7 @@ use crate::{
   vision::{OffsetMatrix, fiducial_matrix},
 };
 
-pub async fn active_program_step() -> crate::Result<()> {
+pub async fn active_program_step_once() -> crate::Result<()> {
   let mut active = super::ACTIVE_PROGRAM
     .get()
     .await

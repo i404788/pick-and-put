@@ -1,27 +1,17 @@
 "use client";
 
 import { EllipsisOutlined, PlusOutlined } from "@ant-design/icons";
-import { Avatar, Button, Dropdown, List, Space } from "antd";
+import { Avatar, Button, Dropdown, List } from "antd";
 import type { ItemType } from "antd/es/menu/interface";
 import type { MessageInstance } from "antd/es/message/interface";
 import useMessage from "antd/es/message/useMessage";
-import { useRouter } from "next/navigation";
 import React, { useContext } from "react";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { type Api, useApi, useWebP } from "@/lib/api";
 
-const IconText = ({ icon, text }: { icon: React.FC; text: string }) => (
-  <Space>
-    {React.createElement(icon)}
-    {text}
-  </Space>
-);
-
 function NozzleItem(props: { nozzleId: string; msg: MessageInstance; api: Api }): React.ReactNode {
-  const router = useRouter();
-  const { nozzleId, api, msg } = props;
-  const { data: nozzle } = useApi(() => api.db.nozzleDefs.get.query(nozzleId));
-  const { src: imageSrc } = useWebP(api, nozzle?.image);
+  const { data: nozzle } = useApi(props.api.db.nozzleDefs.get, props.nozzleId);
+  const { src: imageSrc } = useWebP(props.api, nozzle?.image);
   const actions: React.ReactNode[] = [];
 
   const items: ItemType[] = [];
@@ -53,7 +43,7 @@ function NozzleItem(props: { nozzleId: string; msg: MessageInstance; api: Api })
 export default function NozzlesPage() {
   const [msg, ConsumeContext] = useMessage();
   const api = useContext(ApiContext);
-  const { data: ids } = useApi(() => api.db.nozzleDefs.ids.query());
+  const { data: ids } = useApi(api.db.nozzleDefs.ids);
 
   return (
     <div className="grid max-w-6xl mx-auto">

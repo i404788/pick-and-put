@@ -183,7 +183,7 @@ function CalibratingZScreen({ $, send }: TrayPageMachine) {
 function CalibratingXYScreen({ $, send }: TrayPageMachine) {
   const api = $.context.api;
   const ctx = $.context;
-  const { src } = useWebP(api, ctx.imageRef);
+  const { src } = useWebP(ctx.imageRef);
 
   const maxCount = ctx.tray.slotCountX * ctx.tray.slotCountY - 1;
   const pickPos = useMemo(
@@ -206,8 +206,8 @@ function CalibratingXYScreen({ $, send }: TrayPageMachine) {
     send({ type: "move" });
   }
 
-  const { src: emptySrc } = useWebP(api, $.context.tray.slotEmptyImage);
-  const { src: filledSrc } = useWebP(api, $.context.tray.slotFilledImage);
+  const { src: emptySrc } = useWebP($.context.tray.slotEmptyImage);
+  const { src: filledSrc } = useWebP($.context.tray.slotFilledImage);
 
   return (
     <div className="grid grid-cols-[auto_1fr] gap-4 content-start">
@@ -408,7 +408,7 @@ function TestingScreen({ $, send }: TrayPageMachine) {
   const api = $.context.api;
   const ctx = $.context;
   const tray = ctx.tray;
-  const { src } = useWebP(api, ctx.imageRef);
+  const { src } = useWebP(ctx.imageRef);
 
   const maxCount = tray.slotCountX * tray.slotCountY - 1;
 

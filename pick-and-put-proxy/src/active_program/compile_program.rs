@@ -8,7 +8,7 @@ use crate::{
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[qubit::ts(tag = "type")]
+#[qubit::ts(rename_all = "camelCase")]
 pub struct CompileProgramArgs {
   pub program_id: uuid::Uuid,
   pub components: BTreeMap<uuid::Uuid, CompileProgramComponentIn>,
