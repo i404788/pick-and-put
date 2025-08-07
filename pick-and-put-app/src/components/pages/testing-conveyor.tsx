@@ -1,68 +1,79 @@
 "use client";
-import { Api } from '@/lib/api';
-import { Button, Card, Divider, Radio } from "antd";
+import { Button, Card, Divider, InputNumber, Radio } from "antd";
 import { useState } from "react";
+import { type Api, unwrap } from "@/lib/api";
 
 export function TestingConveyor({ api }: { api: Api }) {
-	const [trackId, $trackId] = useState(1);
+  const [trackId, $trackId] = useState(1);
+  const [size, $size] = useState(30);
 
-	function move() {
-		api.conveyor_move.mutate({
-			track: trackId,
-			board_size: 300,
-		})
-	}
+  async function move() {
+    await api.conveyor.moveTo
+      .mutate({
+        track: trackId,
+        board_size: 300,
+      })
+      .then(unwrap);
+  }
 
-	function raise() {
-		api.conveyor_action.mutate('Raise')
-	}
+  async function setSize() {
+    await api.conveyor.setTrackSize.mutate(size).then(unwrap);
+  }
 
-	function lower() {
-		api.conveyor_action.mutate('Lower')
-	}
+  async function raise() {
+    await api.conveyor.action.mutate("Raise");
+  }
 
-	function unblock() {
-		api.conveyor_action.mutate('Unblock')
-	}
+  async function lower() {
+    await api.conveyor.action.mutate("Lower");
+  }
 
-	function block() {
-		api.conveyor_action.mutate('Block')
-	}
+  async function unblock() {
+    await api.conveyor.action.mutate("Unblock");
+  }
 
-	return (
-		<Card title="Conveyor">
-			<div className="grid gap-2">
-				<div className="flex gap-2">
-					<Radio.Group
-						block
-						className="flex-1"
-						value={trackId}
-						optionType="button"
-						buttonStyle="solid"
-						onChange={(ev) => $trackId(+ev.target.value)}
-						options={Array.from({ length: 3 }, (_, i) => ({
-							label: i + 1,
-							value: i + 1,
-						}))}
-					/>
+  async function block() {
+    await api.conveyor.action.mutate("Block");
+  }
 
-					<Button className="flex-1" onClick={move}>
-						Move
-					</Button>
-				</div>
+  return (
+    <Card title="Conveyor">
+      <div className="grid gap-2">
+        <div className="flex gap-2">
+          <Radio.Group
+            block
+            className="flex-1"
+            value={trackId}
+            optionType="button"
+            buttonStyle="solid"
+            onChange={(ev) => $trackId(+ev.target.value)}
+            options={Array.from({ length: 3 }, (_, i) => ({
+              label: i + 1,
+              value: i + 1,
+            }))}
+          />
 
-				<Divider size="small" />
+          <Button className="flex-1" onClick={move}>
+            Move
+          </Button>
+        </div>
 
-				<div className="flex gap-2 items-center">
-					Middle track:
-					<Button onMouseDown={raise} onMouseUp={lower}>
-						Raise
-					</Button>
-					<Button onMouseDown={block} onMouseUp={unblock}>
-						Block
-					</Button>
-				</div>
-			</div>
-		</Card>
-	);
+        <Divider size="small" />
+
+        <div className="flex gap-2 items-center">
+          Middle track:
+          <Button onMouseDown={raise} onMouseUp={lower}>
+            Raise
+          </Button>
+          <Button onMouseDown={block} onMouseUp={unblock}>
+            Block
+          </Button>
+        </div>
+
+        <Divider size="small" />
+        <InputNumber value={size} onChange={$size} onPressEnter={setSize} min={50} max={200} />
+        <Button onClick={setSize}>Set size</Button>
+      </div>
+    </Card>
+  );
 }

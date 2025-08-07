@@ -8,5 +8,5 @@ export function ImageRefImage(props: { ref?: ImageRef; className?: string }) {
     return null;
   }
 
-  return <Image src={src} alt="Image" className={props.className} />;
+  return <Image key={props.ref.id} src={src} alt="Image" className={props.className} />;
 }

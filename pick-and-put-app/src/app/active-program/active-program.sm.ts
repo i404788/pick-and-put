@@ -1,3 +1,4 @@
+import { uniqueBy } from "remeda";
 import { assign, fromCallback, setup, spawnChild, stopChild } from "xstate";
 import type {
   ActiveProgram,
@@ -7,6 +8,7 @@ import type {
   ProgramDef,
 } from "@/bindings";
 import { type Api, unwrap } from "@/lib/api";
+import { matches } from "@/lib/matches";
 import { makeActors } from "@/lib/state-machines/make-actors";
 
 export default setup({
@@ -18,11 +20,13 @@ export default setup({
       definition?: ProgramDef;
       amount?: number;
 
+      error?: any;
+
       // Component id -> feeder id
-      feeders?: Record<number, Component>;
+      inFeeders?: Record<number, Component>;
 
       // Component id -> where to find it
-      components?: Record<string, CompileProgramComponentIn>;
+      assigned?: Record<string, CompileProgramComponentIn>;
 
       // Nozzle nr -> Nozzle definition id
       nozzles?: Record<number, string>;
@@ -39,14 +43,23 @@ export default setup({
       async loadActive(api: Api) {
         return api.activeProgram.get.query().then(unwrap);
       },
+      async removeActive(api: Api) {
+        return api.activeProgram.remove.mutate().then(unwrap);
+      },
       async loadDefinition(api: Api, programDefId: string) {
         return api.db.programDefs.get.query(programDefId).then(unwrap);
       },
       async loadFeeders(api: Api) {
         return api.feeder.componentsActive.query().then(unwrap);
       },
-      async setFeederActive(api: Api, componentId: string, feederId: number) {
-        return api.feeder.componentSetActive.mutate(feederId, componentId).then(unwrap);
+      async setFeederActive(api: Api, assigned: Record<string, CompileProgramComponentIn>) {
+        for (const componentId in assigned) {
+          const placed = assigned[componentId];
+          if (placed.in === "Feeder") {
+            const feederId = placed.feeder_id;
+            await api.feeder.componentSetActive.mutate(feederId, componentId).then(unwrap);
+          }
+        }
       },
       async compileProgram(api: Api, args: CompileProgramArgs) {
         return api.activeProgram.compile.mutate(args).then(unwrap);
@@ -56,14 +69,15 @@ export default setup({
       },
     }),
 
-    subscribe: fromCallback<any, { api: Api }>(({ sendBack, input }) =>
-      input.api.activeProgram.subscribe.subscribe({
+    subscribe: fromCallback<any, { api: Api }>(({ sendBack, input }) => {
+      console.log(input.api.activeProgram.sub);
+      return input.api.activeProgram.sub.subscribe({
         on_data: (data) => sendBack({ type: "set.active", output: data }),
-      }),
-    ),
+      });
+    }),
   },
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAZgAclawEZLAVkcuX1gGzWXlgOwuADQgAJ6IAJyOlIHq6nbx1uouthEALAC+GSGCWHiExORUNHSMLGwclLL8lLnCBWLFkmUyDDwKxgw6qo66SCDIBkYqDKYWCH4h4Qi2XhEOc7a2lrZOEYH+WTkYeSKF4nKiRZRyABboBmDMHGaKOqaDhp1jVupplDZp1v6W6+qWaVSXimiH8b0oHgiES8czcXlsLi8WwGO3qRwO6KadAAtBAwAAzRjDdisdicNp8ASo-KYk60koQXEEomdVrtJQjbpaB5DZ79cYpaLWCLJfxLCK2H5pSwghBgryUZJQzwiwFQzbZFFCGn7KiHXUSHH4sCQMCoWCkyrVKnavaNOkGhnY42m81s+QctRae79R7E0b8yJLD7WL6WRxpdSOdJi2U-aLrGFwlwSwXIuo6+36+3oLhmrgkMAAd2Y2aKPv0TxGLwQjiS0X8jgRqUbXjSKesccRlFmEts0YRcRW6epduOZfEufzhZLsDAikoDHQAC9lxQKwNedXA7XHPDKF4ARFrK5-F5PI5HLLz+pFXFkm3++5h5qM2OMQap6gC8XmHOFy6eKoBufp8qA4x1lGMRNik6x7u2x7Xm2MSzC4YZpNGzhIq+o4NOOtLYLAhhQAwzomkBlrkjwNRvnhH72oRxGkYBZruh0nLetyvpbiYO6QQ2MEtvBHayp4t6xG8KTWCegKOCOtp0XqtITmA2JvpRVQUjRuHKbpupqaObGel0nF9JW-o1o4-jWT2-hpNZIrQtGARdvY3gSvCx7LHutjybsimUNgcjKHmBm2n+86BcFJB5iBPEBuBVjpD2IopD4qRpBEMphIgl62O8J5JCsHjCm8mQ4QpBHRaFb6UF+P6zooYDIHVDByGAcVVrxiUIJY-wfOeXh7n4dirJ2OW1n44m-N4iJWe4GF+WiBpBSFqm1bATXIBp1q1DpK3Veto6UJtzVGZ0XJmZuXUJeYryWANc3njYSzSbKEYBDEZ7hhKER+K4LhZJqS54vAvr7Y0PI3TW2LRrK2IuJQULKl8oYpi9ckVf59LNEwUMWTu0qyv2EL3mk55WeoXjqGKS2Zvhur42Bd0IJlsppF8HwuHEYoZY27bWHT75KQaZwXHOTPbj16xxp9YrPVEbZ2WhQsBSphqMnihIMAT5nM+M3jvMednWS4Z7Su2wITWC7wrM9vh9XEEqq3p9pOix5qS91LOmz2zhfPlzjxOothxuCdsjVNTu+Vjy1ZrS9Uzl7t0QVZiPxECvPWTYERdref1OGejjqH9JeC7H9P0ccjEkCRZGusnlluNE4YIoEvxijY14rAsHkSoCHipC7ouu0UYW7I3fHNx8MHt+syzjdM-jST2ixnqG-xeD8w8MYd4-CJPPW-O9lhbx833LxhUQvTv1d77VifFofPv+O97bp7MEZnsecTtrf4irRikdW0J0trPwNo2Sg80EQc3ymKGWE0IwYSRtGL4Pw0I-C3kDDIQA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAVgDMlWwEZLAFgAcAdltuAnJY8e-gA0IACeiM7WPpQ+jj7qtj5O-gBsjh4Avhkhglh4hMTkVDR0jCxsHJSy-JS5wgVixZJlMgw8CsYMOqqOukggyAZGKgymFgiWKfbJ7l6+-l4h4RNujpQuHinWbjaW6m5OPlk5GHkiheJyokWUcgAW6AZgzBxmijqmg4adY4hb6pRrI5rGk3CkXJZVrYXEsIuoQTFLD5wWDPK4wccBqd6tdLrimnQALQQMAAM0Yw3YrHYnDafAE2Py+NuzJKEGJZIpnVa7SUI26Wk+Qx+-XGjnUEMonhcPmsLmsHhcU3UllhCHF23WSK27gh6OsmLqTIuVCuJokRNJYEgYFQsGplWqDKExsaLPNbMJVptdp58j5ai0H36X0po1FEXlbkBHlWyOB1mskNsascwLW3kmB3U6njtkshsZ5zdZrdnuwsEMUAYXutJLtDtpPBqRuLN1LN3LlZI1drPtgfo6-KDgpDwpGv3VUZjcbSiaTB1T8OjEORcrcevcBuyWJdbbx5vQXFtXBIYAA7swOxRg-pvhOI1PNQrZwmFymwog3BL1uoUq5-08Nw5RSQs9wadtmSPE8z0vWAwEUSgGHQAAvFCb1HO8w0ndIlUoSxHDRHwwUsbwEiXFIUhjSFcxSCVgQLHdWwgg83Wg1BTwvZgKyrBh3UGDgGHeTCBnHExHziLYYlsLw-BfBJVU-dVHBcFx8J8JIlQ8JMNMcMCzhY00oOPDjYO47tq34mkhJ6PosJFUAxS2aIokzFIPHUDVPLVHwPMoNJkVzGVrGXPSmKLQz+JudjOMvHtkNQKgAFcGB4+LIFvUT73ExyIg8RwqJlSwCMTDZvDiNVpX8yilRsNcXAlfScXNa8qDS3tvXre0Kibelagi5lWsodqa0620B1kIdA20ETQwc8wrASaJ-3cNxfFWBUQVTJwqP2eTSM2MFbCa11IJa-FCVbRsqjpFsBvOh7GkuotBwDLoRzsrLsMfSZpmcWZvD8AIP2WTaYj-GxY082xbEa8LwMGxGTWevdmFtDBUFqMglFJdBUFwfqEces6ntbV7OgFT65ofXL1QlSwpUVWV5UVZVFOWZEGa2f8QpWoE4ZOImSyRp70bx5gACNsDkXhMupnKFqfaMX0kt9kx8tJKGBFbVJSWVxUyeGDOZaXlGPFGzmYeDENNkhjzlsTw1pjx4mqhrEm0pVgRBr81hCnM-zWlwVNh0Cjeat1bfN1tKBiszYEUMBkFjhg5DAB3sqdxWvABDynCcZwoaVNVg4Z+IdeC9z3JO-c2rkM2wAt4RY5M2LmES3BoIz77ndhyg88cAv-G-YulKVewGp59IDc8-wa8iqPG5jhOk+up1CeN81F6bvBKBX5ByeHGaqcdycc-7hJB7TYeJRSNVDhiOxB62f6lTceeTfru2l6LSgO+gtet1nSb0jl-aOv9-7HkPtNbu81xiQ3WIEFIBwoxOHymqKYZcQRpiBNzQi24dzIRJPAEM91GhCkzpOQkd8lKEmsDEDS+tVIaR2AkbcgsQGdmaEwChPdFYQnvuoDwDgn62ETHEPYnkP7EwoLwuBiBgr4VWK4b2yDVLWAwUkcG-5-DFRAkiaRwsWoPCeHImmis5T2EhP9VRG55RLm-FrbBsZ-zin-IbDhEcSZcKJCSckDA+HyyzuMVYVF8wKQKp5DyOwlwIm5qRJEIIEgbEMd48Qnoxp2jMQrMUAEnFTDIlsDy5ElKF2jAVeImx3LhOruHU6rEfHshGn2Lq2TgkRBsGsbWpECrqI2LEqi8T8yyjotCDxu5OENPEHHC8bScLaS5vmA4sRfBbDBKmAqwikxRAUn4XMx06m1yiuIZpmSSH2XMfA1w0R-rxHFMRceMJSn+HoZRSplEvB7FqZ4+pRkZE-z3HMx834qIEU8P8JUQIYZqljGsSerhFTOBsCqVJUy-mi1QBjIFtNC4MzWpCDYco-A2A0UpOS+TSLOV0ZCVFdcG471wNiixGx1gyXcIUtaWxUxRHWHYfYSR8yTBVIxH5Rzt4xxmeeJl4woj0JcGyg4ILOWkuWGIgE8I36eBzLDEEtLhpgIBWcPeidkDSq-Bpfy+yXZbDlARH2CAYZqVomI8RT9Ah6vFRAsAndjxmoQL4ZaVq1y2sHiXBqv53E+FUgkYCYUshAA */
   id: "programCompile",
   initial: "loading",
 
@@ -114,13 +128,17 @@ export default setup({
           invoke: {
             src: "loadDefinition",
             input: ({ context, event }) => [context.api, event.id],
+
             onDone: {
-              target: "load-feeders",
+              target: "load-assign-feeders",
+
               actions: assign({
                 definition: ({ event }) => event.output,
                 nozzles: () => ({}),
-                feeders: () => ({}),
+                inFeeders: () => ({}),
               }),
+
+              reenter: true,
             },
           },
         },
@@ -134,30 +152,36 @@ export default setup({
             onDone: {
               target: "overview",
               actions: assign({
-                feeders: ({ event }) => event.output as any,
-                components: ({ context, event }) => {
-                  const old = context.components ?? {};
-                  const requestedIds = context.definition?.components.map((c) => c.id) ?? [];
-                  const inFeeders = Object.fromEntries(
-                    Object.entries(event.output).map(([feederId, comp]) => [
-                      comp!.id,
-                      { feederId: +feederId, params: comp?.feederParamId },
-                    ]),
-                  );
+                inFeeders: ({ event }) => event.output as any,
+              }),
+            },
+          },
+        },
 
-                  for (const componentId of requestedIds) {
-                    if (old[componentId]) continue;
-                    const inFeeder = inFeeders[componentId];
-                    if (!inFeeder) continue;
+        "load-assign-feeders": {
+          tags: ["loading"],
 
-                    old[componentId] = {
-                      in: "Feeder",
-                      feeder_id: inFeeder.feederId,
-                      params_id: inFeeder.params ?? null,
-                    };
+          invoke: {
+            src: "loadFeeders",
+            input: ({ context }) => [context.api],
+            onDone: {
+              target: "overview",
+              actions: assign({
+                inFeeders: ({ event }) => event.output as any,
+                assigned: ({ context, event }) => {
+                  const assigned: Record<string, CompileProgramComponentIn> = {};
+                  for (const inFeederId in event.output) {
+                    const inFeeder = event.output[inFeederId]!;
+                    if (context.definition?.components.some((c) => c.id === inFeeder.id)) {
+                      assigned[inFeeder.id] = {
+                        in: "Feeder",
+                        feeder_id: +inFeederId,
+                        params_id: inFeeder?.feederParamId ?? null,
+                      };
+                    }
                   }
 
-                  return old;
+                  return assigned;
                 },
               }),
             },
@@ -168,12 +192,10 @@ export default setup({
           on: {
             compile: {
               target: "compile-program",
-              guard({ context }) {
-                return (
-                  // context.definition!.components.every((comp) => !!context.feeders?.[comp.id]) &&
-                  Object.keys(context.nozzles!).length >= 8
-                );
-              },
+              guard: ({ context }) =>
+                Object.keys(context.nozzles!).length > 0 &&
+                Object.keys(context.assigned!).length ===
+                  uniqueBy(context.definition!.components, (c) => c.id).length,
             },
             "set.nozzle": {
               reenter: true,
@@ -185,16 +207,55 @@ export default setup({
                 }),
               }),
             },
-            "set.feeder": "assign-feeder",
+            "assign.component": [
+              {
+                reenter: true,
+                target: "assign-feeders",
+                guard: ({ event }) => (event.placed as CompileProgramComponentIn)?.in === "Feeder",
+
+                actions: assign({
+                  assigned: ({ context, event }) => ({
+                    ...context.assigned,
+                    [event.id]: event.placed,
+                  }),
+                }),
+              },
+              {
+                reenter: true,
+                target: "overview",
+                actions: assign({
+                  assigned: ({ context, event }) => ({
+                    ...context.assigned,
+                    [event.id]: event.placed,
+                  }),
+                }),
+              },
+            ],
+            "ignore.unassigned": {
+              reenter: true,
+              target: "overview",
+              actions: assign({
+                assigned: ({ context }) => {
+                  const assigned = context.assigned ?? {};
+                  for (const comp of context.definition!.components) {
+                    if (!assigned[comp.id]) {
+                      assigned[comp.id] = { in: "Ignore" };
+                    }
+                  }
+
+                  return assigned;
+                },
+              }),
+            },
           },
         },
 
-        "assign-feeder": {
+        "assign-feeders": {
           tags: ["loading"],
 
           invoke: {
             src: "setFeederActive",
-            input: ({ context, event }) => [context.api, event.componentId, event.feederId],
+            input: ({ context }) => [context.api, context.assigned ?? {}],
             onDone: "load-feeders",
           },
         },
@@ -204,10 +265,11 @@ export default setup({
 
           invoke: {
             src: "compileProgram",
+
             input: ({ context }) => {
               const args: CompileProgramArgs = {
                 nozzles: context.nozzles ?? {},
-                components: context.components ?? {},
+                components: context.assigned ?? {},
                 requestAmount: context.amount ?? 10,
                 programId: context.definition!.id,
               };
@@ -215,7 +277,23 @@ export default setup({
               return [context.api, args];
             },
 
-            onDone: "#programCompile.active-program",
+            onDone: {
+              target: "#programCompile.loading",
+              reenter: true,
+            },
+            onError: "compile-error",
+          },
+        },
+
+        "compile-error": {
+          entry: assign({
+            error: ({ event }) => event.error,
+          }),
+          exit: assign({
+            error: () => undefined,
+          }),
+          on: {
+            back: "overview",
           },
         },
       },
@@ -243,6 +321,7 @@ export default setup({
         overview: {
           on: {
             "step.once": "step",
+            remove: "remove",
           },
         },
 
@@ -254,6 +333,24 @@ export default setup({
               target: "overview",
               actions: assign({
                 active: ({ event }) => event.output,
+              }),
+            },
+          },
+        },
+
+        remove: {
+          invoke: {
+            src: "removeActive",
+            input: ({ context }) => [context.api],
+            onDone: {
+              target: "#programCompile.loading",
+              actions: assign({
+                active: () => undefined,
+                definition: () => undefined,
+                amount: () => undefined,
+                inFeeders: () => undefined,
+                assigned: () => undefined,
+                nozzles: () => undefined,
               }),
             },
           },

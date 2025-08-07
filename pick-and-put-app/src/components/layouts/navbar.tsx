@@ -50,6 +50,11 @@ export default function Navbar() {
       label: <Link href="/programs">Programs</Link>,
       type: "item",
     },
+    {
+      key: "/active-program",
+      label: <Link href="/active-program">Active Program</Link>,
+      type: "item",
+    },
   ];
 
   return (

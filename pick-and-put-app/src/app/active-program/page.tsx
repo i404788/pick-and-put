@@ -16,12 +16,9 @@ export default function ActiveProgram() {
   const api = use(ApiContext);
   const [$, send] = useMachine(activeProgramSm, { input: { api } });
 
-  if ($.hasTag("loading")) {
+  if ($.matches("loading")) {
     return (
-      <div className="flex flex-col size-full justify-center gap-4">
-        <Spin />
-        {typeof $.value === "string" ? $.value : JSON.stringify($.value)}
-      </div>
+      <QuickLoading message={typeof $.value === "string" ? $.value : JSON.stringify($.value)} />
     );
   }
 
@@ -34,4 +31,13 @@ export default function ActiveProgram() {
   }
 
   return <div>Active Program</div>;
+}
+
+export function QuickLoading(props: { message?: string }) {
+  return (
+    <div className="flex flex-col size-full justify-center gap-4">
+      <Spin />
+      {props.message}
+    </div>
+  );
 }

@@ -128,7 +128,7 @@ export default function ProgramsPage() {
           kicadFilePath: "unknown!",
           description: "",
 
-          boardSize: width > height ? [width, height] : [height, width],
+          boardSize: [width, height],
           components,
           fiducials,
 

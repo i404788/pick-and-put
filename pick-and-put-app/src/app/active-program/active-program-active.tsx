@@ -1,30 +1,55 @@
 "use client";
-import { Button, Card, Descriptions } from "antd";
-import type { ActiveProgramProps } from "./page";
+import {
+  ArrowUpOutlined,
+  DeleteFilled,
+  ShrinkOutlined,
+  VerticalAlignBottomOutlined,
+} from "@ant-design/icons";
+import { Avatar, Button, Card, Descriptions, Table } from "antd";
+import type { ActiveProgramStep } from "@/bindings";
+import { type ActiveProgramProps, QuickLoading } from "./page";
 
 export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
   const api = $.context.api;
-  const active = $.context.active!;
+  const active = $.context.active;
+
+  if (!active) {
+    return <QuickLoading message="Loading active program..." />;
+  }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4 max-w-2xl">
       <Card>
         <Descriptions
           title="Compile Overview"
           items={[
             { label: "Program", children: active.program.name },
             {
-              label: "Step",
+              label: "Next",
               children:
-                typeof active.step === "string"
-                  ? active.step
-                  : `Step ${active.step.Step}/${active.steps.length}`,
+                active.next.type === "Step"
+                  ? `Step ${active.next}/${active.steps.length}`
+                  : active.next.type,
             },
-            { label: "Request", children: `${active.finished} / ${active.total_requested}` },
+            { label: "Request", children: `${active.finished} / ${active.totalRequested}` },
+            {
+              label: "Board size",
+              children: `${active.program.boardSize[0]} x ${active.program.boardSize[1]}`,
+            },
           ]}
         />
 
-        <div className="flex justify-end mt-2">
+        <div className="flex mt-6">
+          <Button
+            icon={<DeleteFilled />}
+            danger
+            type="text"
+            disabled={!$.can({ type: "remove" })}
+            onClick={() => send({ type: "remove" })}
+          >
+            Remove
+          </Button>
+          <div className="flex-1"></div>
           <Button
             disabled={!$.can({ type: "step.once" })}
             onClick={() => send({ type: "step.once" })}
@@ -33,6 +58,77 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
           </Button>
         </div>
       </Card>
+
+      <ActiveProgramSteps steps={active.steps} />
     </div>
   );
+}
+
+export function ActiveProgramSteps({ steps }: { steps: ActiveProgramStep[] }) {
+  return (
+    <Table
+      size="small"
+      dataSource={steps}
+      rowKey={(steo) => steps.indexOf(steo).toString()}
+      columns={[
+        {
+          title: "Step",
+          dataIndex: "",
+          render: (_, step: ActiveProgramStep) => <ActiveProgramStepLine step={step} />,
+        },
+      ]}
+      footer={(c) => (
+        <div className="flex gap-2">
+          <span className="text-gray-500">Total steps: {steps.length}</span>
+        </div>
+      )}
+    />
+  );
+}
+
+export function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
+  if (step.type === "PickUp") {
+    if (step.from === "Feeder") {
+      return (
+        <div className="flex gap-2 items-center">
+          <Avatar className="bg-blue-300!" size="small" icon={<ArrowUpOutlined />} />
+          Nozzle {step.nozzleId} from Feeder {step.feeder_id}
+        </div>
+      );
+    } else if (step.from === "Place") {
+      return (
+        <div className="flex gap-2 items-center">
+          <Avatar className="bg-blue-300!" size="small" icon={<ArrowUpOutlined />} />
+          Nozzle {step.nozzleId} from {step.x} {step.y} {step.z}
+        </div>
+      );
+    } else if (step.from === "Tray") {
+      return (
+        <div className="flex gap-2 items-center">
+          <Avatar className="bg-blue-300!" size="small" icon={<ArrowUpOutlined />} />
+          Nozzle {step.nozzleId} tray at {step.startX} {step.startY}
+        </div>
+      );
+    }
+  }
+
+  if (step.type === "AlignNozzle") {
+    return (
+      <div className="flex gap-2 items-center">
+        <Avatar className="bg-amber-300!" size="small" icon={<ShrinkOutlined />} />
+        Allign nozzle {step.nozzle_id}
+      </div>
+    );
+  }
+
+  if (step.type === "PlaceDown" && step.to === "Place") {
+    return (
+      <div className="flex gap-2 items-center">
+        <Avatar className="bg-red-300!" size="small" icon={<VerticalAlignBottomOutlined />} />
+        Place nozzle {step.x} {step.y} {step.z}
+      </div>
+    );
+  }
+
+  return JSON.stringify(step, null, 2);
 }
