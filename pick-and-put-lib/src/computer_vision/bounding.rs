@@ -18,8 +18,13 @@ impl AngledRect {
     }))
   }
 
-  pub fn polygon(&self) -> [Point<f32>; 4] {
-    [self.0[0], self.0[1], self.0[2], self.0[3]]
+  pub fn polygon(&self) -> [Point<i32>; 4] {
+    [
+      Point::new(self.0[0].x as i32, self.0[0].y as i32),
+      Point::new(self.0[1].x as i32, self.0[1].y as i32),
+      Point::new(self.0[2].x as i32, self.0[2].y as i32),
+      Point::new(self.0[3].x as i32, self.0[3].y as i32),
+    ]
   }
 
   pub fn center(&self) -> Point<f32> {
