@@ -6,8 +6,8 @@ use crate::{
 
 use super::{NozzleMemory, NozzleMemoryState, NozzleRotate, rotate};
 use imageproc::{
-  drawing::draw_polygon,
-  image::{GrayImage, Luma},
+  drawing::draw_hollow_polygon_mut,
+  image::{DynamicImage, GrayImage, Rgba},
 };
 use pick_and_put_lib::computer_vision::find_bounding_rect;
 
@@ -20,11 +20,12 @@ pub async fn nozzle_scan(
   let img_width = image.width() as f32;
   let img_height = image.height() as f32;
 
-  if let Some(rect) = find_bounding_rect(&image.into()) {
+  if let Some(rect) = find_bounding_rect(&image.clone().into()) {
     dbg!(&rect);
 
-    let img = draw_polygon(&image, &rect.polygon(), Luma([255]));
-    img.save("./output/image.png").unwrap();
+    let mut img: DynamicImage = image.clone().into();
+    draw_hollow_polygon_mut(&mut img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+    img.save(format!("./output/image-{nozzle_id}.png")).unwrap();
 
     let angle = rect.rotation();
     let center_comp = rect.center();
