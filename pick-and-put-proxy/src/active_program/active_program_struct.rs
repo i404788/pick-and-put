@@ -49,7 +49,10 @@ pub enum ActiveProgramNext {
 
   ConveyerMove,
   DetectMatrix,
-  Step(usize),
+
+  Step {
+    step: usize,
+  },
 
   RetryStep {
     step: usize,

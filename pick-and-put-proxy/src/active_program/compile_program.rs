@@ -6,6 +6,7 @@ use crate::{
   active_program::ActiveProgram,
   database::{Component, DatabaseEntryDb, FeederParams, NozzleDef, ProgramDef},
   pickplace::PlacedownTo,
+  position::Position,
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -138,7 +139,7 @@ impl NozzleMemory {
 
   pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveProgramStep>) {
     for nozzle_id in self.occupied.keys() {
-      steps.push(ActiveProgramStep::AlignNozzle {
+      steps.push(ActiveProgramStep::ScanNozzle {
         nozzle_id: *nozzle_id,
         capture_args: Default::default(),
       });
@@ -203,9 +204,17 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
       nozzle_mem.placedown_nozzles(&mut steps);
     }
 
-    let place_down = PlacedownTo::Place {
+    let (x, y) = Position::OnPcb {
+      pcb_width: program.board_size.0,
+      pcb_height: program.board_size.1,
       x: p_component.x,
       y: p_component.y,
+    }
+    .into_xy()?;
+
+    let place_down = PlacedownTo::Place {
+      x,
+      y,
       z: None,
       rotation: p_component.rotation,
     };

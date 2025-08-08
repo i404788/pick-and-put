@@ -9,7 +9,7 @@ pub enum ActiveProgramStep {
   HeadMoveTo(head::HeadMoveTo),
   PlaceDown(pickplace::PlaceDown),
   PickUp(pickplace::Pickup),
-  AlignNozzle {
+  ScanNozzle {
     nozzle_id: u8,
     capture_args: camera::CaptureArgs,
   },
@@ -42,6 +42,16 @@ impl ActiveProgramStep {
             Matrix3::identity()
           });
 
+        println!("Placing down with nozzle matrix: {matrix_nozzle} and PCB matrix: {matrix_pcb}");
+        println!(
+          "From {:#?} to {:#?}",
+          args.clone(),
+          args
+            .clone()
+            .with_matrix(&matrix_nozzle)
+            .with_matrix(&matrix_pcb)
+        );
+
         pickplace::placedown(&(*args).with_matrix(&matrix_nozzle).with_matrix(&matrix_pcb)).await?;
         Ok(StepResult::Ok)
       }
@@ -51,15 +61,17 @@ impl ActiveProgramStep {
         Ok(StepResult::Ok)
       }
 
-      ActiveProgramStep::AlignNozzle {
+      ActiveProgramStep::ScanNozzle {
         nozzle_id,
         capture_args,
       } => {
         let scanned = nozzle::nozzle_scan(*nozzle_id, CameraSide::Back, *capture_args).await?;
         let Some(matrix) = scanned else {
+          log::warn!("Nozzle {nozzle_id} scan failed, no component found");
           return Ok(StepResult::MissingComponent);
         };
 
+        log::warn!("Nozzle {nozzle_id} matrix: {matrix}");
         active.matrix_nozzles.insert(*nozzle_id, matrix);
         Ok(StepResult::Ok)
       }

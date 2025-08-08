@@ -12,6 +12,7 @@ import {
   Table,
   Tag,
 } from "antd";
+import useModal from "antd/es/modal/useModal";
 import { use, useState } from "react";
 import { indexBy, uniqueBy } from "remeda";
 import type { CompileProgramComponentIn, ProgramDefComponent } from "@/bindings";
@@ -145,6 +146,7 @@ function AssignedComponents(props: {
 }) {
   const { $, send } = props;
   const api = useApiContext();
+  const [$modal, Context] = useModal();
   const found = $.context.assigned ?? {};
   const placing = $.context.definition?.components ?? [];
 
@@ -161,112 +163,121 @@ function AssignedComponents(props: {
     send({ type: "assign.component", id, placed });
   }
 
+  function feederModal(id: string, params_id: string | null) {
+    let value: number | null;
+
+    $modal.info({
+      content: (
+        <InputNumber
+          autoFocus
+          min={1}
+          max={60}
+          placeholder="Feeder"
+          onChange={(v) => {
+            value = v;
+          }}
+          style={{ width: "100%" }}
+        />
+      ),
+      onOk: () => {
+        if (!value) return;
+
+        markFound(id, {
+          in: "Feeder",
+          feeder_id: value,
+          params_id,
+        });
+      },
+    });
+  }
+
   if (!componentDefs) return null;
 
   return (
-    <Table
-      size="small"
-      rowKey="id"
-      footer={() => (
-        <div>
-          <Button
-            size="small"
-            disabled={!$.can({ type: "ignore.unassigned" })}
-            onClick={() => send({ type: "ignore.unassigned" })}
-            variant="filled"
-            color="red"
-          >
-            Ignore unassigned
-          </Button>
-        </div>
-      )}
-      dataSource={uniqueBy(placing ?? [], (c) => c.id).map((requested) => ({
-        ...requested,
-        def: componentDefs[requested.id],
-        foundIn: found[requested.id],
-      }))}
-      columns={[
-        {
-          title: "ID",
-          dataIndex: "id",
-          render: (id) => componentDefs?.[id]?.name ?? "-",
-        },
-        {
-          title: "Where",
-          dataIndex: "id",
-          align: "center",
-          render: (_id, comp) => {
-            if (!comp.foundIn) {
-              return <Tag color="red">Unassigned</Tag>;
-            }
-            if (comp.foundIn.in === "Ignore") {
-              return <Tag color="default">Ignored</Tag>;
-            }
+    <>
+      {Context}
 
-            if (comp.foundIn.in === "Feeder") {
-              return <Tag color="success">Feeder {comp.foundIn.feeder_id}</Tag>;
-            }
-
-            if (comp.foundIn.in === "Tray") {
-              return <Tag color="info">Tray {comp.foundIn.tray_id}</Tag>;
-            }
-          },
-        },
-        {
-          title: "",
-          dataIndex: "id",
-          render: (_id, comp) => (
-            <Dropdown
-              disabled={!$.can({ type: "assign.component" })}
-              menu={{
-                items: [
-                  {
-                    key: "feeder-front",
-                    label: "Feeder front",
-                    children: repeat(30).map((n) => ({
-                      key: `feeder-${n}`,
-                      label: `Feeder ${n}`,
-                      onClick: () =>
-                        markFound(comp.id, {
-                          in: "Feeder",
-                          feeder_id: n,
-                          params_id: comp.def.feederParamId ?? null,
-                        }),
-                    })),
-                  },
-                  {
-                    key: "feeder-back",
-                    label: "Feeder back",
-                    children: repeat(30).map((n) => ({
-                      key: `feeder-${n + 30}`,
-                      label: `Feeder ${n + 30}`,
-                      onClick: () =>
-                        markFound(comp.id, {
-                          in: "Feeder",
-                          feeder_id: n + 30,
-                          params_id: comp.def.feederParamId ?? null,
-                        }),
-                    })),
-                  },
-                  {
-                    key: "assign-ignore",
-                    label: "Do not place",
-                    onClick: () =>
-                      markFound(comp.id, {
-                        in: "Ignore",
-                      }),
-                  },
-                ],
-              }}
+      <Table
+        size="small"
+        rowKey="id"
+        footer={() => (
+          <div>
+            <Button
+              size="small"
+              disabled={!$.can({ type: "ignore.unassigned" })}
+              onClick={() => send({ type: "ignore.unassigned" })}
+              variant="filled"
+              color="red"
             >
-              <Button disabled={!$.can({ type: "assign.component" })} type="link">
-                Assign
-              </Button>
-            </Dropdown>
-          ),
-        },
-      ]}
-    />
+              Ignore unassigned
+            </Button>
+          </div>
+        )}
+        dataSource={uniqueBy(placing ?? [], (c) => c.id).map((requested) => ({
+          ...requested,
+          def: componentDefs[requested.id],
+          foundIn: found[requested.id],
+        }))}
+        columns={[
+          {
+            title: "ID",
+            dataIndex: "id",
+            render: (id) => componentDefs?.[id]?.name ?? "-",
+          },
+          {
+            title: "Where",
+            dataIndex: "id",
+            align: "center",
+            render: (_id, comp) => {
+              if (!comp.foundIn) {
+                return <Tag color="red">Unassigned</Tag>;
+              }
+              if (comp.foundIn.in === "Ignore") {
+                return <Tag color="default">Ignored</Tag>;
+              }
+
+              if (comp.foundIn.in === "Feeder") {
+                return <Tag color="success">Feeder {comp.foundIn.feeder_id}</Tag>;
+              }
+
+              if (comp.foundIn.in === "Tray") {
+                return <Tag color="info">Tray {comp.foundIn.tray_id}</Tag>;
+              }
+            },
+          },
+          {
+            title: "",
+            dataIndex: "id",
+            render: (_id, comp) => (
+              <Dropdown
+                disabled={!$.can({ type: "assign.component" })}
+                menu={{
+                  items: [
+                    {
+                      key: "feeder",
+                      label: "Feeder",
+                      onClick: () => feederModal(comp.id, comp.def.feederParamId ?? null),
+                    },
+                    {
+                      key: "assign-ignore",
+                      label: "Do not place",
+                      onClick: () =>
+                        markFound(comp.id, {
+                          in: "Ignore",
+                        }),
+                    },
+                  ],
+                }}
+              >
+                <Button disabled={!$.can({ type: "assign.component" })} type="link">
+                  Assign
+                </Button>
+              </Dropdown>
+            ),
+          },
+        ]}
+      />
+    </>
   );
 }
 

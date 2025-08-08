@@ -1,9 +1,8 @@
-use futures::try_join;
 use imageproc::image::GrayImage;
 use pick_and_put_lib::computer_vision::find_fiducial;
 
 use crate::{
-  PnpError, active_program::StepResult, conveyor::conveyor_move_and_wait, position::Position,
+  PnpError, active_program::StepResult, conveyor::conveyors_move_and_wait, position::Position,
 };
 
 use super::ActiveProgramNext;
@@ -31,30 +30,21 @@ pub async fn active_program_step_once() -> crate::Result<()> {
     ActiveProgramNext::ConveyerMove => {
       use crate::conveyor::{ConveyorAction as Action, conveyor_action};
 
+      conveyor_action(&Action::Unblock).await?;
       conveyor_action(&Action::Lower).await?;
-
-      try_join!(
-        // First move the board out
-        move_conveyer(1, 125 + pcb_width as u16),
-        move_conveyer(2, 125 + pcb_width as u16),
-        move_conveyer(3, 125 + pcb_width as u16)
-      )?;
+      // 125mm is the length of the blocking element. We want to move the PCB just after the blocker.
+      move_conveyer(&[1, 2, 3], pcb_width as u16 + 125).await?;
 
       conveyor_action(&Action::Block).await?;
-
-      try_join!(
-        // Then lets move the board in
-        move_conveyer(1, pcb_width as u16 * 3),
-        move_conveyer(2, pcb_width as u16 * 3),
-        move_conveyer(3, pcb_width as u16 * 3),
-      )?;
+      move_conveyer(&[1, 2, 3], pcb_width as u16 * 3).await?;
+      conveyor_action(&Action::Raise).await?;
 
       active.matrix_pcb = None;
       active.next = ActiveProgramNext::DetectMatrix;
     }
     ActiveProgramNext::DetectMatrix => {
       step_detect_matrix(&mut active).await?;
-      active.next = ActiveProgramNext::Step(0);
+      active.next = ActiveProgramNext::Step { step: 0 };
     }
 
     ActiveProgramNext::RetryStep {
@@ -62,11 +52,11 @@ pub async fn active_program_step_once() -> crate::Result<()> {
       return_to,
     } => {
       let _ignore = step_step(&mut active, index).await?;
-      active.next = ActiveProgramNext::Step(return_to);
+      active.next = ActiveProgramNext::Step { step: return_to };
     }
 
-    ActiveProgramNext::Step(index) => {
-      active.next = step_step(&mut active, index).await?;
+    ActiveProgramNext::Step { step } => {
+      active.next = step_step(&mut active, step).await?;
     }
   };
 
@@ -89,7 +79,7 @@ async fn step_step(
 
   match step.run(active).await? {
     StepResult::MissingComponent => {
-      let Step::AlignNozzle { nozzle_id, .. } = step else {
+      let Step::ScanNozzle { nozzle_id, .. } = step else {
         panic!("Expected AlignNozzle step, got {step:?}");
       };
 
@@ -112,7 +102,7 @@ async fn step_step(
       log::info!("Step {index} completed successfully");
 
       if index + 1 < active.steps.len() {
-        Ok(ActiveProgramNext::Step(index + 1))
+        Ok(ActiveProgramNext::Step { step: index + 1 })
       } else {
         Ok(ActiveProgramNext::ConveyerMove)
       }
@@ -132,8 +122,8 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
 
   for (on_pcb_x, on_pcb_y) in &active.program.fiducials {
     let (x, y) = Position::OnPcb {
-      pcb_height: active.program.board_size.0,
-      pcb_width: active.program.board_size.1,
+      pcb_width: active.program.board_size.0,
+      pcb_height: active.program.board_size.1,
       x: *on_pcb_x,
       y: *on_pcb_y,
     }
@@ -172,20 +162,26 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
   }
 
   let matrix = crate::vision::get_matrix(&dataset_a, &dataset_b);
-  active.matrix_pcb = Some(matrix);
+  log::info!("PCB Matrix: {matrix}");
 
+  active.matrix_pcb = Some(matrix);
   Ok(())
 }
 
-async fn move_conveyer(track: u8, board_size: u16) -> crate::Result<()> {
+async fn move_conveyer(tracks: &[u8], board_size: u16) -> crate::Result<()> {
   use crate::conveyor::Move;
 
   // TODO: Maybe more times than 1 step?
-  conveyor_move_and_wait(&Move {
-    track,
-    board_size,
-    ..Default::default()
-  })
+  conveyors_move_and_wait(
+    &tracks
+      .iter()
+      .map(|&track| Move {
+        track,
+        board_size,
+        ..Default::default()
+      })
+      .collect::<Vec<_>>(),
+  )
   .await?;
 
   Ok(())

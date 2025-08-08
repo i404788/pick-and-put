@@ -1,8 +1,12 @@
 #![allow(non_snake_case)]
 
+use std::time::Duration;
+
+use tokio::time::sleep;
+
 use crate::{
   database::{self, DatabaseEntryDb},
-  head,
+  feeder, head,
   nozzle::{self, NozzleMoveTo},
   position::Position,
 };
@@ -95,12 +99,22 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   let nzid = args.nozzle_id;
   let (x, y, z, rotation) = args.from.coords()?;
 
+  if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
+    feeder::feeder_action(feeder_id, feeder::FeederAction::Open).await?;
+    sleep(Duration::from_millis(5)).await;
+  }
+
   head::move_and_wait(&head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
 
   nozzle::rotate(&nozzle::NozzleRotate::new(nzid, rotation)).await?;
+
   nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, z)).await?;
   nozzle::action(nzid, &nozzle::NozzleAction::SuckStart).await?;
   nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;
+
+  if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
+    feeder::feeder_action(feeder_id, feeder::FeederAction::Close).await?;
+  }
 
   Ok(())
 }

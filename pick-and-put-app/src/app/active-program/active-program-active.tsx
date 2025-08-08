@@ -5,8 +5,8 @@ import {
   ShrinkOutlined,
   VerticalAlignBottomOutlined,
 } from "@ant-design/icons";
-import { Avatar, Button, Card, Descriptions, Table } from "antd";
-import type { ActiveProgramStep } from "@/bindings";
+import { Avatar, Button, Card, Descriptions, Table, Tag } from "antd";
+import type { ActiveProgram, ActiveProgramNext, ActiveProgramStep } from "@/bindings";
 import { type ActiveProgramProps, QuickLoading } from "./page";
 
 export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
@@ -26,10 +26,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
             { label: "Program", children: active.program.name },
             {
               label: "Next",
-              children:
-                active.next.type === "Step"
-                  ? `Step ${active.next}/${active.steps.length}`
-                  : active.next.type,
+              children: <NextStep next={active.next} active={active} />,
             },
             { label: "Request", children: `${active.finished} / ${active.totalRequested}` },
             {
@@ -86,7 +83,30 @@ export function ActiveProgramSteps({ steps }: { steps: ActiveProgramStep[] }) {
   );
 }
 
-export function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
+function NextStep({ next, active }: { next: ActiveProgramNext; active: ActiveProgram }) {
+  if (next.type === "Step") {
+    return (
+      <Tag color="green">
+        Step {next.step} / {active.steps.length}
+      </Tag>
+    );
+  } else if (next.type === "RetryStep") {
+    return (
+      <Tag color="warning">
+        Retry step {next.step} / {active.steps.length}
+      </Tag>
+    );
+  } else if (next.type === "ConveyerMove") {
+    return <Tag color="green">Conveyer move</Tag>;
+  } else if (next.type === "DetectMatrix") {
+    return <Tag color="green">Detect matrix</Tag>;
+  } else if (next.type === "Initialize") {
+    return <Tag color="cyan">Initialize</Tag>;
+  }
+
+  <Tag color="default">{JSON.stringify(next, null, 2)}</Tag>;
+}
+function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
   if (step.type === "PickUp") {
     if (step.from === "Feeder") {
       return (
@@ -112,7 +132,7 @@ export function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
     }
   }
 
-  if (step.type === "AlignNozzle") {
+  if (step.type === "ScanNozzle") {
     return (
       <div className="flex gap-2 items-center">
         <Avatar className="bg-amber-300!" size="small" icon={<ShrinkOutlined />} />

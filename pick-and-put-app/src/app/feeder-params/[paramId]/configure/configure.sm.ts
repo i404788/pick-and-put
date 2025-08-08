@@ -36,11 +36,11 @@ export default setup({
   },
   actors: makeActors({
     async saveParams(api: Api, params: FeederParams) {
-      return api.db_feeder_params_put.mutate(params).then(unwrap);
+      return api.db.feederParams.put.mutate(params).then(unwrap);
     },
 
     async getParams(api: Api, paramId: string) {
-      return api.db_feeder_params_get.query(paramId).then(unwrap);
+      return api.db.feederParams.get.query(paramId).then(unwrap);
     },
 
     async getInitials(api: Api, feeder: number) {
@@ -50,39 +50,39 @@ export default setup({
 
     async moveCaptureFeeder(api: Api, captA: CaptureArgs, feeder: number, x: number, y: number) {
       const isLeft = feeder < 15 || (feeder > 33 && feeder < 51);
-      await api.head_move_to_wait
+      await api.head.moveToWait
         .mutate({ x, y, align: isLeft ? "CamLeft" : "CamRight" })
         .then(unwrap);
 
-      return api.camera_capture.query(isLeft ? "Left" : "Right", captA).then(unwrap);
+      return api.camera.capture.query(isLeft ? "Left" : "Right", captA).then(unwrap);
     },
 
     async captureNozzle(api: Api, captA: CaptureArgs, nozzle: number, feeder: number) {
-      return api.camera_capture_nozzle
+      return api.camera.captureNozzle
         .query(nozzle, feeder > 33 ? "Back" : "Front", captA)
         .then(unwrap);
     },
 
     async feederAction(api: Api, feederId: number, action: FeederAction) {
-      return api.feeder_action.mutate(feederId, action).then(unwrap);
+      return api.feeder.action.mutate(feederId, action).then(unwrap);
     },
 
     async nozzleAction(api: Api, nozzleId: number, action: NozzleAction) {
-      return api.nozzle_action.mutate(nozzleId, action).then(unwrap);
+      return api.nozzle.action.mutate(nozzleId, action).then(unwrap);
     },
 
     async wasteBucket(api: Api, nozzleId: number) {
-      return api.placedown.mutate(nozzleId, "Waste").then(unwrap);
+      return api.placedown.mutate(nozzleId, { to: "Waste" }).then(unwrap);
     },
 
     async nozzleTo(api: Api, nozzleId: number, pos: number | "up") {
-      return api.nozzle_move_to
+      return api.nozzle.moveTo
         .mutate({ position: pos === "up" ? 2000 : pos, id: nozzleId })
         .then(unwrap);
     },
 
-    async headToFeeder(api, feeder: number, x: number, y: number) {
-      await api.head_move_to_wait
+    async headToFeeder(api: Api, feeder: number, x: number, y: number) {
+      await api.head.moveToWait
         .mutate({
           x,
           y,
@@ -92,11 +92,11 @@ export default setup({
     },
 
     async headToNozzle(api: Api, nozzleId: number, x: number, y: number) {
-      await api.head_move_to_wait.mutate({ align: { Nozzle: nozzleId }, x, y }).then(unwrap);
+      await api.head.moveToWait.mutate({ align: { Nozzle: nozzleId }, x, y }).then(unwrap);
     },
   }),
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QDEyTAJwAoEMM4FtYA6WMAFwFcAHAYgDswAPcgbQAYBdRUage1gBLcoL70eIJogCMAFgAcxAGzsAnAGYlS+bIBMsgOwKlAGhABPRLuvF2AViWy77Jc-Z7VSgL5ezqdNh4hCRkVHShHNxIIPxCImISUghydrrEdhpK6ur28vLqhmaWybrSyuzZFezSBvqq0nY+fmgQmLj4RMQANnw4EIL0ULQQYmDEAwBufADWY-6tgR0kPX0DUAiTfADGOPH0kZESscKi4tFJNfJp7PJ2+eq66rV2RYjyZXbSqt85qQZqjiaIHmbSCnRW-UGw1G43oU1mxBBi2C3V6kPWmx2e1Ysk4h2ixz2iUQqXYxF0710zgMt1culMFis2XJslcnz06nkWRuQKR7RRBD4EzWSOhjFh8LmLVBS2IguFgyRGzh212pwOXCOAhOCXOiHqSnJBXUXx08n+ql0rwQVLsxFUBhNNScjwUjt50uRnT4ADMfaEABoATWIO2oVAwazFY02CL5YJIvv9FGDoZw4cokcGyqmWPVXHxvG1RL1Npp9pcVOqejsBi0L0ZyXNZOcWQMqjy31k0l0HoC-O9fsDIbDEajmAwfAwxGoXV2PqnBERnoHiaHKZH6bH2cxarEGqiRbip2JCBpdoM0jy7F0loqsg71t0FTtJst7x07BpBj7C1XxCTYdiAmHAukECBdjAAB5ddyFoUIANg4NCxiYsT1LXRy1UStnDkKk61ca0viyYgnFUB97AyVQ7EaXxgRXBNEOTchUxAsCIPIaDYNoPoICY4cUMJdDQCSTDFGwpQqzw2t6yfexVFIntJNcGkXHNX8ZRRQCN2A0DwMgmDmIYZg2E1Ak0N1ESZGsMpJOcUp5E8aRqnUJ9MMNaQGlZT99BqH86PjWVtJYkM2P0zjDNCWhR0zMBBIss4rLLcScOrfDZMbUoaOITQ7HUbDLUcdyNK9NdmNTGKsygZAcEELpIFoDAKAwcx4uPSzJH1UpySvWpZHy1xqIbYpTVkYh3nIjsaNpGoSv-eU1gAOT4AAvFb6ujCUZilftGIWwZlrW+qc1VbECzMo8dUSzqEEkojtDSAwHFZORPNkB9ZDmxjgoALXgnAJjii7UPa66LjsB9yRvb5vhctR5CIx5xMeaQ3xcL9vAChigtgn7iHoVb1rGGhaAAdxwWBOLaq7T0dAx7Sefr7Dkf4DERox0hcNxvIcTHml2nHmLxgmjuJugRaJ4hyD4KAoHq6mSySumGaMX4Wa-a1vkUGjHAMIwrmcDQvsF0JhcJ+riBGUn6AYc2xml2X5eBoSOqSeQKmUOoby5TDnOG-UFFsZ6vMMTx3SxgWtNx-G7ctvhrfgih+IoH6FeEm6YfJTt3dcG5UlkIj2C-caKgeAptHIipjajoWY9FuOE-JymgcPEGadLTylDKY1HCUf5OTbIjUbKJ7HHNJQpvL6vB1riWLabkQoRGcVYx2v9vujuexgXtYTrzfdztbl2wZkCGFOfW8Ybhx9Gx7RzSJRjRK67vXp7K0268lyqlrtzbV+XSOM8P5bzTBmKqh0iZ7z3PsQ+WpQangKPTCSNR6hDVVprDmVwuyOlrP1Aob9k7kDNvXb+B1f6VRbnA9uSVOT01uA0L4zwCisgLrfaQXdbBF20DoDsDwIYEN+sQH0npQw9DIBAWgwiAhSxlnLSh5l4GlgKGkfKLgTTZHuHla0esFKGByLnGoeU8gCOjlIhYAFqBgBtmYzAMjHbyMuorG6yicoSXUZybIWjGy1HEo6NQGQi79VrCY2usBKBbGmGscYEANphIiVEh2ci06u0QC4zw49NB6FuO4IiD4yiWnUTSLIXwewhI-nEyJgxSDhOmPBGpCTZFOyPglU8sgbjKAcI8Kiec2msJGu9MoHJ2HmlZDceQBDYAAyjMvGMKo4zYxRJMhUGIVT7xgXiZ2LSO7kTGhUTyhiHjWARrffQZIhn1AqHkJwtE6IE1aPAaIgVghUKcUkAAtDYfCet8oUi7uRWs1o3l2g7EXVGFRvh5S-A0CZFAaAvPTkkQwyg2mSQpKjRmesGTFGsGkHW-VsLqDysUghEI1jwpSQgHICkTR1HNLgq4RF2ykUdJ5PKjNS7qAIftaqnpyUn1up4YgPY3Doy5D8J8JpmVOlennK4vYI7rxNhuPlCDVCMvyJwxw7CcHVD7mUnSpCoAqtLKkdQxB2wV1SH8OoREHR2keCoBQhLbxcn8vzRVNcgJhQ4lxZixqkrmltR7fK1F6g0SpPoTlCrNJAINVuTMIpar1QgP6m6zkvjkjZPkTykbby2o0KRG87Zay1HpHzeigCSDcogfVVNFxHSKDUISrQXNOT+2SK4RQVIir2CpKgqN7qY3vxTnWqwF49DWBUJeTk9h+rWhomah0LqJqOCLuM6NpVCHEKJqOs8ZqjA4qnajd2ENrRchbA4J49IPzZH1UQz+Fs4UKOoTdCGhoaSeT1qjRwORjnFAdGa+wrg9BXh0NoO926LZW2usfU8dqhUjLRRPSSl4h7tNHmRN0s7Pobv-IIkBO9Bi7qUl294X4riSRNIGk5mgH5vi0D2e85anmxvvSAw1NawDEe6geydUKZ2nrYbccaE9KzdkMLcCDQjeXPteYgds1otXMsvlktxtFB2bsETY6cWwxGQG42zbxbT0jPWfDca570pPaYsVY3dDgu29U0GyeotRtH9SDj28zNFLO4Y3qE+pRHZMIvk2q2+hLF2PGfDReo7D8pSYqVE8CtagsUp7IZ-peVNX9XNBSTQRh4sBagNUiJdmmW3m0LrLuzDpC5Oyq2NwfdshlomVMwLjjgvJAbbYDQvNW23ERg0e0j8GPPgKKoFrgMU0pf5aUTCKsHw9YJa5GjigagPC5leCrmMfBAA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QDEyTAJwAoEMM4FtYA6WMAFwFcAHAYgDswAPcgbQAYBdRUage1gBLcoL70eIJogCMAFgAcxAGzsAnAGY17AExKlAdnZLZAGhABPRNuvF2AVmPzpR-dNV352gL5ezqdNh4hCRkVHShHNxIIPxCImISUgjS0nayxPrqsupO6urumdpmlsna0srsebIemary+mU+fmgQmLj4RMQANnw4EIL0ULQQYmDEAwBufADWY-6tgR0kPX0DUAiTfADGOPH0kZESscKi4tFJcvLp1o529kra6gbFiE7Edtrs7M6yckr10iaIHmbSCnRW-UGw1G43oU1mxBBi2C3V6kPWmx2e1Ysk4h2ixz2iUQH3YxG0Tmk+g0mjSslULwQj3U5NkSg87EKX1cdiBSPaKIIfAmayR0MYsPhcxaoKWxCFIsGSI2cO2u1OBy4RwEJwS50QqmkSnJWW0snN+gchqUjO0djsxFUmWk+Xk9h0ZXUfJlyM6fAAZv7QgANACaxB21CoGFFPvFY02CP5YJIAaDFDDEZwUcoMaVPpVUyxGq4+N4OqJ+qZ+kUqiMdu+OjSH1MFisanSrgpdfkTtUSlU3oCAr9gZD4cj0djAVomAwfAwxGoXV2-oXBERPpHqbHGYn2an+YChbV2NLWoJFdOxIQNYdrnq6kesjKCmktrtqnen7c2mpKTSIcFm3Yg03HYgJhwLpBAgXYwAAeV3chaFCUCkLDMsYivPVQCSP9a3rO5nDtaozVtaR6mUPQ1ENfIiN5XxgS3FM0PTchM0g6DYPIBCkNoPoIFY8dMMJa8q3wx1CMbEiWw-eQWSUNw5BdCiGnUBjmmHFiwL3CCoJguDELYhhmDYC9yziMTcJkaxygeek7RdeQripW07jJJ9Hg8FJqTooDZRRHT2PDTiDJ4ozQloSdczAETsLOazqwIh4iKbUjWxKR5qXeNT+2cF1sn0fzfR3NjM2ivMoGQHBBC6SBaAwCgMHMOLLJwyQDTKclVMMF8n2MIo2yZT4vybVR3DNOxVEebxGOTOUFTWAA5PgAC9Vrq+NJRmaUtIW4VlrWjawBPYsxE1KILN1BKOoQB5GTcIxHQeZz5A8JQcmKkCgoALWIegjrq4gaBQnAJli8ysLam6Lkc4gsieOsnns34HrZFlpG0VRsnUZ1bi+7SkL+gH1qBkGAHccFgHjWuum8skUVIUpGqazQ+tG6gyTH9EtOx1CpBQvTm5i5V+-7AbGEGKohy6obpqsGeIJm7RZ6b0YelJyk-B5scbXyCdFonxdJyW6BJ47iHIPgoCgOracrRLFeV0l3DV9mhpdPniDZClKgpaxxoNwKjfNoGRnJ+gGAly3rdtmXtWhm9fhZK5cfyF1sbep4Hs0bRnopakzUNFwg9HNjiej8PI9Q377as26pq-O4eacDtdCyB6ZtsNQpuU-QDEA4W9uD8vjYtqvaEp6n48vROq378oHDZo1zX54wc8Mbq-w8KbPFSIqh+AwnR9DsYJ+luv2qSBf3nsxTjGyFec7cLm-39j6nzZUvStCCuTeIKeIgoQjAlImXaR9DYn2joAtYp11TnXPLLUSV8bJ2HKAjAclQ9BmlRh7NBCksZslkEYdk+QlDfyEhQP+FsKqHRNltMBm5h5l1-mPIGtDBgrRNnAs8eJIbIJhogG+S82Qr0fuvIamdbAOAUNjFuvx5AULFv6H0EYehkAgLQFRAQY42ztvw+K9MXzwzrA8ZwORDQZSEdlWQzp6T1n0NkJRRttELFAtQMAkdXGYF0XHS+giECmhMfWcxvY5CMgaLWZ0ql8IfGcaPWAlAtjTDWOMCAm1EnJNSVbPRM8roO1ukE-s9QBzEL-MXOwD1XDGkxu4VI7BZGGAPppCBI9WGZJSYMUgSTpgoR6dk2O+ikGGKrMQxQ7IXq5ypP3KxyQ9AOh1goWxchOR1AobAMGawGGqiTCLFEGzFQYlVGdfY6g+HDLnolI0aDySVHMf3HQ8l1Bo2MMoQhdhDA6F-D4RiANWjwGiPNYICd5aJQALSuSGmCh0fY6j1DqBYqkg5D4BU6KEGgIKClJFscoYhHJMhdm8jaIa1g872mMAYHmmd1IUIhGsTF9ckiaC-PzM0Tw7j8xrMSkoSLvbOgsVjbGDhyEopKvKA6R4FgMpQXdfsSszTORxl880tp+Z8v5qI4w-c7TNKYswn+e5pUBPyLabkW9Ci6BUP8IWLTUUGuClmHMlUkRGpvB8Fk1J-hpEtKaBkJK3BfnNLoF8L53B81kPE8CoVuK8TYq6qs9RyJ-gqIpRF7ddVApYbpDhVUap1QgPGq53wvy6HtDzMorsBwfipBUDQqRDROGsBQxanCJaFtunIYhJocbZA+Q5d8HtnJ5x9j2Zk8ldCRqoe2plA6Sj2hZE6fmahNZPkDqK76Ic22z1BbdakjJ5AqHeDI3GmM0EfNmrasVYtT7A2oNOmy+g0bVHeGydgTgBwHv7DavVrSs3kGoWHPgEd70IA+Q6YhDwe6CwbTnJ8+dai9jev2DSP67WUP-WwsYMDBggf7HnNQvZRGFwPZUj2r63nY2fHUakDhJ0YZvTmrhx1cOHsKmyRSPlHwPS0BkKawrvgEozXsv9f1vEYBA3uoaxhyi2LXn8Yhchv2ZvtaJ1RWx1GQBA9zCJXbyXhpkXaD6dHVM6L4B4m6Ai3X-G6vUBTnwzQpB0yye4+mBoOCU8JlT3Ssk4e3VioRfqeUfMZljfqb6yjUmM95zpUA0l1S03+B6lKt6eGKboK4Qn9Xob+h01JHSQMfJLcUw000+aOMCzIAwX4uypf+Ol2x6zNm+fyYymQ5oyTPiqOpcrZQ0bfHlUKh4ji3oeEa+DAtfnWvJHkg6Zw01FIEYPbMv4edcbYyfPcWx9QfleCAA */
   id: "FeederParams",
   initial: "setup",
   context: ({ input }) => ({
@@ -264,13 +264,20 @@ export default setup({
                   target: "wasting",
                   guard: stateIn("offsetZ.sucking.suck") as any,
                 },
+
                 capture: {
                   target: "capturingNozzle",
                   guard: stateIn("offsetZ.sucking.suck") as any,
                 },
+
                 "nozzle.toggle": {
                   target: "down",
                   guard: stateIn("offsetZ.feeder.open") as any,
+                },
+
+                save: {
+                  target: "#FeederParams.saving",
+                  reenter: true,
                 },
               },
               invoke: {
@@ -397,12 +404,6 @@ export default setup({
       },
 
       type: "parallel",
-
-      on: {
-        save: {
-          target: "saving",
-        },
-      },
     },
 
     saving: {

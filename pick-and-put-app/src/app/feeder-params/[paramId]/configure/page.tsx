@@ -258,7 +258,7 @@ export function CrossedImage(props: {
             const x = -fromPxToMm(e.clientX - rect.left - target.width / 2);
             const y = fromPxToMm(e.clientY - rect.top - target.height / 2);
 
-            props.onClick(x, y, e);
+            props.onClick(x, y, e as any);
           }
         }}
       />

@@ -179,7 +179,9 @@ fn get_aligned_x(x: f32, align: &Align) -> crate::Result<f32> {
 }
 
 fn parse_move_resp(bytes: &[u8]) -> crate::Result<HeadPosition> {
-  ensure!(bytes[0] == 0x0, "Invalid response header: {}", bytes[0]);
+  if bytes[0] != 0x0 {
+    log::warn!("Invalid response header: {}", bytes[0]);
+  }
   // let _a = u8::from_le_bytes([bytes[0]]); // does not change
   // let _b = u8::from_le_bytes([bytes[1]]); // 1,2 value
   // let _c = u8::from_le_bytes([bytes[2]]); // around 20

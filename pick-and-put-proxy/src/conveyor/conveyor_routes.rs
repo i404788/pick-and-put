@@ -6,7 +6,7 @@ use super::*;
 
 #[handler(mutation)]
 async fn moveTo(_ctx: RouteCtx, args: Move) -> crate::Result<()> {
-  super::conveyor_move_and_wait(&args).await?;
+  super::conveyors_move_and_wait(&[args]).await?;
   Ok(())
 }
 

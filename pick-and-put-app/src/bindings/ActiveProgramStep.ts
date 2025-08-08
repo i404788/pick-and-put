@@ -4,4 +4,4 @@ import type { HeadMoveTo } from "./HeadMoveTo";
 import type { Pickup } from "./Pickup";
 import type { PlaceDown } from "./PlaceDown";
 
-export type ActiveProgramStep = { "type": "HeadMoveTo" } & HeadMoveTo | { "type": "PlaceDown" } & PlaceDown | { "type": "PickUp" } & Pickup | { "type": "AlignNozzle", nozzle_id: number, capture_args: CaptureArgs, };
+export type ActiveProgramStep = { "type": "HeadMoveTo" } & HeadMoveTo | { "type": "PlaceDown" } & PlaceDown | { "type": "PickUp" } & Pickup | { "type": "ScanNozzle", nozzle_id: number, capture_args: CaptureArgs, };

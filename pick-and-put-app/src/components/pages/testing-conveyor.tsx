@@ -5,7 +5,7 @@ import { type Api, unwrap } from "@/lib/api";
 
 export function TestingConveyor({ api }: { api: Api }) {
   const [trackId, $trackId] = useState(1);
-  const [size, $size] = useState(30);
+  const [size, $size] = useState(70);
 
   async function move() {
     await api.conveyor.moveTo

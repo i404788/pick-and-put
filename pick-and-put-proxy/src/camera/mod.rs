@@ -112,7 +112,7 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
           log::error!("Camera {side:?} errored: {e}");
           log::info!("Resetting camera");
           udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
-          sleep(Duration::from_millis(100)).await;
+          sleep(Duration::from_millis(300)).await;
 
           if tries >= 3 {
             return Err(e);
@@ -123,7 +123,7 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
         Err(_) => {
           log::error!("Camera {side:?} timed out. Retrying ({tries}/3)");
           udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
-          sleep(Duration::from_millis(100)).await;
+          sleep(Duration::from_millis(300)).await;
           continue;
         }
       }

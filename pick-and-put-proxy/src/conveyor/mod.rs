@@ -1,7 +1,12 @@
 mod conveyor_routes;
 
+use std::time::Duration;
+
 pub use conveyor_routes::router;
-use tokio::{task::yield_now, time::Instant};
+use tokio::{
+  task::yield_now,
+  time::{Instant, sleep},
+};
 
 use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
 
@@ -22,6 +27,7 @@ pub struct ConveyorStatus {
 }
 
 pub async fn conveyor_set_track_size(track_size: f32) -> crate::Result<ConveyorStatus> {
+  dbg!(&track_size);
   ensure!(
     ARG,
     (50.0..=200.0).contains(&track_size),
@@ -45,7 +51,12 @@ pub async fn conveyor_set_track_size(track_size: f32) -> crate::Result<ConveyorS
   let socket = get_udp_socket(8035);
   let resp = socket.send_recv(ADDR, &cmd).await?;
 
-  conveyor_status_from_bytes(&resp)
+  let resp = conveyor_status_from_bytes(&resp)?;
+  if !resp.width_initialized {
+    conveyor_action(&ConveyorAction::TrackZero).await?; // Reset the track after setting the size
+  }
+
+  Ok(resp)
 }
 
 #[qubit::ts]
@@ -112,19 +123,16 @@ pub async fn conveyor_status() -> crate::Result<ConveyorStatus> {
   conveyor_status_from_bytes(&resp)
 }
 
-pub async fn conveyor_move_and_wait(arg: &Move) -> crate::Result<ConveyorStatus> {
-  conveyor_move(arg).await?;
+pub async fn conveyors_move_and_wait(args: &[Move]) -> crate::Result<ConveyorStatus> {
+  for arg in args {
+    conveyor_move(arg).await?;
+  }
 
+  sleep(Duration::from_millis(100)).await; // Wait for the command to be processed
   let started = Instant::now();
   loop {
     let resp = conveyor_status().await?;
-    let is_active = match arg.track {
-      1 => resp.track_1_active,
-      2 => resp.track_2_active,
-      3 => resp.track_3_active,
-      _ => unreachable!(),
-    };
-
+    let is_active = resp.track_1_active || resp.track_2_active || resp.track_3_active;
     if !is_active {
       return Ok(resp);
     }
