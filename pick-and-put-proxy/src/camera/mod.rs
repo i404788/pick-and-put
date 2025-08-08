@@ -237,13 +237,13 @@ fn get_capture_cmd(id: u8, side: CameraSide, args: &CaptureArgs, image_size: usi
 
   let mut flash_byte: u32 = 0;
 
-  if args.flash_inner.unwrap_or_default() {
+  if args.flash_inner.unwrap_or(true) {
     flash_byte |= 0b001;
   }
-  if args.flash_middle.unwrap_or_default() {
+  if args.flash_middle.unwrap_or(true) {
     flash_byte |= 0b010;
   }
-  if args.flash_outer.unwrap_or_default() {
+  if args.flash_outer.unwrap_or(true) {
     flash_byte |= 0b100;
   }
 

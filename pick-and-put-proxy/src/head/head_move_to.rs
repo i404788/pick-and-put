@@ -55,4 +55,12 @@ impl HeadMoveTo {
     self.acceleration = Some(acceleration);
     self
   }
+
+  // pub fn with_matrix(mut self, matrix: &nalgebra::Matrix3<f32>) -> Self {
+  //   let point = nalgebra::Point2::new(self.x, self.y);
+  //   let transformed_point = matrix.transform_point(&point);
+  //   self.x = transformed_point.x;
+  //   self.y = transformed_point.y;
+  //   self
+  // }
 }

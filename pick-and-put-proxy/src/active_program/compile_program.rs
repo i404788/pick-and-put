@@ -1,14 +1,16 @@
 use std::collections::BTreeMap;
 
-use super::ProgramStep;
+use super::ActiveProgramStep;
 use crate::{
+  PnpError,
   active_program::ActiveProgram,
   database::{Component, DatabaseEntryDb, FeederParams, NozzleDef, ProgramDef},
   pickplace::PlacedownTo,
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[qubit::ts(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
+#[qubit::ts]
 pub struct CompileProgramArgs {
   pub program_id: uuid::Uuid,
   pub components: BTreeMap<uuid::Uuid, CompileProgramComponentIn>,
@@ -17,7 +19,8 @@ pub struct CompileProgramArgs {
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[qubit::ts(tag = "in")]
+#[serde(tag = "in")]
+#[qubit::ts]
 pub enum CompileProgramComponentIn {
   Feeder {
     feeder_id: u8,
@@ -28,10 +31,11 @@ pub enum CompileProgramComponentIn {
     y: f32,
     tray_id: uuid::Uuid,
   },
+  Ignore,
 }
 
 impl CompileProgramComponentIn {
-  pub fn pickup_from(&self, tray_mem: &mut TrayMemory) -> crate::pickplace::PickUpFrom {
+  fn pickup_from(&self, tray_mem: &mut TrayMemory) -> crate::pickplace::PickUpFrom {
     use crate::pickplace::PickUpFrom;
     match *self {
       CompileProgramComponentIn::Feeder {
@@ -47,6 +51,9 @@ impl CompileProgramComponentIn {
         trayId: tray_id,
         slotNr: tray_mem.next(tray_id),
       },
+      CompileProgramComponentIn::Ignore => {
+        unreachable!("Ignore component should not be used for pickup")
+      }
     }
   }
 }
@@ -102,7 +109,7 @@ impl NozzleMemory {
 
   pub fn next_dry(&self, allowed: Option<&[uuid::Uuid]>) -> Option<u8> {
     for (index, nozzle) in &self.definitions {
-      if self.occupied.get(index).is_some() {
+      if self.occupied.contains_key(index) {
         continue;
       }
 
@@ -114,25 +121,31 @@ impl NozzleMemory {
     None
   }
 
-  pub fn next(&mut self, allowed: Option<&[uuid::Uuid]>, placedown: PlacedownTo) -> u8 {
+  pub fn next(
+    &mut self,
+    allowed: Option<&[uuid::Uuid]>,
+    placedown: PlacedownTo,
+  ) -> crate::Result<u8> {
     let Some(nozzle_id) = self.next_dry(allowed) else {
-      panic!("No available nozzles found. Check before you wreck!");
+      return Err(PnpError::MissingNozzle {
+        allowed: allowed.map(|a| a.to_vec()),
+      });
     };
 
     self.occupied.insert(nozzle_id, placedown);
-    nozzle_id
+    Ok(nozzle_id)
   }
 
-  pub fn placedown_nozzles(&mut self, steps: &mut Vec<ProgramStep>) {
+  pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveProgramStep>) {
     for nozzle_id in self.occupied.keys() {
-      steps.push(ProgramStep::AlignNozzle(
-        *nozzle_id,
-        crate::camera::CaptureArgs::default(),
-      ));
+      steps.push(ActiveProgramStep::AlignNozzle {
+        nozzle_id: *nozzle_id,
+        capture_args: Default::default(),
+      });
     }
 
     for (nozzle_id, placedown) in self.occupied.iter() {
-      steps.push(ProgramStep::PlaceDown(crate::pickplace::PlaceDown {
+      steps.push(ActiveProgramStep::PlaceDown(crate::pickplace::PlaceDown {
         nozzle_id: *nozzle_id,
         to: placedown.clone(),
       }));
@@ -148,7 +161,7 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
   let mut tray_mem: TrayMemory = TrayMemory::new();
   let mut nozzle_mem = NozzleMemory::new(args.nozzles)?;
 
-  let mut steps: Vec<ProgramStep> = Vec::new();
+  let mut steps: Vec<ActiveProgramStep> = Vec::new();
 
   for p_component in program.components.iter() {
     let component = Component::db_get(&p_component.id)?;
@@ -158,33 +171,37 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
       None
     };
 
+    let found_in =
+      args
+        .components
+        .get(&p_component.id)
+        .ok_or(crate::PnpError::MissingComponent {
+          component_id: p_component.id,
+          program_id: args.program_id,
+        })?;
+
+    if matches!(found_in, CompileProgramComponentIn::Ignore) {
+      continue; // Skip components that are marked as Ignore
+    }
+
     let nozzles_allowed = feeder_params
       .as_ref()
       .and_then(|f| f.allowed_nozzle_ids.as_ref())
       .map(|f| &f[..]);
 
     // Check if this component can be picked up by any nozzle.
-    if let Some(nozzles) = nozzles_allowed {
-      if !nozzle_mem.any_ok(nozzles) {
-        return Err(crate::PnpError::NoAllowedNozzlesForComponent {
-          program_id: args.program_id,
-          component_id: p_component.id,
-        });
-      }
+    if let Some(nozzles) = nozzles_allowed
+      && !nozzle_mem.any_ok(nozzles)
+    {
+      return Err(crate::PnpError::NoAllowedNozzlesForComponent {
+        program_id: args.program_id,
+        component_id: p_component.id,
+      });
     }
 
     if nozzle_mem.next_dry(nozzles_allowed).is_none() {
       nozzle_mem.placedown_nozzles(&mut steps);
     }
-
-    let pick_up = args
-      .components
-      .get(&p_component.id)
-      .ok_or(crate::PnpError::MissingComponent {
-        component_id: p_component.id,
-        program_id: args.program_id,
-      })?
-      .pickup_from(&mut tray_mem);
 
     let place_down = PlacedownTo::Place {
       x: p_component.x,
@@ -193,9 +210,9 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
       rotation: p_component.rotation,
     };
 
-    steps.push(ProgramStep::PickUp(crate::pickplace::Pickup {
-      nozzle_id: nozzle_mem.next(nozzles_allowed, place_down),
-      from: pick_up,
+    steps.push(ActiveProgramStep::PickUp(crate::pickplace::Pickup {
+      nozzle_id: nozzle_mem.next(nozzles_allowed, place_down)?,
+      from: found_in.pickup_from(&mut tray_mem),
     }));
   }
 
@@ -203,8 +220,13 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
     program,
     finished: 0,
     total_requested: args.request_amount,
-    step: super::ActiveProgramStep::Initialize,
-    matrix: None,
+    next: super::ActiveProgramNext::Initialize,
     steps,
+
+    run_continues: false,
+    run_error: None,
+
+    matrix_nozzles: BTreeMap::new(),
+    matrix_pcb: None,
   })
 }

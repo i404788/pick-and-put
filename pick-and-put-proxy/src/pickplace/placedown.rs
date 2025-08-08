@@ -4,7 +4,8 @@ use tokio::time::sleep;
 
 use crate::{head, nozzle, position::Position};
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[serde(tag = "to")]
 #[qubit::ts]
 pub enum PlacedownTo {
   Place {
@@ -13,22 +14,42 @@ pub enum PlacedownTo {
     z: Option<i16>,
     rotation: Option<f32>,
   },
-  PlaceNoOffsets {
-    x: f32,
-    y: f32,
-    z: Option<i16>,
-    rotation: Option<f32>,
-  },
   Waste,
 }
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+impl PlacedownTo {
+  pub fn with_matrix(mut self, matrix: &nalgebra::Matrix3<f32>) -> Self {
+    match &mut self {
+      PlacedownTo::Place { x, y, rotation, .. } => {
+        let point = nalgebra::Point2::new(*x, *y);
+        let transformed = matrix.transform_point(&point);
+        *x = transformed.x;
+        *y = transformed.y;
+
+        let start_rotation = rotation.get_or_insert(0.0);
+        *start_rotation += matrix.m21.atan2(matrix.m11).to_degrees();
+      }
+      PlacedownTo::Waste => {}
+    }
+
+    self
+  }
+}
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[qubit::ts(rename_all = "camelCase")]
 pub struct PlaceDown {
   pub nozzle_id: u8,
 
   #[serde(flatten)]
   pub to: PlacedownTo,
+}
+
+impl PlaceDown {
+  pub fn with_matrix(mut self, matrix: &nalgebra::Matrix3<f32>) -> Self {
+    self.to = self.to.with_matrix(matrix);
+    self
+  }
 }
 
 struct PlaceDownLoc {
@@ -43,18 +64,6 @@ impl PlacedownTo {
     let z = nozzle::NozzleMoveTo::DOWN_POS;
     match *self {
       Self::Place {
-        x,
-        y,
-        z: given_z,
-        rotation,
-      } => Ok(PlaceDownLoc {
-        x: x + offset_x,
-        y: y + offset_y,
-        z: given_z.unwrap_or(z),
-        rotation: rotation.unwrap_or(0.0),
-      }),
-
-      Self::PlaceNoOffsets {
         x,
         y,
         z: given_z,
@@ -100,7 +109,7 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
 
   let loc = args.to.coords(offset_x, offset_y)?;
 
-  head::move_and_wait(head::HeadMoveTo::new(
+  head::move_and_wait(&head::HeadMoveTo::new(
     loc.x,
     loc.y,
     head::Align::Nozzle(nzid),

@@ -41,7 +41,7 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
   info!("Searching for zero fiducial");
   loop {
     debug!("Moving to {expected_x}; {expected_y}");
-    super::move_and_wait(HeadMoveTo::new_center(expected_x, expected_y)).await?;
+    super::move_and_wait(&HeadMoveTo::new_center(expected_x, expected_y)).await?;
 
     debug!("Capturing at {expected_x}; {expected_y}");
     let image: GrayImage = capture(CameraSide::Left, &CaptureArgs::flash())

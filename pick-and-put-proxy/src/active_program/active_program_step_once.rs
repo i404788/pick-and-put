@@ -1,10 +1,12 @@
 use futures::try_join;
 use imageproc::image::GrayImage;
+use pick_and_put_lib::computer_vision::find_fiducial;
 
 use crate::{
-  position::Position,
-  vision::{OffsetMatrix, fiducial_matrix},
+  PnpError, active_program::StepResult, conveyor::conveyor_move_and_wait, position::Position,
 };
+
+use super::ActiveProgramNext;
 
 pub async fn active_program_step_once() -> crate::Result<()> {
   let mut active = super::ACTIVE_PROGRAM
@@ -12,83 +14,176 @@ pub async fn active_program_step_once() -> crate::Result<()> {
     .await
     .ok_or(crate::PnpError::NoActiveProgram)?;
 
-  let (board_width, board_height) = active.program.board_size;
+  let (pcb_width, pcb_height) = active.program.board_size;
 
-  match active.step {
-    super::ActiveProgramStep::Initialize => {
-      crate::head::initialize(false).await?;
+  match active.next {
+    ActiveProgramNext::Initialize => {
+      crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Unblock).await?;
+      crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Lower).await?;
+      crate::conveyor::conveyor_set_track_size(pcb_height + 1.0).await?;
+
       crate::nozzle::reset().await?;
-      crate::conveyor::conveyor_set_track_size(board_height).await?;
+      crate::head::initialize(false).await?;
 
-      active.step = super::ActiveProgramStep::ConveyerMove;
+      active.next = ActiveProgramNext::ConveyerMove;
     }
 
-    super::ActiveProgramStep::ConveyerMove => {
+    ActiveProgramNext::ConveyerMove => {
       use crate::conveyor::{ConveyorAction as Action, conveyor_action};
 
-      conveyor_action(&Action::Unblock).await?;
+      conveyor_action(&Action::Lower).await?;
 
       try_join!(
         // First move the board out
-        move_conveyer(3, board_width as u16),
-        move_conveyer(4, board_width as u16)
+        move_conveyer(1, 125 + pcb_width as u16),
+        move_conveyer(2, 125 + pcb_width as u16),
+        move_conveyer(3, 125 + pcb_width as u16)
       )?;
 
       conveyor_action(&Action::Block).await?;
 
       try_join!(
         // Then lets move the board in
-        move_conveyer(1, board_width as u16),
-        move_conveyer(2, board_width as u16),
-        move_conveyer(3, board_width as u16),
+        move_conveyer(1, pcb_width as u16 * 3),
+        move_conveyer(2, pcb_width as u16 * 3),
+        move_conveyer(3, pcb_width as u16 * 3),
       )?;
 
-      active.matrix = None;
-      active.step = super::ActiveProgramStep::DetectMatrix;
+      active.matrix_pcb = None;
+      active.next = ActiveProgramNext::DetectMatrix;
     }
-    super::ActiveProgramStep::DetectMatrix => {
-      use crate::head::{HeadMoveTo, move_and_wait};
-      let mut matrixes: Vec<OffsetMatrix> = Vec::new();
-
-      for (x, y) in active.program.fiducials {
-        let (x, y) = Position::OnBoard { x, y, board_width }.into_xy()?;
-
-        move_and_wait(HeadMoveTo {
-          x,
-          y,
-          align: crate::head::Align::CamRight,
-          ..Default::default()
-        })
-        .await?;
-
-        let image: GrayImage = crate::camera::capture(
-          crate::CameraSide::Right,
-          &crate::camera::CaptureArgs::flash(),
-        )
-        .await?
-        .try_into()?;
-
-        matrixes.push(fiducial_matrix(image)?);
-      }
-
-      active.matrix = Some(OffsetMatrix::mean_of(&matrixes));
-      active.step = super::ActiveProgramStep::Step(0);
+    ActiveProgramNext::DetectMatrix => {
+      step_detect_matrix(&mut active).await?;
+      active.next = ActiveProgramNext::Step(0);
     }
 
-    super::ActiveProgramStep::Step(_) => todo!(),
+    ActiveProgramNext::RetryStep {
+      step: index,
+      return_to,
+    } => {
+      let _ignore = step_step(&mut active, index).await?;
+      active.next = ActiveProgramNext::Step(return_to);
+    }
+
+    ActiveProgramNext::Step(index) => {
+      active.next = step_step(&mut active, index).await?;
+    }
   };
+
+  super::ACTIVE_PROGRAM.set(Some(active)).await;
+
+  Ok(())
+}
+
+async fn step_step(
+  active: &mut super::ActiveProgram,
+  index: usize,
+) -> crate::Result<ActiveProgramNext> {
+  use super::ActiveProgramStep as Step;
+
+  let Some(step) = active.steps.get(index).cloned() else {
+    return Err(crate::PnpError::UnexpectedError(format!(
+      "No step at index {index}"
+    )));
+  };
+
+  match step.run(active).await? {
+    StepResult::MissingComponent => {
+      let Step::AlignNozzle { nozzle_id, .. } = step else {
+        panic!("Expected AlignNozzle step, got {step:?}");
+      };
+
+      let step = active.steps[0..index]
+        .iter()
+        .rev()
+        .position(|s| matches!(s, Step::PickUp(s) if s.nozzle_id == nozzle_id))
+        .ok_or(PnpError::UnexpectedError(format!(
+          "No pickup step for nozzle {nozzle_id} after align"
+        )))?;
+
+      log::warn!("Missing component in align ({index}), retrying pickup ({step})");
+      Ok(ActiveProgramNext::RetryStep {
+        return_to: index,
+        step,
+      })
+    }
+
+    StepResult::Ok => {
+      log::info!("Step {index} completed successfully");
+
+      if index + 1 < active.steps.len() {
+        Ok(ActiveProgramNext::Step(index + 1))
+      } else {
+        Ok(ActiveProgramNext::ConveyerMove)
+      }
+    }
+  }
+}
+
+async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<()> {
+  use crate::head::{HeadMoveTo, move_and_wait};
+  use nalgebra::Vector2;
+
+  // Originas are both set to absolute machine coordinates.
+  // Dataset A = The expected places to find the fiducials.
+  let mut dataset_a: Vec<Vector2<f32>> = Vec::new();
+  // Dataset B = The actual places we find the fiducials.
+  let mut dataset_b: Vec<Vector2<f32>> = Vec::new();
+
+  for (on_pcb_x, on_pcb_y) in &active.program.fiducials {
+    let (x, y) = Position::OnPcb {
+      pcb_height: active.program.board_size.0,
+      pcb_width: active.program.board_size.1,
+      x: *on_pcb_x,
+      y: *on_pcb_y,
+    }
+    .into_xy()?;
+
+    // Add to dataset A what we expect
+    dataset_a.push(Vector2::new(x, y));
+
+    move_and_wait(&HeadMoveTo {
+      x,
+      y,
+      align: crate::head::Align::CamRight,
+      ..Default::default()
+    })
+    .await?;
+
+    let image: GrayImage = crate::camera::capture(
+      crate::CameraSide::Right,
+      &crate::camera::CaptureArgs::flash(),
+    )
+    .await?
+    .try_into()?;
+
+    let image_size = image.width() as f32;
+    let on_image_xy =
+      find_fiducial(&image.into()).ok_or(PnpError::FailedFiducialDetection { x, y })?;
+
+    // XY Where origin is machine origin
+    let fiducial_xy = Vector2::new(
+      x + on_image_xy.x - image_size / 2.0,
+      y + on_image_xy.y - image_size / 2.0,
+    );
+
+    // Found fiducial, add to dataset B
+    dataset_b.push(fiducial_xy);
+  }
+
+  let matrix = crate::vision::get_matrix(&dataset_a, &dataset_b);
+  active.matrix_pcb = Some(matrix);
 
   Ok(())
 }
 
 async fn move_conveyer(track: u8, board_size: u16) -> crate::Result<()> {
-  use crate::conveyor::{Move, conveyor_move};
+  use crate::conveyor::Move;
 
   // TODO: Maybe more times than 1 step?
-  conveyor_move(&Move {
+  conveyor_move_and_wait(&Move {
     track,
     board_size,
-    board_steps: Some(1.0),
     ..Default::default()
   })
   .await?;

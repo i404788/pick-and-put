@@ -65,14 +65,14 @@ pub async fn wait_until(x: f32, y: f32, align: Align) -> crate::Result<()> {
   }
 }
 
-pub async fn move_to(args: HeadMoveTo) -> crate::Result<()> {
+pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
   let HeadMoveTo {
     acceleration,
     speed,
     x,
     y,
     align,
-  } = args;
+  } = *args;
 
   let udp = get_udp_socket(PORT);
 
@@ -141,7 +141,7 @@ pub async fn get_position() -> crate::Result<HeadPosition> {
   Ok(pos)
 }
 
-pub async fn move_and_wait(args: HeadMoveTo) -> crate::Result<()> {
+pub async fn move_and_wait(args: &HeadMoveTo) -> crate::Result<()> {
   move_to(args).await?;
   wait_until(args.x, args.y, args.align).await
 }

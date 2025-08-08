@@ -8,6 +8,7 @@ use crate::{
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(tag = "from")]
 #[qubit::ts]
 pub enum PickUpFrom {
   Feeder {
@@ -94,7 +95,7 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   let nzid = args.nozzle_id;
   let (x, y, z, rotation) = args.from.coords()?;
 
-  head::move_and_wait(head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
+  head::move_and_wait(&head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
 
   nozzle::rotate(&nozzle::NozzleRotate::new(nzid, rotation)).await?;
   nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, z)).await?;

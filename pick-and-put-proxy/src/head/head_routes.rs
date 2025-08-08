@@ -7,7 +7,7 @@ use super::*;
 
 #[handler(mutation)]
 async fn moveToWait(_ctx: RouteCtx, args: HeadMoveTo) -> crate::Result<()> {
-  move_and_wait(args).await
+  move_and_wait(&args).await
 }
 
 #[handler(mutation)]

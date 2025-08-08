@@ -69,6 +69,16 @@ impl<T: Clone> SubscribableValue<T> {
     self.notifier.send(&value).await;
   }
 
+  pub async fn modify<F>(&self, f: F) -> T
+  where
+    F: FnOnce(&mut T),
+  {
+    let mut value = self.value.write().await;
+    f(&mut value);
+    self.notifier.send(&value).await;
+    value.clone()
+  }
+
   pub async fn subscribe(&self) -> impl futures::Stream<Item = T> {
     self.notifier.subscribe().await
   }

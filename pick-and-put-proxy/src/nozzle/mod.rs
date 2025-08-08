@@ -1,3 +1,4 @@
+mod nozzle_align;
 mod nozzle_routes;
 mod nozzle_status;
 mod nozzles_memory;
@@ -11,6 +12,7 @@ use tokio::time::{Instant, sleep};
 
 use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
 
+pub use nozzle_align::*;
 pub use nozzle_status::*;
 pub use nozzles_memory::{NozzleMemory, NozzleMemoryState};
 

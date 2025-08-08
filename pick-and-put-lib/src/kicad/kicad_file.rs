@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use kicad_parser_rs::{common::GetBoundingBox, pcb_file::PcbFile};
 use wasm_bindgen::prelude::*;
 
@@ -40,6 +38,12 @@ impl KicadPcbFile {
 
   #[wasm_bindgen(js_name = "getComponents")]
   pub fn get_components(&self) -> Result<Vec<KicadFileComponent>, String> {
+    // The pcb is never positioned on 0;0.
+    // So we need to offset the components by the bounding boxes/cuts.
+    let bounding = self.pcb_file.bounding_box();
+    let offset_x = bounding.min_x as f32;
+    let offset_y = bounding.min_y as f32;
+
     use kicad_parser_rs::common::FootprintType;
     let mut out: Vec<KicadFileComponent> = Vec::new();
 
@@ -52,7 +56,19 @@ impl KicadPcbFile {
         continue;
       }
 
-      let component: KicadFileComponent = footprint.clone().try_into()?;
+      if footprint.layer != *"F.Cu" {
+        continue;
+      }
+
+      let mut component: KicadFileComponent = footprint.clone().try_into()?;
+      if let Some(ref mut x) = component.x {
+        *x -= offset_x;
+      }
+
+      if let Some(ref mut y) = component.y {
+        *y -= offset_y;
+      }
+
       out.push(component);
     }
 

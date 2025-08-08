@@ -1,8 +1,13 @@
-use crate::{database::ProgramDef, vision::OffsetMatrix};
+use std::collections::BTreeMap;
 
-use super::ProgramStep;
+use nalgebra::Matrix3;
+
+use crate::database::ProgramDef;
+
+use super::ActiveProgramStep;
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 #[qubit::ts]
 pub struct ActiveProgram {
   pub program: ProgramDef,
@@ -14,23 +19,40 @@ pub struct ActiveProgram {
   pub total_requested: usize,
 
   /// The current step in the program.
-  pub step: ActiveProgramStep,
+  pub next: ActiveProgramNext,
 
   /// The compiled list of steps in the program.
   /// This is computed from the program definition and which feeder are loaded into the machine.
-  pub steps: Vec<ProgramStep>,
+  pub steps: Vec<ActiveProgramStep>,
+
+  /// If true, the program will continue to run after the current board is finished.
+  pub run_continues: bool,
+
+  /// If a continuous run cycle has errored, this will contain the error message.
+  pub run_error: Option<String>,
+
+  /// The offsets matrix for each nozzle that was scanned.
+  #[serde(skip)]
+  pub matrix_nozzles: BTreeMap<u8, Matrix3<f32>>,
 
   /// The offsets matrix that has been calculated for the current board.
-  pub matrix: Option<OffsetMatrix>,
+  #[serde(skip)]
+  pub matrix_pcb: Option<Matrix3<f32>>,
 }
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(tag = "type")]
 #[qubit::ts]
-pub enum ActiveProgramStep {
+pub enum ActiveProgramNext {
   #[default]
   Initialize,
 
   ConveyerMove,
   DetectMatrix,
   Step(usize),
+
+  RetryStep {
+    step: usize,
+    return_to: usize,
+  },
 }

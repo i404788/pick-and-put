@@ -42,11 +42,20 @@ pub enum PnpError {
     partition: &'static str,
   },
 
+  #[error("Timeout: {0}")]
+  Timeout(String),
+
   #[error("Missing component {component_id} in program {program_id}")]
   MissingComponent {
     component_id: uuid::Uuid,
     program_id: uuid::Uuid,
   },
+
+  #[error("Missing nozzle (required: {allowed:?})")]
+  MissingNozzle { allowed: Option<Vec<uuid::Uuid>> },
+
+  #[error("No fiducial detected at ({x}, {y})")]
+  FailedFiducialDetection { x: f32, y: f32 },
 
   #[error("Missing any nozzle for component {component_id} in program {program_id}")]
   NoAllowedNozzlesForComponent {

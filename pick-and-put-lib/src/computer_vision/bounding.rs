@@ -62,12 +62,13 @@ impl AngledRect {
 
 #[cfg_attr(feature = "wasm", wasm_bindgen(js_name = "findBoundingRect"))]
 pub fn find_bounding_rect(image: &ImageWasm) -> Option<AngledRect> {
-  let threshold = find_extremes(&image.into()).max_value.saturating_sub(50);
+  let grayimage = image.gray_image();
+  let threshold = find_extremes(&grayimage).max_value.saturating_sub(50);
   if threshold == 0 {
     return None;
   }
 
-  let contours = find_contours_with_threshold::<i32>(&image.into(), threshold);
+  let contours = find_contours_with_threshold::<i32>(&grayimage, threshold);
 
   let all_points = contours
     .into_iter()

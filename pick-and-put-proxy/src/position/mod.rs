@@ -2,7 +2,12 @@
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum Position {
   Feeder(u8),
-  OnBoard { x: f32, y: f32, board_width: f32 },
+  OnPcb {
+    x: f32,
+    y: f32,
+    pcb_width: f32,
+    pcb_height: f32,
+  },
   CameraBack,
   CameraFront,
   Wastebasket,
@@ -19,7 +24,7 @@ impl Position {
 
   const WASTE: (f32, f32) = (350.0, 400.0);
 
-  const BOARD_BOTTOM_RIGHT: (f32, f32) = (0.0, 0.0);
+  const BOARD_BOTTOM_RIGHT: (f32, f32) = (536.6, 92.0);
 
   pub fn into_xy(self) -> crate::Result<(f32, f32)> {
     let result = match self {
@@ -38,11 +43,19 @@ impl Position {
         (start_x + offset_x, y)
       }
 
-      Position::OnBoard { x, y, board_width } => {
-        let board_start_x = Self::BOARD_BOTTOM_RIGHT.0 - board_width;
+      Position::OnPcb {
+        x,
+        y,
+        pcb_width,
+        pcb_height,
+      } => {
+        let board_start_x = Self::BOARD_BOTTOM_RIGHT.0;
         let board_start_y = Self::BOARD_BOTTOM_RIGHT.1;
 
-        (board_start_x + x, board_start_y + y)
+        (
+          board_start_x - pcb_width + x,
+          board_start_y + (pcb_height - y),
+        )
       }
 
       Position::CameraBack => Position::CAM_BACK,

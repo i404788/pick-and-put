@@ -1,4 +1,5 @@
 use imageproc::image::{self, DynamicImage, GrayImage, RgbImage};
+
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -40,9 +41,17 @@ impl ImageWasm {
   }
 }
 
-impl From<&ImageWasm> for GrayImage {
-  fn from(image: &ImageWasm) -> Self {
-    let dynamic: DynamicImage = image.0.clone().into();
+impl ImageWasm {
+  pub fn width(&self) -> u32 {
+    self.0.width()
+  }
+
+  pub fn height(&self) -> u32 {
+    self.0.height()
+  }
+
+  pub fn gray_image(&self) -> GrayImage {
+    let dynamic: DynamicImage = self.0.clone().into();
     dynamic.to_luma8()
   }
 }

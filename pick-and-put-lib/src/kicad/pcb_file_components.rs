@@ -32,13 +32,14 @@ impl TryFrom<Footprint> for KicadFileComponent {
       .or_else(|| fp.properties.get("value"))
       .cloned();
 
-    let fiducial = fp
+    let refr = fp
       .properties
       .get("Reference")
       .or_else(|| fp.properties.get("reference"))
-      .cloned()
-      .map(|r| r.starts_with("FID"))
-      .unwrap_or(false)
+      .cloned();
+
+    let fiducial = refr.as_ref().map(|r| r.starts_with("FID")).unwrap_or(false)
+      || refr.as_ref().map(|r| r.starts_with("TP")).unwrap_or(false)
       || value == Some("Fiducial".to_string());
 
     let name = footprint_id

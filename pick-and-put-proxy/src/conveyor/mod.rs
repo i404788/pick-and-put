@@ -1,6 +1,7 @@
 mod conveyor_routes;
 
 pub use conveyor_routes::router;
+use tokio::{task::yield_now, time::Instant};
 
 use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
 
@@ -9,9 +10,10 @@ const ADDR: &str = "192.168.1.35:8035";
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct ConveyorStatus {
-  // pcb_inside: bool,
   pub track_1_active: bool,
+
   pub track_2_active: bool,
+
   pub track_3_active: bool,
 
   pub width_initialized: bool,
@@ -20,9 +22,10 @@ pub struct ConveyorStatus {
 }
 
 pub async fn conveyor_set_track_size(track_size: f32) -> crate::Result<ConveyorStatus> {
-  assert!(
-    (50.0..=150.0).contains(&track_size),
-    "Size must be between 50 and 150"
+  ensure!(
+    ARG,
+    (50.0..=200.0).contains(&track_size),
+    "Size must be between 50 and 200, got: {track_size}",
   );
 
   let cmd: [u8; 17] = {
@@ -86,8 +89,10 @@ pub async fn conveyor_move(arg: &Move) -> crate::Result<ConveyorStatus> {
     out.push(0x06);
     out.push(arg.track - 1);
 
+    let board_steps = arg.board_size as f32 * arg.board_steps.unwrap_or(1.0);
+
     out.extend(&arg.board_size.to_le_bytes());
-    out.extend(&arg.board_steps.unwrap_or(1.0).to_le_bytes());
+    out.extend(&board_steps.to_le_bytes());
     out.extend(&arg.speed.unwrap_or(500.0).to_le_bytes());
     out.extend(&arg.acceleration.unwrap_or(1500.0).to_le_bytes());
 
@@ -98,6 +103,40 @@ pub async fn conveyor_move(arg: &Move) -> crate::Result<ConveyorStatus> {
   let resp = socket.send_recv(ADDR, &cmd).await?;
 
   conveyor_status_from_bytes(&resp)
+}
+
+pub async fn conveyor_status() -> crate::Result<ConveyorStatus> {
+  let socket = get_udp_socket(8035);
+  let resp = socket.send_recv(ADDR, &[seq(), 0x01]).await?;
+
+  conveyor_status_from_bytes(&resp)
+}
+
+pub async fn conveyor_move_and_wait(arg: &Move) -> crate::Result<ConveyorStatus> {
+  conveyor_move(arg).await?;
+
+  let started = Instant::now();
+  loop {
+    let resp = conveyor_status().await?;
+    let is_active = match arg.track {
+      1 => resp.track_1_active,
+      2 => resp.track_2_active,
+      3 => resp.track_3_active,
+      _ => unreachable!(),
+    };
+
+    if !is_active {
+      return Ok(resp);
+    }
+
+    if started.elapsed().as_secs() > 10 {
+      return Err(crate::PnpError::Timeout(
+        "Conveyor move wait timed out".into(),
+      ));
+    }
+
+    yield_now().await;
+  }
 }
 
 fn conveyor_status_from_bytes(bytes: &[u8]) -> crate::Result<ConveyorStatus> {
@@ -114,7 +153,6 @@ fn conveyor_status_from_bytes(bytes: &[u8]) -> crate::Result<ConveyorStatus> {
   );
 
   Ok(ConveyorStatus {
-    // pcb_inside: bytes[19] == 0x01,
     track_1_active: bytes[13] == 0x01,
     track_2_active: bytes[14] == 0x01,
     track_3_active: bytes[15] == 0x01,

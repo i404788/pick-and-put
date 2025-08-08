@@ -1844,6 +1844,7 @@ dependencies = [
  "imageproc",
  "js-sys",
  "kicad-parser-rs",
+ "nalgebra 0.34.0",
  "paste",
  "serde",
  "tarpc",
