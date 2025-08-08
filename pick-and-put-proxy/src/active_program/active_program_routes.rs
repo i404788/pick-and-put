@@ -2,9 +2,21 @@ use futures::Stream;
 
 use crate::{
   RouteCtx,
-  active_program::{ActiveProgram, RUNNING_PROGRAM, compile_program::CompileProgramArgs},
+  active_program::{
+    ACTIVE_PROGRAM, ActiveProgram, RUNNING_PROGRAM, compile_program::CompileProgramArgs,
+  },
+  images::ImageRef,
   make_router,
 };
+
+#[inline(always)]
+pub async fn get_program() -> crate::Result<super::ActiveProgram> {
+  super::ACTIVE_PROGRAM
+    .get()
+    .await
+    .clone()
+    .ok_or(crate::PnpError::NoActiveProgram)
+}
 
 #[warn(missing_docs)]
 #[qubit_macros::handler(query)]
@@ -15,6 +27,11 @@ async fn get(_ctx: RouteCtx) -> crate::Result<Option<super::ActiveProgram>> {
 #[qubit_macros::handler(subscription)]
 async fn sub(_ctx: RouteCtx) -> impl Stream<Item = Option<ActiveProgram>> {
   super::ACTIVE_PROGRAM.subscribe().await
+}
+
+#[qubit_macros::handler(subscription)]
+async fn scannedSub(_ctx: RouteCtx) -> impl Stream<Item = ImageRef> {
+  super::SCANNED_IMAGE.subscribe().await
 }
 
 #[warn(missing_docs)]
@@ -35,7 +52,35 @@ async fn compile(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<Acti
 #[qubit_macros::handler(mutation)]
 async fn stepOnce(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
   super::active_program_step_once().await?;
-  Ok(super::ACTIVE_PROGRAM.get().await.clone().unwrap())
+  get_program().await
+}
+
+/// Re uses the current PCB that is on the conveyor belt.
+/// It also realigns the PCB by moving it back and forth once so its tightly aligned with the blocker.
+///
+#[qubit_macros::handler(mutation)]
+async fn realignCurrent(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
+  use super::ActiveProgramNext;
+
+  let program = get_program().await?;
+  if !matches!(program.next, ActiveProgramNext::ConveyerMove) {
+    return Err(crate::PnpError::UnexpectedError(
+      "Cannot reuse PCB when not in ConveyerMove state".to_string(),
+    ));
+  }
+
+  if program.run_continues {
+    return Err(crate::PnpError::UnexpectedError(
+      "Cannot realign current PCB when run continues is active".to_string(),
+    ));
+  }
+
+  ACTIVE_PROGRAM
+    .modify(|f| f.as_mut().unwrap().next = ActiveProgramNext::RealignCurrent)
+    .await;
+
+  super::active_program_step_once().await?;
+  get_program().await
 }
 
 #[qubit_macros::handler(mutation)]
@@ -82,5 +127,6 @@ make_router!(
   remove,
   compile,
   stepOnce,
+  realignCurrent,
   runContinues
 );

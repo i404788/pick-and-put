@@ -67,6 +67,9 @@ export default setup({
       async stepOnce(api: Api) {
         return api.activeProgram.stepOnce.mutate().then(unwrap);
       },
+      async stepRealignCurrent(api: Api) {
+        return api.activeProgram.realignCurrent.mutate().then(unwrap);
+      },
     }),
 
     subscribe: fromCallback<any, { api: Api }>(({ sendBack, input }) => {
@@ -77,7 +80,7 @@ export default setup({
     }),
   },
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAVgDMlWwEZLAFgAcAdltuAnJY8e-gA0IACeiM7WPpQ+jj7qtj5O-gBsjh4Avhkhglh4hMTkVDR0jCxsHJSy-JS5wgVixZJlMgw8CsYMOqqOukggyAZGKgymFgiWKfbJ7l6+-l4h4RNujpQuHinWbjaW6m5OPlk5GHkiheJyokWUcgAW6AZgzBxmijqmg4adY4hb6pRrI5rGk3CkXJZVrYXEsIuoQTFLD5wWDPK4wccBqd6tdLrimnQALQQMAAM0Yw3YrHYnDafAE2Py+NuzJKEGJZIpnVa7SUI26Wk+Qx+-XGjnUEMonhcPmsLmsHhcU3UllhCHF23WSK27gh6OsmLqTIuVCuJokRNJYEgYFQsGplWqDKExsaLPNbMJVptdp58j5ai0H36X0po1FEXlbkBHlWyOB1mskNsascwLW3kmB3U6njtkshsZ5zdZrdnuwsEMUAYXutJLtDtpPBqRuLN1LN3LlZI1drPtgfo6-KDgpDwpGv3VUZjcbSiaTB1T8OjEORcrcevcBuyWJdbbx5vQXFtXBIYAA7swOxRg-pvhOI1PNQrZwmFymwog3BL1uoUq5-08Nw5RSQs9wadtmSPE8z0vWAwEUSgGHQAAvFCb1HO8w0ndIlUoSxHDRHwwUsbwEiXFIUhjSFcxSCVgQLHdWwgg83Wg1BTwvZgKyrBh3UGDgGHeTCBnHExHziLYYlsLw-BfBJVU-dVHBcFx8J8JIlQ8JMNMcMCzhY00oOPDjYO47tq34mkhJ6PosJFUAxS2aIokzFIPHUDVPLVHwPMoNJkVzGVrGXPSmKLQz+JudjOMvHtkNQKgAFcGB4+LIFvUT73ExyIg8RwqJlSwCMTDZvDiNVpX8yilRsNcXAlfScXNa8qDS3tvXre0Kibelagi5lWsodqa0620B1kIdA20ETQwc8wrASaJ-3cNxfFWBUQVTJwqP2eTSM2MFbCa11IJa-FCVbRsqjpFsBvOh7GkuotBwDLoRzsrLsMfSZpmcWZvD8AIP2WTaYj-GxY082xbEa8LwMGxGTWevdmFtDBUFqMglFJdBUFwfqEces6ntbV7OgFT65ofXL1QlSwpUVWV5UVZVFOWZEGa2f8QpWoE4ZOImSyRp70bx5gACNsDkXhMupnKFqfaMX0kt9kx8tJKGBFbVJSWVxUyeGDOZaXlGPFGzmYeDENNkhjzlsTw1pjx4mqhrEm0pVgRBr81hCnM-zWlwVNh0Cjeat1bfN1tKBiszYEUMBkFjhg5DAB3sqdxWvABDynCcZwoaVNVg4Z+IdeC9z3JO-c2rkM2wAt4RY5M2LmES3BoIz77ndhyg88cAv-G-YulKVewGp59IDc8-wa8iqPG5jhOk+up1CeN81F6bvBKBX5ByeHGaqcdycc-7hJB7TYeJRSNVDhiOxB62f6lTceeTfru2l6LSgO+gtet1nSb0jl-aOv9-7HkPtNbu81xiQ3WIEFIBwoxOHymqKYZcQRpiBNzQi24dzIRJPAEM91GhCkzpOQkd8lKEmsDEDS+tVIaR2AkbcgsQGdmaEwChPdFYQnvuoDwDgn62ETHEPYnkP7EwoLwuBiBgr4VWK4b2yDVLWAwUkcG-5-DFRAkiaRwsWoPCeHImmis5T2EhP9VRG55RLm-FrbBsZ-zin-IbDhEcSZcKJCSckDA+HyyzuMVYVF8wKQKp5DyOwlwIm5qRJEIIEgbEMd48Qnoxp2jMQrMUAEnFTDIlsDy5ElKF2jAVeImx3LhOruHU6rEfHshGn2Lq2TgkRBsGsbWpECrqI2LEqi8T8yyjotCDxu5OENPEHHC8bScLaS5vmA4sRfBbDBKmAqwikxRAUn4XMx06m1yiuIZpmSSH2XMfA1w0R-rxHFMRceMJSn+HoZRSplEvB7FqZ4+pRkZE-z3HMx834qIEU8P8JUQIYZqljGsSerhFTOBsCqVJUy-mi1QBjIFtNC4MzWpCDYco-A2A0UpOS+TSLOV0ZCVFdcG471wNiixGx1gyXcIUtaWxUxRHWHYfYSR8yTBVIxH5Rzt4xxmeeJl4woj0JcGyg4ILOWkuWGIgE8I36eBzLDEEtLhpgIBWcPeidkDSq-Bpfy+yXZbDlARH2CAYZqVomI8RT9Ah6vFRAsAndjxmoQL4ZaVq1y2sHiXBqv53E+FUgkYCYUshAA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAVgDMlWwEYbjgBzqA7ABYvHj+usAGhAAT0RHWwBOSMpLS0iA11dHADYPW2sPAF8s4MEsPEJicioaOkYWNg5KWX5KfOEisVLJCpkGHgVjBh1VR10kEGQDIxUGUwsESxT7Jxd3b19-INCrZMpfFMy42w9XFK9XLxy8jAKRYvE5URLKOQALdAMwZg4zRR1TYcNuicQt9SUayOawpBbqRwJKLBMIIRyQlKxKJeFIzSLOFKWVwnIZnRo3K4Elp0AC0EDAADNGKN2Kx2JwOnwBHjCkS7myyhAyZTqd12p0lGNeloviNfoNJo51F5LJRXB5rOpItYfAlLB5IjDwpCPJR0srrAk9hF1JYcQ1WZcqNcrRJSRSwJAwKhYHTqrVmUJLc12bbOSSHU6Xfz5IK1FpPoNvjTxhLwl5rK4gXs4nF3AlnFq4fFASlIjYAuonE5IuaWRcfTaff7sLBDFAGAHHeSXW6GTw6haK7cq7ca3WSA2m0HYCGukKIyKo2Kxn84Qmk5lXKmsUqIZYs-DIrr9dZDZ5krZTWWvd3Cbb0FxnVwSGAAO7MXsUSP6H6zuPzxPJ5ep9PrrORF49geKkSrWJYCbKtEJ7nE0PZspe163g+sBgIolAMOgABeWHPlOr4xnOjjeIilhuOiUTyp4pqbpYARysuCrShCaQzDB+K2k+VCIagN73swtb1gwvrDBwDAfPhQwziYH4ItYlCRLsmKLH4YIpLRrj2CkSqWEeGppPK7HevBF5XrxyECQODYifS4l9AMBHiqAkpbDEhq2PshoQSqgGblKMT5pEYKeKCkJ7kZZ7WghZl8Q+g6YagVAAK4MIJ8WQC+UlvjJznhCBiJePmWJYr4zi2JuEL2NuWyFTK+YeLpEVweePppUOgYtq6VTtky9Tls1UW2m1jYdc6o6yOO4baJJ0ZOeYVhFjEmLgVEmLLZkm4JvJUSZCtpopPCTVslxIklCSXZtjUjKdv1x13Va53lmOYY9JODlZYRH7TLMzjAgsPh+AEWYgfJZEHYceY7IcR2cfdzSPaezDOhgqD1GQSgUugqC4H1p4DadLVnV2z3dMK72ze+uVwtKsryoqyqqqaGp+RCCmouoRb7JErh2NkuS4njcMmfDyNY8wABG2ByLwmUUzl82fouKa-mumarHCUqAii2lBXE6SOD4MOtXIyhXgj5zMKh6FS6bYCy9JsZU-sSZeOoy3BWCMrler6yFdEgEBHmvjbkbtw2yQZtdpQPGxZbihgMg0cMHIdszQ7c5MXqRZSr4bt5pq6teM4Clu7peyKUXRzWKH4jh5H5bRzFFmJbgiH29ljsK5n-hONK-iotEWYovYrvLRBELSsCNdUHXYDm8IjdIfxsDx4niXYGQ8X4ElqCJXZacdxnipZ73ucDwXsKYl4eqpAbmSFfK+zT5Qs-z3glArwnl0erjsFsq-UdP7IBJhOaa5N04fh5o4BSRxbAygCFtRwWYSwKTsBEPwthUS6RBM-ABDcW6IW-tdT0f8homwjnPKOBCrwgKmu3T6VMII-XmJ4AGyxNx7llNuBIAIIh5i2Lg8h9dTwf1XiSdem8Gzb13mAcSRCOwkI4sbW2b8cZAPEWADeW8d570ULQ16YDRSHw-Bqew-k4G2CPOuBMWY0F6hmJ4A4lj3AohyPzTC5J4BRlulaIxDCFYknUurQJz9OQVD8XNSYMpkGeAcGg4iGQEwNUcM-LiETKYK0KqDZIWJUioj2JiLMml7Bgy3KkdErtjj8y7PjE6DwnioXSfLSYKoSk5OSKiAyhT1bOEhBsVyikgoQlcCHapPjKwckkNyKkDB-Fy07pMDpDg6JRG8sxWwG4elhTZoaZISooJglSZM+0zYxpNIWeECCiIQQzDIuPNwNhNrEQ2OXGYUo4FFzNGMwWsM-RTOGsOTq5yiIuEoDcjZzhXYPJWLCLc8kgq7P8gc7E3zSETNMkvO8wLZIKllLc-M0oRlRHSJuI8iJNKJmSA1Hm0QqmnB+ei1qVkRqnJdNixhEEYi-WlFEaIIFFJPOvtw5wCp5RYh5kc358MuzsoVu4Uibh3BxCNBsrwAE6I3wOhEOI2kki2ElYys6otUCyslOqWmy5AIGygh4PMFUDj9IOqaP2GCUmoqUWHIRlDyymsQCqXUQEFQRFpQdHmHCYgJjmHYTS8oDaCJUVHGOyFfUIENPJQNwJeUojcDCxAGQtL6QSLzFZ6p40UNUaIhOKapQapGW7U0ngnA+GQXAygSoZgHVuaCIudKBZos9Qm-BYBW5XmrUWdN+YHnRFBFBIersNilx8rqkVKQy3CPOJW5AGitFSJ0bIxQY7a08IbfrZt6sVTwtLk4w4CQqk5CAA */
   id: "programCompile",
   initial: "loading",
 
@@ -322,6 +325,10 @@ export default setup({
           on: {
             "step.once": "step",
             remove: "remove",
+            "step.realignCurrent": {
+              target: "step-realignCurrent",
+              guard: ({ context }) => context.active?.next.type === "ConveyerMove",
+            },
           },
         },
 
@@ -351,6 +358,19 @@ export default setup({
                 inFeeders: () => undefined,
                 assigned: () => undefined,
                 nozzles: () => undefined,
+              }),
+            },
+          },
+        },
+
+        "step-realignCurrent": {
+          invoke: {
+            src: "stepRealignCurrent",
+            input: ({ context }) => [context.api],
+            onDone: {
+              target: "overview",
+              actions: assign({
+                active: ({ event }) => event.output,
               }),
             },
           },

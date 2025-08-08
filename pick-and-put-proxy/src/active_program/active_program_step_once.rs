@@ -2,7 +2,9 @@ use imageproc::image::GrayImage;
 use pick_and_put_lib::computer_vision::find_fiducial;
 
 use crate::{
-  PnpError, active_program::StepResult, conveyor::conveyors_move_and_wait, position::Position,
+  PnpError,
+  active_program::{SCANNED_IMAGE, StepResult},
+  position::Position,
 };
 
 use super::ActiveProgramNext;
@@ -28,20 +30,39 @@ pub async fn active_program_step_once() -> crate::Result<()> {
     }
 
     ActiveProgramNext::ConveyerMove => {
-      use crate::conveyor::{ConveyorAction as Action, conveyor_action};
+      use crate::conveyor::{
+        ConveyorAction as Action, ConveyorMoveArgs, conveyor_action, move_and_wait,
+      };
 
       conveyor_action(&Action::Unblock).await?;
       conveyor_action(&Action::Lower).await?;
       // 125mm is the length of the blocking element. We want to move the PCB just after the blocker.
-      move_conveyer(&[1, 2, 3], pcb_width as u16 + 125).await?;
+      move_and_wait(&[1, 2, 3], &ConveyorMoveArgs::new(pcb_width as u16 + 125)).await?;
 
       conveyor_action(&Action::Block).await?;
-      move_conveyer(&[1, 2, 3], pcb_width as u16 * 3).await?;
+      move_and_wait(&[1, 2, 3], &ConveyorMoveArgs::new(pcb_width as u16 * 3)).await?;
+
       conveyor_action(&Action::Raise).await?;
 
       active.matrix_pcb = None;
       active.next = ActiveProgramNext::DetectMatrix;
     }
+    ActiveProgramNext::RealignCurrent => {
+      use crate::conveyor::{
+        ConveyorAction as Action, ConveyorMoveArgs, conveyor_action, move_and_wait,
+      };
+
+      conveyor_action(&Action::Lower).await?;
+      move_and_wait(&[1, 2], &ConveyorMoveArgs::new_step(50, -1.0)).await?;
+
+      conveyor_action(&Action::Block).await?;
+      move_and_wait(&[1, 2], &ConveyorMoveArgs::new_step(50, 1.5)).await?;
+      conveyor_action(&Action::Raise).await?;
+
+      active.matrix_pcb = None;
+      active.next = ActiveProgramNext::DetectMatrix;
+    }
+
     ActiveProgramNext::DetectMatrix => {
       step_detect_matrix(&mut active).await?;
       active.next = ActiveProgramNext::Step { step: 0 };
@@ -151,6 +172,8 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     let on_image_xy =
       find_fiducial(&image.into()).ok_or(PnpError::FailedFiducialDetection { x, y })?;
 
+    // super:SCANNED_IMAGE.send()
+
     // XY Where origin is machine origin
     let fiducial_xy = Vector2::new(
       x + on_image_xy.x - image_size / 2.0,
@@ -165,24 +188,5 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
   log::info!("PCB Matrix: {matrix}");
 
   active.matrix_pcb = Some(matrix);
-  Ok(())
-}
-
-async fn move_conveyer(tracks: &[u8], board_size: u16) -> crate::Result<()> {
-  use crate::conveyor::Move;
-
-  // TODO: Maybe more times than 1 step?
-  conveyors_move_and_wait(
-    &tracks
-      .iter()
-      .map(|&track| Move {
-        track,
-        board_size,
-        ..Default::default()
-      })
-      .collect::<Vec<_>>(),
-  )
-  .await?;
-
   Ok(())
 }

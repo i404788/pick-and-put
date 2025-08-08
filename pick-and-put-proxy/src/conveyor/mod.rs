@@ -79,18 +79,36 @@ pub async fn conveyor_action(cmd: &ConveyorAction) -> crate::Result<ConveyorStat
 
 #[qubit::ts(optional_fields)]
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-pub struct Move {
-  pub track: u8,
+pub struct ConveyorMoveArgs {
+  pub speed: Option<f32>,
   pub board_size: u16,
   pub board_steps: Option<f32>,
-  pub speed: Option<f32>,
   pub acceleration: Option<f32>,
 }
 
-pub async fn conveyor_move(arg: &Move) -> crate::Result<ConveyorStatus> {
+impl ConveyorMoveArgs {
+  pub fn new(mm: u16) -> Self {
+    Self {
+      board_size: mm,
+      speed: Some(500.0),
+      acceleration: Some(1500.0),
+      board_steps: None,
+    }
+  }
+  pub fn new_step(mm: u16, steps: f32) -> Self {
+    Self {
+      board_size: mm,
+      speed: Some(500.0),
+      acceleration: Some(1500.0),
+      board_steps: Some(steps),
+    }
+  }
+}
+
+pub async fn conveyor_move(track: u8, args: &ConveyorMoveArgs) -> crate::Result<ConveyorStatus> {
   ensure!(
     ARG,
-    arg.track > 0 && arg.track <= 4,
+    track > 0 && track <= 4,
     "Track must be between 1 and 4"
   );
 
@@ -98,14 +116,14 @@ pub async fn conveyor_move(arg: &Move) -> crate::Result<ConveyorStatus> {
     let mut out = PacketBuilder::<17>::new();
     out.push_seq();
     out.push(0x06);
-    out.push(arg.track - 1);
+    out.push(track - 1);
 
-    let board_steps = arg.board_size as f32 * arg.board_steps.unwrap_or(1.0);
+    let board_steps = args.board_size as f32 * args.board_steps.unwrap_or(1.0);
 
-    out.extend(&arg.board_size.to_le_bytes());
+    out.extend(&args.board_size.to_le_bytes());
     out.extend(&board_steps.to_le_bytes());
-    out.extend(&arg.speed.unwrap_or(500.0).to_le_bytes());
-    out.extend(&arg.acceleration.unwrap_or(1500.0).to_le_bytes());
+    out.extend(&args.speed.unwrap_or(500.0).to_le_bytes());
+    out.extend(&args.acceleration.unwrap_or(1500.0).to_le_bytes());
 
     out.build()
   };
@@ -123,9 +141,12 @@ pub async fn conveyor_status() -> crate::Result<ConveyorStatus> {
   conveyor_status_from_bytes(&resp)
 }
 
-pub async fn conveyors_move_and_wait(args: &[Move]) -> crate::Result<ConveyorStatus> {
-  for arg in args {
-    conveyor_move(arg).await?;
+pub async fn move_and_wait(
+  tracks: &[u8],
+  args: &ConveyorMoveArgs,
+) -> crate::Result<ConveyorStatus> {
+  for track in tracks {
+    conveyor_move(*track, args).await?;
   }
 
   sleep(Duration::from_millis(100)).await; // Wait for the command to be processed

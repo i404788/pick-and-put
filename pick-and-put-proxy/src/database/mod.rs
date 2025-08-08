@@ -2,12 +2,14 @@ use crate::images::{ImageRef, image_persist, image_remove};
 
 pub(crate) mod components;
 pub(crate) mod feeder_params;
+pub(crate) mod image_entry;
 pub(crate) mod nozzle_def;
 pub(crate) mod program_def;
 pub(crate) mod tray;
 
 pub use components::*;
 pub use feeder_params::*;
+pub use image_entry::*;
 pub use nozzle_def::*;
 pub use program_def::*;
 pub use tray::*;
@@ -117,5 +119,6 @@ pub fn router() -> ::qubit::Router<crate::RouteCtx> {
     .nest("nozzleDefs", nozzle_def::router())
     .nest("programDefs", program_def::router())
     .nest("feederParams", feeder_params::router())
+    .nest("images", image_entry::router())
     .nest("trays", tray::router())
 }

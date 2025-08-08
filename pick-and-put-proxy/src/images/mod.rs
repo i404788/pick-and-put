@@ -7,12 +7,18 @@ pub mod routes {
   pub use super::image_routes::*;
 }
 
+use image::{DynamicImage, GrayImage};
 pub use image_data::*;
 pub use image_ref::*;
 pub use image_webp::*;
 use log::info;
+use nalgebra::Dynamic;
 
-use crate::{PnpError, make_db};
+use crate::{
+  PnpError,
+  database::{DatabaseEntryDb, ImageEntry},
+  make_db,
+};
 
 make_db!(fn use_db("images"));
 
@@ -59,6 +65,27 @@ pub fn image_persist(image_ref: &mut ImageRef) -> crate::Result<()> {
   Ok(())
 }
 
+pub fn image_migrate() -> Result<(), PnpError> {
+  let db = use_db();
+  let mut count = 0;
+  for kv in db.iter() {
+    let (key, value) = kv?;
+
+    let key = String::from_utf8(key.to_vec()).unwrap();
+    let (_, uuid) = key.split_once(":").unwrap();
+    let data: ImageData = value.into();
+    let grayimage: GrayImage = data.try_into().unwrap();
+    let image: DynamicImage = grayimage.into();
+    let mut image_entry: ImageEntry = image.into();
+    image_entry.id = uuid::Uuid::parse_str(uuid).unwrap();
+    image_entry.db_put().unwrap();
+
+    count += 1;
+  }
+
+  info!("Cleaned up {count} temporary images");
+  Ok(())
+}
 pub fn image_clean_temp() -> Result<(), PnpError> {
   let db = use_db();
   let mut count = 0;

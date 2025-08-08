@@ -36,7 +36,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
           ]}
         />
 
-        <div className="flex mt-6">
+        <div className="flex mt-6 gap-2">
           <Button
             icon={<DeleteFilled />}
             danger
@@ -47,6 +47,15 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
             Remove
           </Button>
           <div className="flex-1"></div>
+          {$.can({ type: "step.realignCurrent" }) && (
+            <Button
+              color="purple"
+              variant="dashed"
+              onClick={() => send({ type: "step.realignCurrent" })}
+            >
+              Realign current
+            </Button>
+          )}
           <Button
             disabled={!$.can({ type: "step.once" })}
             onClick={() => send({ type: "step.once" })}

@@ -1,6 +1,6 @@
 pub use crate::camera::{CameraSide, px_to_mm};
 pub use crate::head::initialize as head_initialize;
-pub use crate::images::image_clean_temp;
+pub use crate::images::{image_clean_temp, image_migrate};
 pub use crate::nozzle::initialize as nozzle_initialize;
 
 #[qubit::ts]

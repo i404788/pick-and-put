@@ -48,6 +48,8 @@ pub enum ActiveProgramNext {
   Initialize,
 
   ConveyerMove,
+  RealignCurrent,
+
   DetectMatrix,
 
   Step {

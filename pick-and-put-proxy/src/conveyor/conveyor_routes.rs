@@ -5,8 +5,8 @@ use crate::{RouteCtx, make_router};
 use super::*;
 
 #[handler(mutation)]
-async fn moveTo(_ctx: RouteCtx, args: Move) -> crate::Result<()> {
-  super::conveyors_move_and_wait(&[args]).await?;
+async fn moveTo(_ctx: RouteCtx, tracks: Vec<u8>, args: ConveyorMoveArgs) -> crate::Result<()> {
+  super::move_and_wait(&tracks, &args).await?;
   Ok(())
 }
 

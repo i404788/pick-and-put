@@ -42,6 +42,7 @@ async fn main() {
 
   info!("Cleaning images");
   pick_and_put_proxy::image_clean_temp().unwrap();
+  pick_and_put_proxy::image_migrate().unwrap();
 
   // Create service and handle
   let (qubit_service, qubit_handle) = get_router().to_service(RouteCtx {});

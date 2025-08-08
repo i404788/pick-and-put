@@ -101,7 +101,7 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
 
   if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
     feeder::feeder_action(feeder_id, feeder::FeederAction::Open).await?;
-    sleep(Duration::from_millis(5)).await;
+    sleep(Duration::from_millis(50)).await;
   }
 
   head::move_and_wait(&head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;

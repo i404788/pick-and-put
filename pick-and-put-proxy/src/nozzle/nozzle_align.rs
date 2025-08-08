@@ -25,7 +25,8 @@ pub async fn nozzle_scan(
 
     let mut img: DynamicImage = image.clone().into();
     draw_hollow_polygon_mut(&mut img, &rect.polygon(), Rgba([255, 0, 0, 255]));
-    img.save(format!("./output/image-{nozzle_id}.png")).unwrap();
+    img.save(format!("./image-{nozzle_id}.png")).unwrap();
+    println!("Saved image for nozzle {nozzle_id} with bounding rect");
 
     let angle = rect.rotation();
     let center_comp = rect.center();
