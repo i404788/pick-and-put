@@ -1,4 +1,3 @@
-mod align;
 mod pickup;
 mod placedown;
 

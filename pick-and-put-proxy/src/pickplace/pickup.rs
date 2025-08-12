@@ -51,14 +51,14 @@ impl PickUpFrom {
         feeder_id,
         params_id: Some(params_id),
       } => {
-        let params = database::feeder_params::PickupParams::db_get(&params_id)?;
+        let params = database::pickup_params::PickupParams::db_get(&params_id)?;
         let (x, y) = Position::Feeder(feeder_id).into_xy()?;
 
         Ok((
           x + params.offset_x.unwrap_or(0.0),
           y + params.offset_y.unwrap_or(0.0),
           def_z + params.offset_z.unwrap_or(0),
-          params.pickup_angle.unwrap_or(0.0),
+          params.angle.unwrap_or(0.0),
         ))
       }
 

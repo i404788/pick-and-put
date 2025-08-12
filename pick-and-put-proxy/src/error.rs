@@ -29,6 +29,8 @@ pub enum PnpError {
 
   #[error("Png conversion: {0}")]
   ImageConversion(String),
+  #[error("Opening image {path}: {message}")]
+  ImageOpen { path: String, message: String },
 
   #[error("Image missing used in")]
   ImageRefMissingUsed,

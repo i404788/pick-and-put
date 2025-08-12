@@ -107,7 +107,7 @@ async fn pcbXYCapture(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<ImageEntr
   )
   .await?;
 
-  raw.try_into()
+  Ok(raw.into())
 }
 
 #[qubit_macros::handler(mutation)]

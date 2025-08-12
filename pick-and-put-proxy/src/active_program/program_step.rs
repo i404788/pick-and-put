@@ -1,5 +1,4 @@
 use nalgebra::Matrix3;
-use pick_and_put_lib::computer_vision::AngledRect;
 
 use crate::{nozzle::NozzleScanResult, *};
 

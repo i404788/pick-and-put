@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use nalgebra::Matrix3;
-use pick_and_put_lib::computer_vision::AngledRect;
 
 use crate::{database::ProgramDef, nozzle::NozzleScanResult};
 

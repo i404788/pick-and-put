@@ -7,10 +7,10 @@ use crate::make_db_routes;
 pub struct PickupParams {
   pub id: uuid::Uuid,
 
-  pub pickup_angle: Option<f32>,
-  pub pickup_offset_x: Option<f32>,
-  pub pickup_offset_y: Option<f32>,
-  pub pickup_offset_z: Option<i16>,
+  pub angle: Option<f32>,
+  pub offset_x: Option<f32>,
+  pub offset_y: Option<f32>,
+  pub offset_z: Option<i16>,
 
   /// Wether the component placement have been confirmed in a program.
   /// If this is false we will ask the first time we place this component.

@@ -35,10 +35,7 @@ impl APLog {
   }
 
   pub fn with_image(mut self, image: impl Into<ImageEntry>) -> Self {
-    let mut entry: ImageEntry = image.into();
-    entry.convert_rgba();
-    entry.db_put().expect("Unsaved");
-
+    let entry: ImageEntry = image.into();
     self.image = Some(entry.id);
     self
   }
@@ -63,7 +60,7 @@ impl APLog {
     };
 
     let mut image = ImageEntry::db_get(&id).unwrap();
-    let mut dyn_image = image.get_dynamic_image();
+    let mut dyn_image = image.get_dynamic_image().unwrap();
     f(&mut dyn_image);
 
     image.set_dynamic_image(dyn_image);

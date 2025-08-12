@@ -77,6 +77,8 @@ pub async fn active_program_step_once() -> crate::Result<()> {
     ActiveProgramNext::Step { step } => {
       active.next = step_step(&mut active, step).await?;
     }
+
+    ActiveProgramNext::ConfirmPlacedComponent => {}
   };
 
   super::ACTIVE_PROGRAM.set(Some(active)).await;

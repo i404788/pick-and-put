@@ -14,10 +14,7 @@ use std::{
 };
 
 use log::{debug, error};
-use tokio::{
-  task::spawn_blocking,
-  time::{sleep, timeout},
-};
+use tokio::{task::spawn_blocking, time::sleep};
 
 use crate::{
   PacketBuilder, PnpError, ensure, seq,
@@ -99,7 +96,6 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
   // let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
 
   let args = *args;
-  const TIME: Duration = Duration::from_millis(500);
   let mut tries = 0;
   while tries <= 3 {
     tries += 1;

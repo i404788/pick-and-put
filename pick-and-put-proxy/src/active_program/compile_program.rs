@@ -4,10 +4,7 @@ use super::ActiveProgramStep;
 use crate::{
   CameraSide, PnpError,
   active_program::ActiveProgram,
-  database::{
-    Component, DatabaseEntryDb, NozzleDef, PickupParams, ProgramDef, ProgramDefComponent,
-  },
-  position::Position,
+  database::{Component, DatabaseEntryDb, NozzleDef, ProgramDef, ProgramDefComponent},
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -174,12 +171,6 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
 
   for p_component in program.components.iter() {
     let component = Component::db_get(&p_component.id)?;
-    let feeder_params = if let Some(id) = component.feeder_params_id {
-      Some(PickupParams::db_get(&id)?)
-    } else {
-      None
-    };
-
     let found_in =
       args
         .components
@@ -193,10 +184,7 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
       continue; // Skip components that are marked as Ignore
     }
 
-    let nozzles_allowed = feeder_params
-      .as_ref()
-      .and_then(|f| f.allowed_nozzle_ids.as_ref())
-      .map(|f| &f[..]);
+    let nozzles_allowed = component.allowed_nozzle_ids.as_ref().map(|ids| &ids[..]);
 
     // Check if this component can be picked up by any nozzle.
     if let Some(nozzles) = nozzles_allowed

@@ -14,7 +14,7 @@ use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
 
 pub use nozzle_align::*;
 pub use nozzle_status::*;
-pub use nozzles_memory::{NozzleMemory, NozzleMemoryState};
+pub use nozzles_memory::NozzleMemory;
 
 const PORT: u16 = 8031;
 const ADDR: &str = "192.168.1.31:8031";

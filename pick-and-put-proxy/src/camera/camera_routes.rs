@@ -9,7 +9,7 @@ use crate::camera::{CameraSide, CaptureArgs};
 
 #[handler(query)]
 async fn capture(_ctx: RouteCtx, side: CameraSide, args: CaptureArgs) -> crate::Result<ImageEntry> {
-  ImageEntry::remove_data(super::capture(side, &args).await)
+  Ok(super::capture(side, &args).await?.into())
 }
 
 #[handler(query)]
@@ -19,7 +19,7 @@ async fn captureNozzle(
   side: CameraSide,
   args: super::CaptureArgs,
 ) -> crate::Result<ImageEntry> {
-  ImageEntry::remove_data(super::capture_nozzle(nozzle_id, side, args).await)
+  Ok(super::capture_nozzle(nozzle_id, side, args).await?.into())
 }
 
 #[handler(query)]
@@ -32,7 +32,7 @@ async fn captureAllNozzles(
 
   map
     .into_iter()
-    .map(|(id, img)| Ok((id, ImageEntry::remove_data(Ok(img))?)))
+    .map(|(id, img)| Ok((id, img.into())))
     .collect::<crate::Result<BTreeMap<u8, ImageEntry>>>()
 }
 
