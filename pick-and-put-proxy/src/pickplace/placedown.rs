@@ -17,25 +17,6 @@ pub enum PlacedownTo {
   Waste,
 }
 
-impl PlacedownTo {
-  pub fn with_matrix(mut self, matrix: &nalgebra::Matrix3<f32>) -> Self {
-    match &mut self {
-      PlacedownTo::Place { x, y, rotation, .. } => {
-        let point = nalgebra::Point2::new(*x, *y);
-        let transformed = matrix.transform_point(&point);
-        *x = transformed.x;
-        *y = transformed.y;
-
-        let start_rotation = rotation.get_or_insert(0.0);
-        *start_rotation += matrix.m21.atan2(matrix.m11).to_degrees();
-      }
-      PlacedownTo::Waste => {}
-    }
-
-    self
-  }
-}
-
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[qubit::ts(rename_all = "camelCase")]
 pub struct PlaceDown {
@@ -43,13 +24,6 @@ pub struct PlaceDown {
 
   #[serde(flatten)]
   pub to: PlacedownTo,
-}
-
-impl PlaceDown {
-  pub fn with_matrix(mut self, matrix: &nalgebra::Matrix3<f32>) -> Self {
-    self.to = self.to.with_matrix(matrix);
-    self
-  }
 }
 
 struct PlaceDownLoc {
@@ -60,7 +34,7 @@ struct PlaceDownLoc {
 }
 
 impl PlacedownTo {
-  fn coords(&self, offset_x: f32, offset_y: f32) -> crate::Result<PlaceDownLoc> {
+  fn coords(&self) -> crate::Result<PlaceDownLoc> {
     let z = 150;
     match *self {
       Self::Place {
@@ -69,8 +43,8 @@ impl PlacedownTo {
         z: given_z,
         rotation,
       } => Ok(PlaceDownLoc {
-        x: x + offset_x,
-        y: y + offset_y,
+        x,
+        y,
         z: given_z.unwrap_or(z),
         rotation: rotation.unwrap_or(0.0),
       }),
@@ -90,24 +64,7 @@ impl PlacedownTo {
 
 pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   let nzid = args.nozzle_id;
-
-  use crate::nozzle::{NozzleMemory, NozzleMemoryState};
-
-  let (offset_x, offset_y) = match NozzleMemory::get(nzid).await.state {
-    NozzleMemoryState::Component {
-      offset_x, offset_y, ..
-    } => (offset_x, offset_y),
-    NozzleMemoryState::SuckingEmpty => {
-      log::warn!("Nozzle {nzid} is sucking empty. Failed to pickup?");
-      (0.0, 0.0)
-    }
-    NozzleMemoryState::Idle | NozzleMemoryState::SuckingUnknown => {
-      log::warn!("Nozzle {nzid} is idle or sucking unknown. Placing down without offset.");
-      (0.0, 0.0)
-    }
-  };
-
-  let loc = args.to.coords(offset_x, offset_y)?;
+  let loc = args.to.coords()?;
 
   head::move_and_wait(&head::HeadMoveTo::new(
     loc.x,

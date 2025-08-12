@@ -9,21 +9,44 @@ use crate::make_db_routes;
 pub struct Component {
   pub id: uuid::Uuid,
   pub name: String,
-  pub description: Option<String>,
-  pub value: Option<String>,
 
-  pub feeder_param_id: Option<uuid::Uuid>,
+  pub tray_params_id: Option<uuid::Uuid>,
+  pub feeder_params_id: Option<uuid::Uuid>,
+
   pub kicad_footprint: Option<String>,
+
+  /// Tested nozzle types for this component.
+  /// If none are specified, the component is compatible with all nozzle types.
+  pub allowed_nozzle_ids: Option<Vec<uuid::Uuid>>,
 
   /// This is the ID of the feeder that this component is expected to be in.
   /// Only if the component was in the feeder last time it was used.
   pub expected_in_feeder_id: Option<u8>,
 
+  pub size_x: Option<f32>,
+  pub size_y: Option<f32>,
+  pub size_z: Option<f32>,
+
   pub image: Option<uuid::Uuid>,
+
+  /// The different types of this component.
+  /// A component can have different values but the same footprint.
+  ///
+  /// For example, a resister with `10nF`, `100nF`, and `1uF` values.
+  /// But exact same build.
+  pub values: Vec<ComponentValue>,
+}
+
+#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[qubit::ts(optional_fields)]
+pub struct ComponentValue {
+  pub description: Option<String>,
+  pub value: Option<String>,
 }
 
 impl DatabaseEntry for Component {
-  const PARTITION: &'static str = "components";
+  const PARTITION: &'static str = "components_type";
 
   fn get_id(&self) -> uuid::Uuid {
     self.id

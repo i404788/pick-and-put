@@ -6,8 +6,10 @@ import {
   VerticalAlignBottomOutlined,
 } from "@ant-design/icons";
 import { Alert, Avatar, Button, Card, Descriptions, Popconfirm, Table, Tag } from "antd";
+import useModal from "antd/es/modal/useModal";
 import type { ActiveProgram, ActiveProgramNext, ActiveProgramStep } from "@/bindings";
 import { getWebP, unwrap, useApiContext } from "@/lib/api";
+import { quickCrosshair } from "@/lib/quick-crosshair";
 import { ActiveProgramLogs } from "./active-program-logs";
 import { type ActiveProgramProps, QuickLoading } from "./page";
 
@@ -152,6 +154,8 @@ function NextStep({ next, active }: { next: ActiveProgramNext; active: ActivePro
 }
 function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
   const api = useApiContext();
+
+  const [modal, Context] = useModal();
   function pointXY(x: number, y: number) {
     api.activeProgram.pcbXYPoint.mutate(x, y).then(unwrap);
   }
@@ -159,7 +163,13 @@ function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
     const image = await api.activeProgram.pcbXYCapture.mutate(x, y).then(unwrap);
     const webp = await getWebP(api, image.id);
     const url = URL.createObjectURL(webp);
-    window.open(url, "_blank");
+    const crosshair = await quickCrosshair(url);
+
+    modal.info({
+      content: <img src={crosshair} alt="Crosshair" style={{ maxWidth: "100%" }} />,
+      title: "Crosshair",
+      width: 600,
+    });
   }
 
   if (step.type === "PickUp") {
@@ -199,6 +209,7 @@ function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
   if (step.type === "PlaceDown") {
     return (
       <div className="flex gap-2 items-center">
+        {Context}
         <Avatar className="bg-red-300!" size="small" icon={<VerticalAlignBottomOutlined />} />
         Place nozzle {step.nozzle_id}: {step.pcb_x};{step.pcb_y} {step.rotation}°
         <div className="flex-1"></div>

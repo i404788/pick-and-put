@@ -57,6 +57,10 @@ pub enum ActiveProgramNext {
     step: usize,
   },
 
+  /// Confirm the just placed component.
+  /// This happens when the previous step is a PlaceDown step and the component has never been placed before.
+  ConfirmPlacedComponent,
+
   RetryStep {
     step: usize,
     return_to: usize,

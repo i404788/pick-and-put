@@ -9,12 +9,6 @@ use tokio::sync::{RwLock, RwLockMappedWriteGuard, RwLockReadGuard, RwLockWriteGu
 pub enum NozzleMemoryState {
   Idle,
   SuckingUnknown, // Sucking but unsure if there may be a component on the nozzle.
-  SuckingEmpty,   // Sucking but sure no component is on the nozzle.
-  Component {
-    offset_x: f32,
-    offset_y: f32,
-    angle: f32,
-  },
 }
 
 pub struct NozzleMemory {
@@ -37,7 +31,7 @@ impl NozzleMemory {
 
   pub async fn get_mut<'a>(nozzle_id: u8) -> RwLockMappedWriteGuard<'a, Self> {
     let mem = NOZZLE_MEMORY.write().await;
-    RwLockWriteGuard::map(mem, |f: &mut MEMORY| {
+    RwLockWriteGuard::map(mem, |f: &mut Memory| {
       f.get_mut(nozzle_id as usize - 1).unwrap()
     })
   }
@@ -56,7 +50,7 @@ impl NozzleMemory {
   }
 }
 
-type MEMORY = [NozzleMemory; NOZZLE_COUNT as usize];
+type Memory = [NozzleMemory; NOZZLE_COUNT as usize];
 
-static NOZZLE_MEMORY: LazyLock<RwLock<MEMORY>> =
+static NOZZLE_MEMORY: LazyLock<RwLock<Memory>> =
   LazyLock::new(|| RwLock::new([const { NozzleMemory::idle() }; NOZZLE_COUNT as usize]));

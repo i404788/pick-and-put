@@ -97,7 +97,6 @@ export default function ProgramsPage() {
         $file(file);
 
         const kicadAllComps = kicad.getComponents();
-        console.log(kicadAllComps.map((c) => c.toJSON()));
         const kicadComps = kicadAllComps.filter((c) => !c.fiducial && !c.ignore);
 
         const footprintIds = kicadComps

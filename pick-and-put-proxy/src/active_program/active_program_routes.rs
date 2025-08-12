@@ -1,4 +1,5 @@
 use futures::Stream;
+use nalgebra::Point2;
 
 use crate::{
   RouteCtx,
@@ -19,6 +20,27 @@ pub async fn get_program() -> crate::Result<super::ActiveProgram> {
     .await
     .clone()
     .ok_or(crate::PnpError::NoActiveProgram)
+}
+
+#[inline(always)]
+pub async fn active_program_align(pcb_x: f32, pcb_y: f32) -> crate::Result<Point2<f32>> {
+  let active = get_program().await?;
+  let (pcb_width, pcb_height) = active.program.board_size;
+
+  let mut point = nalgebra::Point2::new(pcb_x, pcb_y);
+  if let Some(ref matrix) = active.matrix_pcb {
+    point = matrix.transform_point(&point)
+  } else {
+    log::warn!("No matrix PCB found, using raw point {point:?} without transformation");
+  };
+
+  Position::OnPcb {
+    x: point.x,
+    y: point.y,
+    pcb_width,
+    pcb_height,
+  }
+  .into_point()
 }
 
 #[warn(missing_docs)]
@@ -65,23 +87,7 @@ async fn stepTo(_ctx: RouteCtx, next: ActiveProgramNext) -> crate::Result<()> {
 
 #[qubit_macros::handler(mutation)]
 async fn pcbXYCapture(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<ImageEntry> {
-  let active = get_program().await?;
-
-  let (pcb_width, pcb_height) = active.program.board_size;
-  let mut point = Position::OnPcb {
-    x,
-    y,
-    pcb_width,
-    pcb_height,
-  }
-  .into_point()?;
-
-  if let Some(ref matrix) = active.matrix_pcb {
-    point = matrix.transform_point(&point)
-  } else {
-    log::warn!("No matrix PCB found, using raw point {point:?} without transformation");
-  };
-
+  let point = active_program_align(x, y).await?;
   head::move_and_wait(&head::HeadMoveTo {
     x: point.x,
     y: point.y,
@@ -106,23 +112,7 @@ async fn pcbXYCapture(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<ImageEntr
 
 #[qubit_macros::handler(mutation)]
 async fn pcbXYPoint(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<()> {
-  let active = get_program().await?;
-
-  let (pcb_width, pcb_height) = active.program.board_size;
-  let mut point = Position::OnPcb {
-    x,
-    y,
-    pcb_width,
-    pcb_height,
-  }
-  .into_point()?;
-
-  if let Some(ref matrix) = active.matrix_pcb {
-    point = matrix.transform_point(&point)
-  } else {
-    log::warn!("No matrix PCB found, using raw point {point:?} without transformation");
-  };
-
+  let point = active_program_align(x, y).await?;
   head::move_and_wait(&head::HeadMoveTo {
     x: point.x,
     y: point.y,

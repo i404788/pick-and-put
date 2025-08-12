@@ -5,6 +5,7 @@ mod captured_image;
 mod px_conversion;
 
 pub use camera_routes::router;
+use futures::executor::block_on;
 
 use std::{
   io::{Read, Write},
@@ -13,7 +14,10 @@ use std::{
 };
 
 use log::{debug, error};
-use tokio::time::{sleep, timeout};
+use tokio::{
+  task::spawn_blocking,
+  time::{sleep, timeout},
+};
 
 use crate::{
   PacketBuilder, PnpError, ensure, seq,
@@ -96,52 +100,36 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
 
   let args = *args;
   const TIME: Duration = Duration::from_millis(500);
-  tokio::task::spawn(async move {
-    let mut tries = 0;
-    while tries <= 3 {
-      tries += 1;
+  let mut tries = 0;
+  while tries <= 3 {
+    tries += 1;
 
-      udp_cmd.drain();
+    udp_cmd.drain();
 
-      let resp = timeout(
-        TIME,
-        __capture(side, &args, udp_cmd, port_cmd + 100, &udp_addr),
-      )
-      .await;
+    let udp_addr_2 = udp_addr.clone();
+    let resp = spawn_blocking(move || {
+      block_on(__capture(side, &args, udp_cmd, port_cmd + 100, &udp_addr_2))
+    })
+    .await
+    .unwrap();
 
-      udp_cmd.drain();
+    udp_cmd.drain();
+    match resp {
+      Ok(resp) => return Ok(resp),
+      Err(e) => {
+        log::error!("Camera {side:?} errored: {e}");
+        log::info!("Resetting camera");
+        udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
+        sleep(Duration::from_millis(500)).await;
 
-      match resp {
-        Ok(Ok(resp)) => return Ok(resp),
-
-        Ok(Err(e)) => {
-          log::error!("Camera {side:?} errored: {e}");
-          log::info!("Resetting camera");
-          udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
-          sleep(Duration::from_millis(500)).await;
-
-          if tries >= 3 {
-            return Err(e);
-          }
-
-          continue;
-        }
-        Err(_) => {
-          log::error!("Camera {side:?} timed out. Retrying ({tries}/3)");
-          udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
-          sleep(Duration::from_millis(500)).await;
-          continue;
+        if tries >= 3 {
+          return Err(e);
         }
       }
     }
+  }
 
-    Err(PnpError::MachineError("Timed out".to_string()))
-  })
-  .await
-  .map_err(|e| {
-    log::error!("Camera task panicked: {e}");
-    PnpError::MachineError("Camera task panicked".to_string())
-  })?
+  Err(PnpError::MachineError("Timed out".to_string()))
 }
 
 async fn __capture(

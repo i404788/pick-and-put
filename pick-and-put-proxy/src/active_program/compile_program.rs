@@ -5,7 +5,7 @@ use crate::{
   CameraSide, PnpError,
   active_program::ActiveProgram,
   database::{
-    Component, DatabaseEntryDb, FeederParams, NozzleDef, ProgramDef, ProgramDefComponent,
+    Component, DatabaseEntryDb, NozzleDef, PickupParams, ProgramDef, ProgramDefComponent,
   },
   position::Position,
 };
@@ -174,8 +174,8 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
 
   for p_component in program.components.iter() {
     let component = Component::db_get(&p_component.id)?;
-    let feeder_params = if let Some(id) = component.feeder_param_id {
-      Some(FeederParams::db_get(&id)?)
+    let feeder_params = if let Some(id) = component.feeder_params_id {
+      Some(PickupParams::db_get(&id)?)
     } else {
       None
     };
