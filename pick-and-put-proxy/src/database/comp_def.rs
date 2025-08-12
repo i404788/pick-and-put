@@ -6,9 +6,10 @@ use crate::make_db_routes;
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
-pub struct Component {
+pub struct CompDef {
   pub id: uuid::Uuid,
   pub name: String,
+  pub description: Option<String>,
 
   pub tray_params_id: Option<uuid::Uuid>,
   pub feeder_params_id: Option<uuid::Uuid>,
@@ -34,19 +35,21 @@ pub struct Component {
   ///
   /// For example, a resister with `10nF`, `100nF`, and `1uF` values.
   /// But exact same build.
-  pub values: Vec<ComponentValue>,
+  pub values: Vec<CompDefValue>,
 }
 
-#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Default, Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
-pub struct ComponentValue {
-  pub description: Option<String>,
+pub struct CompDefValue {
+  /// The value of the component, e.g. `10nF`, `100nF`, `1uF`.
   pub value: Option<String>,
+  /// A reference to the component, e.g. `C1`, `R2`.
+  pub reference: Option<String>,
 }
 
-impl DatabaseEntry for Component {
-  const PARTITION: &'static str = "components_type";
+impl DatabaseEntry for CompDef {
+  const PARTITION: &'static str = "components_def";
 
   fn get_id(&self) -> uuid::Uuid {
     self.id
@@ -65,10 +68,10 @@ impl DatabaseEntry for Component {
 pub fn findByFootprintIds(
   _ctx: crate::RouteCtx,
   footprint_ids: Vec<String>,
-) -> crate::Result<BTreeMap<String, Component>> {
+) -> crate::Result<BTreeMap<String, CompDef>> {
   let mut out = BTreeMap::new();
-  for id in Component::db_list_ids()? {
-    let comp = Component::db_get(&id)?;
+  for id in CompDef::db_list_ids()? {
+    let comp = CompDef::db_get(&id)?;
 
     if let Some(matched_footprint) = footprint_ids
       .iter()
@@ -82,7 +85,7 @@ pub fn findByFootprintIds(
 }
 
 make_db_routes!(
-  Component,
+  CompDef,
   // Other routes
   findByFootprintIds
 );

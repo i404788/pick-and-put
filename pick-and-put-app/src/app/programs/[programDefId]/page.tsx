@@ -8,7 +8,7 @@ import type { Align, ImageEntry, ProgramDef } from "@/bindings";
 import { CameraSidebar } from "@/components/camera-sidebar";
 import { unwrap, useApiContext, useWebP } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { ProgramTable } from "../upload/page";
+import { ProgramDefComponentsTree } from "../upload/page";
 
 export default function ProgramsPage() {
   const id = useParams().programDefId!.toString();
@@ -140,16 +140,11 @@ export default function ProgramsPage() {
       </Card>
 
       <div className="col-span-2">
-        {components && (
-          <ProgramTable
-            program={programDef}
-            isNew={() => false}
-            getComponent={(id) => components[id]}
-            onCoordsClick={async (x, y, rot) => {
-              await movePoint(x, y);
-            }}
-          />
-        )}
+        <Card>
+          {components && (
+            <ProgramDefComponentsTree program={programDef} getCompDef={(id) => components[id]} />
+          )}
+        </Card>
       </div>
     </div>
   );

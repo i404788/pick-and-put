@@ -6,7 +6,10 @@ use wasm_bindgen::prelude::wasm_bindgen;
 pub struct KicadFileComponent {
   pub footprint_id: String,
   pub name: String,
+
   pub value: Option<String>,
+  pub reference: Option<String>,
+
   pub fiducial: bool,
   pub description: Option<String>,
 
@@ -52,6 +55,7 @@ impl TryFrom<Footprint> for KicadFileComponent {
       name,
       value,
       fiducial,
+      reference: refr,
 
       description: fp.description,
       footprint_id,

@@ -1,4 +1,7 @@
-use crate::{database::DatabaseEntry, make_db_routes};
+use crate::{
+  database::{CompDefValue, DatabaseEntry},
+  make_db_routes,
+};
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -9,7 +12,7 @@ pub struct ProgramDef {
   pub description: Option<String>,
   pub kicad_file_path: String,
 
-  pub components: Vec<ProgramDefComponent>,
+  pub components: Vec<ProgramDefComp>,
   pub fiducials: Vec<(f32, f32)>,
 
   pub board_size: (f32, f32),
@@ -21,9 +24,13 @@ pub struct ProgramDef {
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
-pub struct ProgramDefComponent {
+pub struct ProgramDefComp {
   pub id: uuid::Uuid,
-  pub rotation: Option<f32>,
+
+  #[serde(flatten)]
+  pub value: CompDefValue,
+
+  pub angle: Option<f32>,
   pub x: f32,
   pub y: f32,
 }

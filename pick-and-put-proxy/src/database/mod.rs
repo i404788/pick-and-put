@@ -1,11 +1,11 @@
-pub(crate) mod components;
+pub(crate) mod comp_def;
 pub(crate) mod image_entry;
 pub(crate) mod nozzle_def;
 pub(crate) mod pickup_params;
 pub(crate) mod program_def;
 pub(crate) mod tray;
 
-pub use components::*;
+pub use comp_def::*;
 pub use image_entry::*;
 pub use nozzle_def::*;
 pub use pickup_params::*;
@@ -124,7 +124,7 @@ impl<T> DatabaseEntryDb for T where T: DatabaseEntry {}
 
 pub fn router() -> ::qubit::Router<crate::RouteCtx> {
   ::qubit::Router::new()
-    .nest("components", components::router())
+    .nest("components", comp_def::router())
     .nest("nozzleDefs", nozzle_def::router())
     .nest("programDefs", program_def::router())
     .nest("feederParams", pickup_params::router())

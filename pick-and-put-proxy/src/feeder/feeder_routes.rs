@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::{RouteCtx, database::components::Component, make_router};
+use crate::{RouteCtx, database::CompDef, make_router};
 
 use super::*;
 
@@ -12,7 +12,7 @@ async fn action(_ctx: RouteCtx, id: u8, do_action: FeederAction) -> crate::Resul
 /// Returns all the components that are expected to be in feeders.
 /// The key is the feeder ID, and the value is the component.
 #[qubit_macros::handler(query)]
-async fn componentsActive(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, Component>> {
+async fn componentsActive(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, CompDef>> {
   super::get_feeder_components()
 }
 

@@ -1,16 +1,26 @@
 "use client";
 
 import { StarFilled, UploadOutlined } from "@ant-design/icons";
-import { Button, Card, Descriptions, Input, Table, Tag, type UploadProps } from "antd";
+import {
+  Button,
+  Card,
+  Descriptions,
+  Input,
+  Table,
+  Tag,
+  Tree,
+  type TreeDataNode,
+  type UploadProps,
+} from "antd";
 import useMessage from "antd/es/message/useMessage";
 import type { RcFile } from "antd/es/upload";
 import Dragger from "antd/es/upload/Dragger";
 import { useRouter } from "next/navigation";
-import { useContext, useMemo, useState } from "react";
+import { JSX, useContext, useMemo, useState } from "react";
 import { groupBy } from "remeda";
-import type { Component, ProgramDef, ProgramDefComponent } from "@/bindings";
+import type { CompDef, ProgramDef, ProgramDefComp } from "@/bindings";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { unwrap, useFn } from "@/lib/api";
+import { unwrap, useApiContext, useFn } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { uploadFile } from "@/lib/upload-file";
 import { KicadPcbFile } from "@/pnp-lib/pick_and_put_lib";
@@ -40,8 +50,18 @@ export default function ProgramsPage() {
   const [file, $file] = useState<RcFile>();
   const [program, $program] = useState<ProgramDef>();
 
-  const [newComps, $newComps] = useState<Component[]>([]);
-  const [oldComps, $oldComps] = useState<Component[]>([]);
+  interface CompMod {
+    // Component id
+    id: string;
+    type: "added-value" | "created";
+    value?: string;
+  }
+
+  // Component modifications done
+  const [mods, $mods] = useState<CompMod[]>([]);
+
+  // All components referenced by this Kicad file
+  const [compDefs, $compDefs] = useState<CompDef[]>([]);
 
   const { run: submit, running: submitting } = useFn(async () => {
     assert(file, "File must be defined");
@@ -51,7 +71,7 @@ export default function ProgramsPage() {
     const u8a = new Uint8Array(buff);
     const path = await uploadFile(file.name, u8a);
 
-    await Promise.all(newComps.map((c) => api.db.components.put.mutate(c).then(unwrap)));
+    await Promise.all(compDefs.map((c) => api.db.components.put.mutate(c).then(unwrap)));
 
     await api.db.programDefs.put.mutate({ ...program, kicadFilePath: path }).then(unwrap);
 
@@ -59,20 +79,13 @@ export default function ProgramsPage() {
     router.push(`/programs/${program.id}`);
   });
 
-  function getComponent(uuid: string): Component {
-    return newComps.find((c) => c.id === uuid) ?? oldComps.find((c) => c.id === uuid)!;
+  function getComponent(uuid: string): CompDef {
+    return compDefs.find((c) => c.id === uuid)!;
   }
 
   function isNew(uuid: string): boolean {
-    return !!newComps.find((c) => c.id === uuid);
+    return !!compDefs.find((c) => c.id === uuid);
   }
-
-  // const kicadsrc = useMemo(() => {
-  //   if (!file) return undefined;
-  //   const u8a = Uint8Array.from(file.data);
-  //   const blob = new Blob([u8a], { type: "application/kicad_pcb" });
-  //   return URL.createObjectURL(blob);
-  // }, [file]);
 
   const props: UploadProps = {
     name: "file",
@@ -81,8 +94,8 @@ export default function ProgramsPage() {
     async action(file) {
       $file(undefined);
       $program(undefined);
-      $newComps([]);
-      $oldComps([]);
+      $compDefs([]);
+      $mods([]);
 
       try {
         console.log("Processing file:", file);
@@ -107,36 +120,60 @@ export default function ProgramsPage() {
           .query(footprintIds)
           .then(unwrap);
 
-        $oldComps(Object.values(foundComps).filter((c) => !!c));
+        const mods: CompMod[] = [];
+        const comps: ProgramDefComp[] = [];
 
-        const components: ProgramDefComponent[] = [];
-        for (const comp of kicadComps) {
-          if (foundComps[comp.footprint_id]) {
-            components.push({
-              id: foundComps[comp.footprint_id]!.id,
-              x: comp.x ?? 0,
-              y: comp.y ?? 0,
-              rotation: comp.angle ?? 0,
-            });
-          } else {
-            const newComp: Component = {
+        for (const requested of kicadComps) {
+          const footprintId = requested.footprint_id;
+          const value = requested.value?.trim();
+
+          if (!foundComps[footprintId]) {
+            const created: CompDef = {
               id: self.crypto.randomUUID(),
-              kicadFootprint: comp.footprint_id,
-              name: comp.name,
-              value: comp.value,
-              description: comp.description,
+              name: requested.name,
+              description: requested.description,
+              kicadFootprint: footprintId,
+              values: [{ value }],
             };
 
-            $newComps((prev) => [...prev, newComp]);
-            foundComps[comp.footprint_id] = newComp;
+            mods.push({
+              id: created.id,
+              type: "created",
+              value,
+            });
+
+            foundComps[footprintId] = created;
+          }
+
+          const existing = foundComps[footprintId];
+          comps.push({
+            value,
+            id: existing.id,
+            x: requested.x ?? 0,
+            y: requested.y ?? 0,
+            angle: requested.angle ?? 0,
+          });
+
+          if (!requested.value) {
+            continue;
+          }
+
+          if (existing?.values.some((v) => v.value === value)) {
+            existing.values.push({ value });
+            mods.push({
+              id: existing.id,
+              type: "added-value",
+              value,
+            });
           }
         }
+
+        $compDefs(Object.values(foundComps));
+        $mods(mods);
 
         const fiducials: [x: number, y: number][] = kicadAllComps
           .filter((c) => c.fiducial)
           .map((c) => [c.x ?? 0, c.y ?? 0]);
-
-        console.log("Fiducials:", fiducials, components);
 
         $program({
           id: self.crypto.randomUUID(),
@@ -146,7 +183,7 @@ export default function ProgramsPage() {
 
           fiducials: getBestFiducials(fiducials),
           boardSize: [width, height],
-          components,
+          components: comps,
 
           createdAt: new Date().toISOString(),
         });
@@ -230,99 +267,86 @@ export default function ProgramsPage() {
         </div>
       </Card>
 
-      <ProgramTable program={program} isNew={isNew} getComponent={getComponent} />
+      <Card title="Componenten">
+        <ProgramDefComponentsTree
+          program={program}
+          getCompDef={getComponent}
+          onCompDef={(comp) => {
+            const mod = mods.find((m) => m.id === comp.id);
+            if (mod) {
+              return <Tag color="success">{mod.type}</Tag>;
+            }
+
+            return <></>;
+          }}
+        />
+      </Card>
+
+      {/* <ProgramTable program={program} isNew={isNew} getComponent={getComponent} /> */}
     </div>
   );
 }
 
-export interface ProgramTableProps {
+export function ProgramDefComponentsTree(props: {
   program: ProgramDef;
-  isNew: (uuid: string) => boolean;
-  getComponent: (uuid: string) => Component;
-  onCoordsClick?: (x: number, y: number, rot: number) => void;
-}
+  getCompDef: (id: string) => CompDef;
 
-export function ProgramTable(props: ProgramTableProps) {
-  interface DataType {
-    key: string;
-    name: string;
-    value?: string;
-    isNew: boolean;
-    component: Component;
-    footprintId?: string;
-    children: Array<{ key: string; x: number; y: number; rotation?: number }>;
-  }
-
-  const data = useMemo(() => {
-    const components = props.program.components.map((c) => ({
-      ...c,
-      ...props.getComponent(c.id),
-    }));
-
-    const data: DataType[] = [];
-    const grouped = groupBy(components, (d) => String(`${d.kicadFootprint} - ${d.value}`));
-    for (const key in grouped) {
-      const placements = grouped[key];
-      const component = placements[0];
-      data.push({
-        key: key,
-        name: `${component.name} - ${component.value}`,
-        component: component,
-        footprintId: component.kicadFootprint,
-        isNew: props.isNew(component.id),
-        children: placements.map((p) => ({
-          key: `${key}-${p.x}-${p.y}`,
-          x: p.x ?? 0,
-          y: p.y ?? 0,
-          rotation: p.rotation ?? 0,
-        })),
+  onCompDef?: (comp: CompDef) => JSX.Element;
+  onCompDefValue?: (comp: CompDef, value: string) => JSX.Element;
+  onCompDefPlacement?: (comp: CompDef, def: ProgramDefComp) => JSX.Element;
+}) {
+  const data: TreeDataNode[] = useMemo(() => {
+    const mapped: Record<string, Record<string, TreeDataNode[]>> = {};
+    for (const comp of props.program.components) {
+      mapped[comp.id] ??= {};
+      mapped[comp.id][comp.value ?? "default"] ??= [];
+      mapped[comp.id][comp.value ?? "default"].push({
+        key: `${comp.id}-${comp.x}-${comp.y}`,
+        title: `${Math.round(comp.x)} ; ${Math.round(comp.y)} mm (${comp.angle ?? 0}°)`,
+        isLeaf: true,
       });
     }
 
-    return data;
-  }, [props.program.components]);
+    return Object.entries(mapped).map(([id, values]) => {
+      const children = Object.entries(values);
+      const onlyChild = children.length === 1 ? children[0] : null;
+      return {
+        key: id,
+        title: (
+          <div className="flex gap-2">
+            {props.getCompDef(id).name}
+            <div className="flex-1"></div>
 
-  return (
-    <Table
-      size="small"
-      dataSource={data}
-      columns={[
-        {
-          title: "Components",
-          dataIndex: "name",
-        },
-        {
-          title: "Place",
-          dataIndex: "x",
-          render: (x, comp) =>
-            comp.x ? (
-              <Button
-                size="small"
-                type="link"
-                disabled={!props.onCoordsClick}
-                onClick={() => props.onCoordsClick?.(x, comp.y, comp.rotation)}
-              >
-                {x.toFixed(2)} x {comp.y.toFixed(2)} mm ({comp.rotation ?? 0}°)
-              </Button>
-            ) : (
-              `${comp.children.length}x`
-            ),
-          onCell: (comp) =>
-            comp.children ? { colSpan: 1 } : { colSpan: 2, style: { fontSize: "0.8em" } },
-        },
-        {
-          title: "",
-          dataIndex: "isNew",
-          align: "center",
-          render: (x, comp) =>
-            comp.isNew && (
-              <Tag icon={<StarFilled />} color="success">
-                New
-              </Tag>
-            ),
-          onCell: (comp) => (comp.children ? { colSpan: 1 } : { colSpan: 0 }),
-        },
-      ]}
-    />
-  );
+            {!!onlyChild && (
+              <>
+                <span className="text-gray-500">{onlyChild[0]}</span>
+                <span className="text-gray-500">{onlyChild[1].length}x</span>
+              </>
+            )}
+
+            <span className="text-gray-500"></span>
+
+            {props.onCompDef?.(props.getCompDef(id))}
+          </div>
+        ),
+        children:
+          children.length > 1
+            ? children.map(([value, placements]) => ({
+                key: `${id}-${value}`,
+                title: (
+                  <div className="flex gap-2">
+                    <span>{value}</span>
+                    <div className="flex-1"></div>
+                    <span className="text-gray-500">{placements.length}x</span>
+                    {props.onCompDefValue?.(props.getCompDef(id), value)}
+                  </div>
+                ),
+                children: placements,
+              }))
+            : children[0][1],
+      };
+    });
+  }, props.program.components);
+
+  return <Tree blockNode showLine treeData={data} />;
 }

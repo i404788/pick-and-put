@@ -4,7 +4,7 @@ use super::ActiveProgramStep;
 use crate::{
   CameraSide, PnpError,
   active_program::ActiveProgram,
-  database::{Component, DatabaseEntryDb, NozzleDef, ProgramDef, ProgramDefComponent},
+  database::{CompDef, DatabaseEntryDb, NozzleDef, ProgramDef, ProgramDefComp},
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -77,7 +77,7 @@ impl TrayMemory {
 
 struct NozzleMemory {
   definitions: BTreeMap<u8, NozzleDef>,
-  occupied: BTreeMap<u8, ProgramDefComponent>,
+  occupied: BTreeMap<u8, ProgramDefComp>,
 }
 
 impl NozzleMemory {
@@ -123,7 +123,7 @@ impl NozzleMemory {
   pub fn next(
     &mut self,
     allowed: Option<&[uuid::Uuid]>,
-    comp: ProgramDefComponent,
+    comp: ProgramDefComp,
   ) -> crate::Result<u8> {
     let Some(nozzle_id) = self.next_dry(allowed) else {
       return Err(PnpError::MissingNozzle {
@@ -149,7 +149,7 @@ impl NozzleMemory {
         nozzle_id: *nozzle_id,
         pcb_x: placedown.x,
         pcb_y: placedown.y,
-        rotation: placedown.rotation,
+        rotation: placedown.angle,
         z: None,
       });
     }
@@ -170,7 +170,7 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
   let mut best_scan_cam = CameraSide::Front;
 
   for p_component in program.components.iter() {
-    let component = Component::db_get(&p_component.id)?;
+    let component = CompDef::db_get(&p_component.id)?;
     let found_in =
       args
         .components
