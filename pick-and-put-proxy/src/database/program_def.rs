@@ -1,7 +1,4 @@
-use crate::{
-  database::{CompDefValue, DatabaseEntry},
-  make_db_routes,
-};
+use crate::{database::DatabaseEntry, make_db_routes};
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,10 +23,7 @@ pub struct ProgramDef {
 #[qubit::ts(optional_fields)]
 pub struct ProgramDefComp {
   pub id: uuid::Uuid,
-
-  #[serde(flatten)]
-  pub value: CompDefValue,
-
+  pub value: Option<String>,
   pub angle: Option<f32>,
   pub x: f32,
   pub y: f32,

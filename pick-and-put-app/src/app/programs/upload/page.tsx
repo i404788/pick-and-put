@@ -133,7 +133,7 @@ export default function ProgramsPage() {
               name: requested.name,
               description: requested.description,
               kicadFootprint: footprintId,
-              values: [{ value }],
+              values: value ? [value] : [],
             };
 
             mods.push({
@@ -154,12 +154,12 @@ export default function ProgramsPage() {
             angle: requested.angle ?? 0,
           });
 
-          if (!requested.value) {
+          if (!value) {
             continue;
           }
 
-          if (existing?.values.some((v) => v.value === value)) {
-            existing.values.push({ value });
+          if (!existing.values.includes(value)) {
+            existing.values.push(value);
             mods.push({
               id: existing.id,
               type: "added-value",

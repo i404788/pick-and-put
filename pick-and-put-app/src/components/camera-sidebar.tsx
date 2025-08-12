@@ -1,6 +1,6 @@
 import { CameraFilled } from "@ant-design/icons";
 import { Button, Card, Result } from "antd";
-import { CrossedImage } from "@/app/feeder-params/[paramId]/configure/page";
+import { CrossedImage } from "@/app/components/[compid]/pickup-params/page";
 import type { CaptureArgs, PnpError } from "@/bindings";
 import { CaptureArgsController } from "./capture-args";
 

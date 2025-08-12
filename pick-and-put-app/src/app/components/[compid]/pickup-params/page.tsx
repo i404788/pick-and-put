@@ -6,7 +6,7 @@ import { Button, Card, Descriptions, InputNumber, Modal, Result, Select, Spin } 
 import { useParams, useRouter } from "next/navigation";
 import { CaptureArgsController } from "@/components/capture-args";
 import { useApiContext, useWebP } from "@/lib/api";
-import StateMachine from "./configure.sm";
+import StateMachine from "./pickup-params.sm";
 
 export default function ConfigureParamPage() {
   const id = useParams().paramId as string;
@@ -141,8 +141,8 @@ export default function ConfigureParamPage() {
             }
             column={2}
             items={[
-              { label: "Offset X", children: $.context.params?.offsetX ?? 0 },
-              { label: "Offset Y", children: $.context.params?.offsetY ?? 0 },
+              { label: "Offset X", children: $.context.value?.offsetX ?? 0 },
+              { label: "Offset Y", children: $.context.value?.offsetY ?? 0 },
               { label: "current X", children: $.context.initial?.x ?? 0 },
               { label: "current Y", children: $.context.initial?.y ?? 0 },
             ]}
@@ -168,7 +168,7 @@ export default function ConfigureParamPage() {
                     min={-600}
                     max={2000}
                     step={20}
-                    value={$.context.params?.offsetZ ?? 0}
+                    value={$.context.value?.offsetZ ?? 0}
                     onChange={(val) => send({ type: "set.offsetZ", offsetZ: val ?? 0 })}
                     disabled={!$.can({ type: "set.offsetZ" })}
                   />

@@ -11,8 +11,8 @@ pub struct CompDef {
   pub name: String,
   pub description: Option<String>,
 
-  pub tray_params_id: Option<uuid::Uuid>,
-  pub feeder_params_id: Option<uuid::Uuid>,
+  pub tray_params: Option<PickupParams>,
+  pub feeder_params: Option<PickupParams>,
 
   pub kicad_footprint: Option<String>,
 
@@ -35,17 +35,23 @@ pub struct CompDef {
   ///
   /// For example, a resister with `10nF`, `100nF`, and `1uF` values.
   /// But exact same build.
-  pub values: Vec<CompDefValue>,
+  pub values: Vec<String>,
 }
 
-#[derive(Default, Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
-pub struct CompDefValue {
-  /// The value of the component, e.g. `10nF`, `100nF`, `1uF`.
-  pub value: Option<String>,
-  /// A reference to the component, e.g. `C1`, `R2`.
-  pub reference: Option<String>,
+pub struct PickupParams {
+  pub id: uuid::Uuid,
+
+  pub angle: Option<f32>,
+  pub offset_x: Option<f32>,
+  pub offset_y: Option<f32>,
+  pub offset_z: Option<i16>,
+
+  /// Wether the component placement have been confirmed in a program.
+  /// If this is false we will ask the first time we place this component.
+  pub confirmed: Option<bool>,
 }
 
 impl DatabaseEntry for CompDef {

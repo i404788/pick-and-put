@@ -1,48 +1,39 @@
 import { assign, setup, stateIn } from "xstate";
-import type { CaptureArgs, FeederAction, FeederParams, ImageEntry, NozzleAction } from "@/bindings";
+import type { CaptureArgs, FeederAction, ImageEntry, NozzleAction, PickupParams } from "@/bindings";
 import { type Api, unwrap } from "@/lib/api";
 import { makeActors } from "@/lib/state-machines/make-actors";
 
 export default setup({
   types: {
     tags: {} as "loading",
-    output: {} as never,
+    output: {} as PickupParams,
     input: {} as {
-      paramId: string;
+      initial?: PickupParams;
       api: Api;
     },
     context: {} as {
       api: Api;
-      paramId: string;
+      value: PickupParams;
       captureArgs: CaptureArgs;
-      testAndReturn: boolean;
 
-      params?: FeederParams;
       nozzleId?: number;
       feederId?: number;
+
       initial?: { x: number; y: number; z: number };
       imageRef?: ImageEntry;
     },
   },
   actions: {
     setParams: assign({
-      params: ({ context, event }) => ({
-        ...context.params!,
-        offsetX: event.offsetX ?? context.params?.offsetX,
-        offsetY: event.offsetY ?? context.params?.offsetY,
-        offsetZ: event.offsetZ ?? context.params?.offsetZ,
+      value: ({ context, event }) => ({
+        ...context.value!,
+        offsetX: event.offsetX ?? context.value?.offsetX,
+        offsetY: event.offsetY ?? context.value?.offsetY,
+        offsetZ: event.offsetZ ?? context.value?.offsetZ,
       }),
     }),
   },
   actors: makeActors({
-    async saveParams(api: Api, params: FeederParams) {
-      return api.db.feederParams.put.mutate(params).then(unwrap);
-    },
-
-    async getParams(api: Api, paramId: string) {
-      return api.db.feederParams.get.query(paramId).then(unwrap);
-    },
-
     async getInitials(api: Api, feeder: number) {
       const [x, y] = await api.positionOf.query({ Feeder: feeder }).then(unwrap);
       return { x, y, z: 0 };
@@ -96,14 +87,15 @@ export default setup({
     },
   }),
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QDEyTAJwAoEMM4FtYA6WMAFwFcAHAYgDswAPcgbQAYBdRUage1gBLcoL70eIJogCMAFgAcxAGzsAnAGY17AExKlAdnZLZAGhABPRNuvF2AVmPzpR-dNV352gL5ezqdNh4hCRkVHShHNxIIPxCImISUgjS0nayxPrqsupO6urumdpmlsna0srsebIemary+mU+fmgQmLj4RMQANnw4EIL0ULQQYmDEAwBufADWY-6tgR0kPX0DUAiTfADGOPH0kZESscKi4tFJcvLp1o529kra6gbFiE7Edtrs7M6yckr10iaIHmbSCnRW-UGw1G43oU1mxBBi2C3V6kPWmx2e1Ysk4h2ixz2iUQH3YxG0Tmk+g0mjSslULwQj3U5NkSg87EKX1cdiBSPaKIIfAmayR0MYsPhcxaoKWxCFIsGSI2cO2u1OBy4RwEJwS50QqmkSnJWW0snN+gchqUjO0djsxFUmWk+Xk9h0ZXUfJlyM6fAAZv7QgANACaxB21CoGFFPvFY02CP5YJIAaDFDDEZwUcoMaVPpVUyxGq4+N4OqJ+qZ+kUqiMdu+OjSH1MFisanSrgpdfkTtUSlU3oCAr9gZD4cj0djAVomAwfAwxGoXV2-oXBERPpHqbHGYn2an+YChbV2NLWoJFdOxIQNYdrnq6kesjKCmktrtqnen7c2mpKTSIcFm3Yg03HYgJhwLpBAgXYwAAeV3chaFCUCkLDMsYivPVQCSP9a3rO5nDtaozVtaR6mUPQ1ENfIiN5XxgS3FM0PTchM0g6DYPIBCkNoPoIFY8dMMJa8q3wx1CMbEiWw-eQWSUNw5BdCiGnUBjmmHFiwL3CCoJguDELYhhmDYC9yziMTcJkaxygeek7RdeQripW07jJJ9Hg8FJqTooDZRRHT2PDTiDJ4ozQloSdczAETsLOazqwIh4iKbUjWxKR5qXeNT+2cF1sn0fzfR3NjM2ivMoGQHBBC6SBaAwCgMHMOLLJwyQDTKclVMMF8n2MIo2yZT4vybVR3DNOxVEebxGOTOUFTWAA5PgAC9Vrq+NJRmaUtIW4VlrWjawBPYsxE1KILN1BKOoQB5GTcIxHQeZz5A8JQcmKkCgoALWIegjrq4gaBQnAJli8ysLam6Lkc4gsieOsnns34HrZFlpG0VRsnUZ1bi+7SkL+gH1qBkGAHccFgHjWuum8skUVIUpGqazQ+tG6gyTH9EtOx1CpBQvTm5i5V+-7AbGEGKohy6obpqsGeIJm7RZ6b0YelJyk-B5scbXyCdFonxdJyW6BJ47iHIPgoCgOracrRLFeV0l3DV9mhpdPniDZClKgpaxxoNwKjfNoGRnJ+gGAly3rdtmXtWhm9fhZK5cfyF1sbep4Hs0bRnopakzUNFwg9HNjiej8PI9Q377as26pq-O4eacDtdCyB6ZtsNQpuU-QDEA4W9uD8vjYtqvaEp6n48vROq378oHDZo1zX54wc8Mbq-w8KbPFSIqh+AwnR9DsYJ+luv2qSBf3nsxTjGyFec7cLm-39j6nzZUvStCCuTeIKeIgoQjAlImXaR9DYn2joAtYp11TnXPLLUSV8bJ2HKAjAclQ9BmlRh7NBCksZslkEYdk+QlDfyEhQP+FsKqHRNltMBm5h5l1-mPIGtDBgrRNnAs8eJIbIJhogG+S82Qr0fuvIamdbAOAUNjFuvx5AULFv6H0EYehkAgLQFRAQY42ztvw+K9MXzwzrA8ZwORDQZSEdlWQzp6T1n0NkJRRttELFAtQMAkdXGYF0XHS+giECmhMfWcxvY5CMgaLWZ0ql8IfGcaPWAlAtjTDWOMCAm1EnJNSVbPRM8roO1ukE-s9QBzEL-MXOwD1XDGkxu4VI7BZGGAPppCBI9WGZJSYMUgSTpgoR6dk2O+ikGGKrMQxQ7IXq5ypP3KxyQ9AOh1goWxchOR1AobAMGawGGqiTCLFEGzFQYlVGdfY6g+HDLnolI0aDySVHMf3HQ8l1Bo2MMoQhdhDA6F-D4RiANWjwGiPNYICd5aJQALSuSGmCh0fY6j1DqBYqkg5D4BU6KEGgIKClJFscoYhHJMhdm8jaIa1g872mMAYHmmd1IUIhGsTF9ckiaC-PzM0Tw7j8xrMSkoSLvbOgsVjbGDhyEopKvKA6R4FgMpQXdfsSszTORxl880tp+Z8v5qI4w-c7TNKYswn+e5pUBPyLabkW9Ci6BUP8IWLTUUGuClmHMlUkRGpvB8Fk1J-hpEtKaBkJK3BfnNLoF8L53B81kPE8CoVuK8TYq6qs9RyJ-gqIpRF7ddVApYbpDhVUap1QgPGq53wvy6HtDzMorsBwfipBUDQqRDROGsBQxanCJaFtunIYhJocbZA+Q5d8HtnJ5x9j2Zk8ldCRqoe2plA6Sj2hZE6fmahNZPkDqK76Ic22z1BbdakjJ5AqHeDI3GmM0EfNmrasVYtT7A2oNOmy+g0bVHeGydgTgBwHv7DavVrSs3kGoWHPgEd70IA+Q6YhDwe6CwbTnJ8+dai9jev2DSP67WUP-WwsYMDBggf7HnNQvZRGFwPZUj2r63nY2fHUakDhJ0YZvTmrhx1cOHsKmyRSPlHwPS0BkKawrvgEozXsv9f1vEYBA3uoaxhyi2LXn8Yhchv2ZvtaJ1RWx1GQBA9zCJXbyXhpkXaD6dHVM6L4B4m6Ai3X-G6vUBTnwzQpB0yye4+mBoOCU8JlT3Ssk4e3VioRfqeUfMZljfqb6yjUmM95zpUA0l1S03+B6lKt6eGKboK4Qn9Xob+h01JHSQMfJLcUw000+aOMCzIAwX4uypf+Ol2x6zNm+fyYymQ5oyTPiqOpcrZQ0bfHlUKh4ji3oeEa+DAtfnWvJHkg6Zw01FIEYPbMv4edcbYyfPcWx9QfleCAA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QDEyTAJwAoEMM4FtYA6WMAFwFcAHAYjPIG0AGAXUVGoHtYBLc3lwB2HEAA9EARkkA2ACzEA7AGY5ygBzLJAVjkBORZIA0IAJ5SATJOIzmy5duaTm65jMcyAvp5Op02PEISAi4AN14hKD8ITFoIYTBiCNCuAGtE6MxcfCJiEPDIzIwEZK4AYxwBYRZWGtFuPiqRJHFEPVliC1U5Zj1tdR6LPpNzBAttbWIDLW0dRT0LCxlVb180GICcki4AMx2GAA0ATWIK6ioMCKj12PihRNL04iLsoOJd-Ypj05xzykvCjdiqUKk0anUWg1+IJmqAJGNFOopm4LHJ1Oo9OpbGoRogrG5iFo+m5nJp9MpViAXoFch9DiczhcrkVaJgMFwMMRqAAbSo7DkEZ5A160vb0n5-AHXfwlIQpUEw8Fseo8aHCUTwxGTQzqRS2bQyWQyGQWXFjCyGYiSZTjZQLbSKeZySnUrbvMVfE6hHDc3gQSpgADyHvI9Ao7s+5GOEM4qqaGrxiORJrRGKxzBxZjxkj0ek6iiW1p6ijkMj0LuFNO2Ie+3t9-vIQZDtBwEAgEfpMZAUPjLXhFqRehRqcx2OUZsWfU64zLWLk2j0ckUFf8IurkdrPr9AeDkdo9zETGVkLjMITCEki2sJtmdkdzC6egns2sC3Rsxk6kWA2dPiplbdOlPWIOtt0bXcGFoRl-jALsezPPtE0HYd0VHDNxyzMY7WsSREURDQf3GFcNjXDtgOgqVkBwXhuUgWgMAoDBTDg091UQhAFmsKxdXUZxZAdZhtAnRZmBsG0emUY0LGYFQvD-V03nyK4ADkuAALzU2i4gSJI5TSDIAMUsIVPUzSwFleVKkVNgWMaBC4UQE0zX6PNpn4+deMXOS1lXKsyPIAAtYghFM2jiBoWgAHccFgRtbLVWFWgQBwkR0FNP1zOR9GMTDrSxYhUKHLQljka0LGIrI-KAwLgtCxIIoo2Dj1jOy2Ic5L+itA1UQyxdsrNHMOiJXQi0UXp7AqzY3mqoKQo0sKIrmsziHILgoCgWj4t7dqUq69KMT69oBpNPNeiGNRZAMI1JtImbavm+q6FgHBQia9gT1axL4UvQ1CTUVwC0UfoxtNXKlhkK07XtQSdCy5d5MM0VI1muriHiSKhH3VHVvWzbmu7VivsQOQugKtRHUnBwFkUAaHSRBchl1Jxc0RcsEd8wCQxRh60a4DGw3IfyAq2+yktsPNHERS7lERJchNyyWxMxXjpMvL8bqqrn7uW9HMei2K3pVT7z0daxuu0CxXD0ZYstpqdVEZssXCB1ENc55HtbC3WoN+C5DY+hKTctc3Ld6G25GO+cyfO5RBIGIdyvZkjNY9pawv1gRIm0+5dJSJ4FKRhhueWjOrgs8orOqGz8fgtqkp+6xVA0GSLWBh9ad4pQF3kJYDXE9Q3emrW08SCiTIe7OHj0-PEfXIvPdH33-nHszy4VKvahrwmg7Nm9Q+t7oBqB5QrVkUqrG-EnJEHwuKCCnYgVObkeDoh--BWtaNv9lrA-Yh3CSHIaF27QrA5VGNIDorh3BdFmBoSQA8k6VXdvPN+Gx3jUDAJjVBmAP642-gTY2f8SYAJJMAy80gBpuAhrHdwMhZI9FcL+HyydkF31IJQMoqQrhJAgFpWAHCuGRFwV-EWdd4T-2trqJcJoobuDNBiRQSguhWD1AuSQ+hE7MKQUPD2-DOHcL0akegAjuE4xEVvQh7UGE2HNnHFQnF5ajAGIoxYNpDSOEXNIbQN8SDPQKFASeud9JCg5m8PxZcQSVyEIwZQm93o-22vXY0XE7BLDSdIT8NMwZ0KVu0QYl4uhyT-CFGI8AWgFzKQk0W8IAC0uEzSqCtHYSSGYsqOC-IJHxpAKA0CNr-Kxij5BuDRH1UqZ9hIWGIBMeQrhpKuA0P0LpSlAT+D6Yk+EZYIaXkcCTbK+gLYTi0MQJcMxXGqDLOorp1VjhrOqYgO0E4nBIk8voEskjipXJrAyJelEgS3LEYgC2J95iflcBmHiBZhLSGIBmIcaITS2ENEw-8oTb5Ri9FuBsTZIz-KJggXUE5rR5gvmNDQ4xLZ6ApIgqaaLvhj0KNRWiEBcXnj4sS2hjo9RdAGGAvEk5Og6F1AsW0aJvHUtIssqAqkHosvYuoxwnRujkpLPAihCsFxd2tnqPoxoMSaJRSwnRRdZU7V5QgOhkzXGTnUC5QS3kDXaLRcXWiJqkrzAGkMPMGhMqfjJVIz5qdUa9IDusywWTwFYkbhMLoJMQUGDFVomlc82Ej15hjV18J+iTB6CmIGksVBmtkC4KZCxrbyDtHqAN89U2l0iBmtoBYYWYgMLqewILw1SAmC47uNpeizEpciipQsF4SiZJEaVZl60cTGscmWFtBIlicNaI+sw-pDGSW4Fw0gq1sOwRgKd7rMItoKsMx0DoSZUsTbdLWe6n4v2ZSGu5F4LSUMdAVNMszLZX0HbPYdt6uAYMSrXPFBokTcTzY4XQuZQbgJcKJb1NrUkyQdPDK9Kd56GKuAep8mEgZ5gLDaC2CiMSSR3TVTDQi-QusfQC59Hb8WdSgaWa2LGhjX3FehthFGoDsM4VOh0xLJGYggdIdE8jfo0OY5s0t7G0NunCXWmjeL5WiRjSTC2KreKFukgoIlnEZJeVLF0vxkAp3wKjs4PoGJmB2AzDByw7hCQHXQilHQ3hvBAA */
   id: "FeederParams",
   initial: "setup",
   context: ({ input }) => ({
     api: input.api,
-    paramId: input.paramId,
-    // Wether to save, test and return
-    testAndReturn: false,
+
+    value: input.initial ?? {
+      id: self.crypto.randomUUID(),
+    },
 
     captureArgs: {
       side: "Left",
@@ -116,11 +108,6 @@ export default setup({
   states: {
     setup: {
       on: {
-        next: {
-          target: "loading",
-          guard: ({ context }) => !!context.nozzleId && !!context.feederId,
-        },
-
         set: {
           target: "setup",
           actions: assign({
@@ -131,39 +118,6 @@ export default setup({
       },
     },
 
-    loading: {
-      invoke: [
-        {
-          src: "getInitials",
-          input: ({ context }) => [context.api, context.feederId!],
-          onDone: {
-            actions: assign({ initial: ({ event }) => event.output }),
-          },
-        },
-        {
-          src: "feederAction",
-          input: ({ context }) => [context.api, context.feederId!, "Close"],
-        },
-        {
-          src: "nozzleAction",
-          input: ({ context }) => [context.api, context.nozzleId!, "SuckStop"],
-        },
-        {
-          src: "nozzleTo",
-          input: ({ context }) => [context.api, context.nozzleId!, "up"],
-        },
-        {
-          src: "getParams",
-          input: ({ context }) => [context.api, context.paramId],
-          onDone: {
-            target: "movingFeeder",
-            actions: assign({ params: ({ event }) => event.output }),
-            reenter: true,
-          },
-        },
-      ],
-    },
-
     movingFeeder: {
       invoke: {
         src: "headToFeeder",
@@ -171,8 +125,8 @@ export default setup({
         input: ({ context }) => [
           context.api,
           context.feederId!,
-          context.initial!.x + (context.params?.offsetX ?? 0),
-          context.initial!.y + (context.params?.offsetY ?? 0),
+          context.initial!.x + (context.value?.offsetX ?? 0),
+          context.initial!.y + (context.value?.offsetY ?? 0),
         ],
 
         onDone: "offsetXY",
@@ -188,8 +142,8 @@ export default setup({
               context.api,
               context.captureArgs,
               context.feederId!,
-              context.initial!.x + (context.params?.offsetX ?? 0),
-              context.initial!.y + (context.params?.offsetY ?? 0),
+              context.initial!.x + (context.value?.offsetX ?? 0),
+              context.initial!.y + (context.value?.offsetY ?? 0),
             ],
             onDone: {
               target: "validateOffset",
@@ -212,10 +166,10 @@ export default setup({
             "add.offsetXY": {
               target: "capturingFeeder",
               actions: assign({
-                params: ({ context, event }) => ({
-                  ...context.params!,
-                  offsetX: context.params!.offsetX + (event.offsetX ?? 0),
-                  offsetY: context.params!.offsetY + (event.offsetY ?? 0),
+                value: ({ context, event }) => ({
+                  ...context.value!,
+                  offsetX: context.value!.offsetX + (event.offsetX ?? 0),
+                  offsetY: context.value!.offsetY + (event.offsetY ?? 0),
                 }),
               }),
             },
@@ -245,8 +199,8 @@ export default setup({
         input: ({ context }) => [
           context.api,
           context.nozzleId!,
-          context.initial!.x + (context.params?.offsetX ?? 0),
-          context.initial!.y + (context.params?.offsetY ?? 0),
+          context.initial!.x + (context.value?.offsetX ?? 0),
+          context.initial!.y + (context.value?.offsetY ?? 0),
         ],
 
         onDone: "offsetZ",
@@ -310,7 +264,7 @@ export default setup({
                 input: ({ context }) => [
                   context.api,
                   context.nozzleId!,
-                  context.initial!.z + (context.params?.offsetZ ?? 0),
+                  context.initial!.z + (context.value?.offsetZ ?? 0),
                 ],
               },
             },
@@ -422,7 +376,7 @@ export default setup({
         },
         {
           src: "saveParams",
-          input: ({ context }) => [context.api, context.params!],
+          input: ({ context }) => [context.api, context.value!],
           onDone: "saved",
         },
       ],

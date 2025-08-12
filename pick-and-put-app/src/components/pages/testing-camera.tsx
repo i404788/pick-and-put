@@ -1,7 +1,7 @@
 "use client";
 import { Button, Card, Checkbox, Radio } from "antd";
 import { useEffect, useState } from "react";
-import { CrossedImage } from "@/app/feeder-params/[paramId]/configure/page";
+import { CrossedImage } from "@/app/components/[compid]/pickup-params/page";
 import type { CameraSide, CaptureArgs } from "@/bindings";
 import { type Api, getWebP, unwrap } from "@/lib/api";
 

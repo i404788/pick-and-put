@@ -1,3 +1,5 @@
+use std::fs;
+
 use axum::routing::post;
 use log::*;
 use pick_and_put_proxy::{
@@ -42,6 +44,8 @@ async fn main() {
 
   info!("Cleaning images");
   pick_and_put_proxy::clean_temp_images().unwrap();
+
+  fs::create_dir_all("uploads/images/").unwrap();
 
   // Create service and handle
   let (qubit_service, qubit_handle) = get_router().to_service(RouteCtx {});
