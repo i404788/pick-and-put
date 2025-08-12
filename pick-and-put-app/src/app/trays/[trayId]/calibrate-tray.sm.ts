@@ -1,5 +1,5 @@
 import { assign, setup } from "xstate";
-import type { Align, CaptureArgs, ImageRef, PnpError, Tray } from "@/bindings";
+import type { Align, CaptureArgs, ImageEntry, PnpError, Tray } from "@/bindings";
 import { type Api, unwrap } from "@/lib/api";
 import { assignPartial } from "@/lib/partial-assign";
 import { makeActors } from "@/lib/state-machines/make-actors";
@@ -29,7 +29,7 @@ export default setup({
       saved: boolean;
       error?: PnpError;
       trayId?: string;
-      imageRef?: ImageRef;
+      imageRef?: ImageEntry;
       cArgs: CaptureArgs;
       assignTo?: "empty" | "filled";
 
@@ -53,23 +53,23 @@ export default setup({
 
   actors: makeActors({
     async save(api: Api, tray: Tray) {
-      return api.db_tray_put.mutate(tray).then(unwrap);
+      return api.db.trays.put.mutate(tray).then(unwrap);
     },
     async load(api: Api, trayId?: string) {
-      return trayId ? api.db_tray_get.query(trayId).then(unwrap) : null;
+      return trayId ? api.db.trays.get.query(trayId).then(unwrap) : null;
     },
     async headMoveTo(api: Api, x: number, y: number, align: Align = "CamLeft") {
-      await api.head_move_to_wait.mutate({ align, x, y }).then(unwrap);
+      await api.head.moveToWait.mutate({ align, x, y }).then(unwrap);
     },
     async captureLeftCam(api: Api, cArgs: CaptureArgs) {
-      return api.camera_capture.query("Left", cArgs).then(unwrap);
+      return api.camera.capture.query("Left", cArgs).then(unwrap);
     },
     async captureNozzle(api: Api, nozzle: number, cArgs: CaptureArgs) {
-      return api.camera_capture_nozzle.query(nozzle, "Back", cArgs).then(unwrap);
+      return api.camera.captureNozzle.query(nozzle, "Back", cArgs).then(unwrap);
     },
 
     async nozzleMoveTo(api: Api, id: number, position: number) {
-      return api.nozzle_move_to.mutate({ id, position }).then(unwrap);
+      return api.nozzle.moveTo.mutate({ id, position }).then(unwrap);
     },
     async pickUp(
       api: Api,
@@ -79,22 +79,32 @@ export default setup({
       startX: number,
       startY: number,
     ) {
-      return api.pickup.mutate(nozzleId, { Tray: { trayId, slotNr, startX, startY } });
+      return api.pickup
+        .mutate(nozzleId, { from: "Tray", slotNr, trayId, startX, startY })
+        .then(unwrap);
     },
 
-    async placeDown(api: Api, nozzleId: number, x, y, z: number) {
-      return api.placedown.mutate(nozzleId, { PlaceNoOffsets: { x, y, z } });
+    async placeDown(api: Api, nozzleId: number, x: number, y: number, z: number) {
+      return api.placedown
+        .mutate(nozzleId, {
+          to: "Place",
+          rotation: 0,
+          x,
+          y,
+          z,
+        })
+        .then(unwrap);
     },
 
     async wasteNozzle(api: Api, nozzleId: number) {
-      return api.placedown.mutate(nozzleId, "Waste").then(unwrap);
+      return api.placedown.mutate(nozzleId, { to: "Waste" }).then(unwrap);
     },
     async dropNozzle(api: Api, nozzleId: number) {
-      return api.nozzle_action.mutate(nozzleId, "Blow").then(unwrap);
+      return api.nozzle.action.mutate(nozzleId, "Blow").then(unwrap);
     },
 
     async nozzlesHome(api: Api) {
-      await api.nozzles_reset.mutate();
+      await api.nozzle.reset.mutate();
     },
   }),
 }).createMachine({

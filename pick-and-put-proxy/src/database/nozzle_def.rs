@@ -1,4 +1,6 @@
-use crate::{database::DatabaseEntry, images::ImageRef};
+use std::iter;
+
+use crate::database::DatabaseEntry;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -6,7 +8,7 @@ use crate::{database::DatabaseEntry, images::ImageRef};
 pub struct NozzleDef {
   pub id: uuid::Uuid,
   pub name: String,
-  pub image: ImageRef,
+  pub image: uuid::Uuid,
 }
 
 impl DatabaseEntry for NozzleDef {
@@ -20,8 +22,8 @@ impl DatabaseEntry for NozzleDef {
     self.id = id;
   }
 
-  fn image_refs(&mut self) -> Vec<&mut ImageRef> {
-    vec![&mut self.image]
+  fn image_ids(&self) -> impl Iterator<Item = &uuid::Uuid> {
+    iter::once(&self.image)
   }
 }
 

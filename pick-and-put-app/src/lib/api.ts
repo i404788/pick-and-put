@@ -1,7 +1,7 @@
 "use client";
 import { build_client, ws } from "@qubit-rs/client";
 import { useContext, useEffect, useMemo, useState } from "react";
-import type { QubitServer as Api, ImageRef, PnpError } from "@/bindings";
+import type { QubitServer as Api, ImageEntry, PnpError } from "@/bindings";
 import { ApiContext } from "@/components/layouts/context-provider";
 
 export type { QubitServer as Api } from "@/bindings";
@@ -27,13 +27,15 @@ export function useApiContext(): Api {
   return useContext(ApiContext);
 }
 
-export async function getWebP(api: Api, image: ImageRef): Promise<Blob> {
-  const resp = unwrap(await api.image_get_webp.query(image));
-  const bytes = Uint8Array.from(resp.data); // Ensure the data is in the correct format
+export async function getWebP(api: Api, image: ImageEntry | string): Promise<Blob> {
+  const id = typeof image === "string" ? image : image.id;
+  const resp = unwrap(await api.db.images.getWebP.query(id));
+
+  const bytes = Uint8Array.from(resp); // Ensure the data is in the correct format
   return new Blob([bytes], { type: "image/webp" });
 }
 
-export function useWebP(image: ImageRef | undefined): { src?: string; blob?: Blob } {
+export function useWebP(image: ImageEntry | undefined | string): { src?: string; blob?: Blob } {
   const api = useContext(ApiContext);
   const [blob, $blob] = useState<Blob>();
   const src = useMemo(() => (blob ? URL.createObjectURL(blob) : undefined), [blob]);

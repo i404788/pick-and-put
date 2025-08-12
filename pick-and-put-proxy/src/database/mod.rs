@@ -1,5 +1,3 @@
-use crate::images::{ImageRef, image_persist, image_remove};
-
 pub(crate) mod components;
 pub(crate) mod feeder_params;
 pub(crate) mod image_entry;
@@ -21,8 +19,8 @@ pub trait DatabaseEntry: serde::de::DeserializeOwned + serde::Serialize {
   #[allow(unused)]
   fn set_id(&mut self, id: uuid::Uuid);
 
-  fn image_refs(&mut self) -> Vec<&mut ImageRef> {
-    vec![]
+  fn image_ids(&self) -> impl Iterator<Item = &uuid::Uuid> {
+    [].iter()
   }
 }
 
@@ -41,6 +39,11 @@ pub trait DatabaseEntryDb: DatabaseEntry {
     crate::keyspace::serialize(&value)
   }
 
+  fn and_put(self) -> crate::Result<Self> {
+    self.db_put()?;
+    Ok(self)
+  }
+
   fn db_get(id: &uuid::Uuid) -> crate::Result<Self> {
     Self::db_get_maybe(id)?.ok_or(crate::PnpError::KeyNotFound {
       partition: Self::PARTITION,
@@ -56,22 +59,33 @@ pub trait DatabaseEntryDb: DatabaseEntry {
     Ok(Some(Self::from_fjall(data)?))
   }
 
-  fn db_put(&mut self) -> crate::Result<()> {
+  fn db_mod<F>(id: &uuid::Uuid, f: F) -> crate::Result<Self>
+  where
+    F: FnOnce(&mut Self),
+    Self: Sized,
+  {
+    let mut entry = Self::db_get(id)?;
+    f(&mut entry);
+    entry.db_put()?;
+    Ok(entry)
+  }
+
+  fn db_put(&self) -> crate::Result<()> {
     let id = self.get_id().to_string();
-    let mut new_images = self.image_refs();
-    for image_ref in new_images.iter_mut() {
-      image_persist(image_ref)?;
+    let new_images = self.image_ids();
+    for id in new_images {
+      ImageEntry::mark_permanent(id)?;
     }
 
     // TODO: Maybe a prettier way of handling this?
     if let Some(old) = Self::db().get(&id)? {
-      let mut old = Self::from_fjall(old)?;
-      for image_ref in old.image_refs() {
-        if new_images.iter().any(|new| new.id == image_ref.id) {
+      let old = Self::from_fjall(old)?;
+      for image_id in old.image_ids() {
+        if self.image_ids().any(|new| new == image_id) {
           continue; // Skip if the image is still referenced
         }
 
-        image_remove(image_ref)?;
+        ImageEntry::mark_temp(image_id)?;
       }
     }
 
@@ -86,9 +100,9 @@ pub trait DatabaseEntryDb: DatabaseEntry {
       Err(e) => {
         log::error!("Failed to remove images of {id}: {e}");
       }
-      Ok(ref mut entry) => {
-        for image_ref in entry.image_refs() {
-          image_remove(image_ref)?;
+      Ok(ref entry) => {
+        for id in entry.image_ids() {
+          ImageEntry::mark_temp(id)?;
         }
       }
     };

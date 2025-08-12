@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
 use nalgebra::Matrix3;
+use pick_and_put_lib::computer_vision::AngledRect;
 
-use crate::database::ProgramDef;
+use crate::{database::ProgramDef, nozzle::NozzleScanResult};
 
 use super::ActiveProgramStep;
 
@@ -33,7 +34,7 @@ pub struct ActiveProgram {
 
   /// The offsets matrix for each nozzle that was scanned.
   #[serde(skip)]
-  pub matrix_nozzles: BTreeMap<u8, Matrix3<f32>>,
+  pub matrix_nozzles: BTreeMap<u8, NozzleScanResult>,
 
   /// The offsets matrix that has been calculated for the current board.
   #[serde(skip)]

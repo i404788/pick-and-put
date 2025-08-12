@@ -104,13 +104,15 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
     sleep(Duration::from_millis(50)).await;
   }
 
-  head::move_and_wait(&head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
-
   nozzle::rotate(&nozzle::NozzleRotate::new(nzid, rotation)).await?;
+  head::move_and_wait(&head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
 
   nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, z)).await?;
   nozzle::action(nzid, &nozzle::NozzleAction::SuckStart).await?;
+  sleep(Duration::from_millis(50)).await;
+
   nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;
+  nozzle::rotate(&nozzle::NozzleRotate::new(nzid, 0.0)).await?;
 
   if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
     feeder::feeder_action(feeder_id, feeder::FeederAction::Close).await?;

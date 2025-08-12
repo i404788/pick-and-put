@@ -7,16 +7,16 @@ use pick_and_put_proxy::{
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
-const RECV_PORTS: [u16; 13] = [
+const RECV_PORTS: [u16; 9] = [
   8031, // Head interface
   8032, // X/Y motion control
   8033, // Feeder Front (1-33)
   8034, // Feeder Back (34-66)
   8035, // Track control
-  8040, 8140, // Left camera
-  8041, 8141, // Right camera
-  8042, 8142, // Front IC camera
-  8043, 8143, // Back IC camera
+  8040, // 8140, // Left camera
+  8041, // 8141, // Right camera
+  8042, // 8142, // Front IC camera
+  8043, // 8143, // Back IC camera
 ];
 
 #[tokio::main]
@@ -41,8 +41,7 @@ async fn main() {
   pick_and_put_proxy::head_initialize(false).await.unwrap();
 
   info!("Cleaning images");
-  pick_and_put_proxy::image_clean_temp().unwrap();
-  pick_and_put_proxy::image_migrate().unwrap();
+  pick_and_put_proxy::clean_temp_images().unwrap();
 
   // Create service and handle
   let (qubit_service, qubit_handle) = get_router().to_service(RouteCtx {});

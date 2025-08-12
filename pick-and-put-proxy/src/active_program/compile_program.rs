@@ -2,10 +2,11 @@ use std::collections::BTreeMap;
 
 use super::ActiveProgramStep;
 use crate::{
-  PnpError,
+  CameraSide, PnpError,
   active_program::ActiveProgram,
-  database::{Component, DatabaseEntryDb, FeederParams, NozzleDef, ProgramDef},
-  pickplace::PlacedownTo,
+  database::{
+    Component, DatabaseEntryDb, FeederParams, NozzleDef, ProgramDef, ProgramDefComponent,
+  },
   position::Position,
 };
 
@@ -79,7 +80,7 @@ impl TrayMemory {
 
 struct NozzleMemory {
   definitions: BTreeMap<u8, NozzleDef>,
-  occupied: BTreeMap<u8, PlacedownTo>,
+  occupied: BTreeMap<u8, ProgramDefComponent>,
 }
 
 impl NozzleMemory {
@@ -125,7 +126,7 @@ impl NozzleMemory {
   pub fn next(
     &mut self,
     allowed: Option<&[uuid::Uuid]>,
-    placedown: PlacedownTo,
+    comp: ProgramDefComponent,
   ) -> crate::Result<u8> {
     let Some(nozzle_id) = self.next_dry(allowed) else {
       return Err(PnpError::MissingNozzle {
@@ -133,23 +134,27 @@ impl NozzleMemory {
       });
     };
 
-    self.occupied.insert(nozzle_id, placedown);
+    self.occupied.insert(nozzle_id, comp);
     Ok(nozzle_id)
   }
 
-  pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveProgramStep>) {
+  pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveProgramStep>, side: CameraSide) {
     for nozzle_id in self.occupied.keys() {
       steps.push(ActiveProgramStep::ScanNozzle {
         nozzle_id: *nozzle_id,
         capture_args: Default::default(),
+        side,
       });
     }
 
     for (nozzle_id, placedown) in self.occupied.iter() {
-      steps.push(ActiveProgramStep::PlaceDown(crate::pickplace::PlaceDown {
+      steps.push(ActiveProgramStep::PlaceDown {
         nozzle_id: *nozzle_id,
-        to: placedown.clone(),
-      }));
+        pcb_x: placedown.x,
+        pcb_y: placedown.y,
+        rotation: placedown.rotation,
+        z: None,
+      });
     }
 
     self.occupied.clear();
@@ -163,6 +168,9 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
   let mut nozzle_mem = NozzleMemory::new(args.nozzles)?;
 
   let mut steps: Vec<ActiveProgramStep> = Vec::new();
+
+  // The best scan camera where the head is closest to after last pickup.
+  let mut best_scan_cam = CameraSide::Front;
 
   for p_component in program.components.iter() {
     let component = Component::db_get(&p_component.id)?;
@@ -201,28 +209,20 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
     }
 
     if nozzle_mem.next_dry(nozzles_allowed).is_none() {
-      nozzle_mem.placedown_nozzles(&mut steps);
+      nozzle_mem.placedown_nozzles(&mut steps, best_scan_cam);
     }
-
-    let (x, y) = Position::OnPcb {
-      pcb_width: program.board_size.0,
-      pcb_height: program.board_size.1,
-      x: p_component.x,
-      y: p_component.y,
-    }
-    .into_xy()?;
-
-    let place_down = PlacedownTo::Place {
-      x,
-      y,
-      z: None,
-      rotation: p_component.rotation,
-    };
 
     steps.push(ActiveProgramStep::PickUp(crate::pickplace::Pickup {
-      nozzle_id: nozzle_mem.next(nozzles_allowed, place_down)?,
+      nozzle_id: nozzle_mem.next(nozzles_allowed, p_component.clone())?,
       from: found_in.pickup_from(&mut tray_mem),
     }));
+
+    best_scan_cam = match found_in {
+      CompileProgramComponentIn::Feeder { feeder_id, .. } if *feeder_id > 30 => CameraSide::Back,
+      CompileProgramComponentIn::Feeder { .. } => CameraSide::Front,
+      CompileProgramComponentIn::Tray { .. } => CameraSide::Back,
+      _ => unreachable!("Ignore component should not be used for pickup"),
+    };
   }
 
   Ok(ActiveProgram {

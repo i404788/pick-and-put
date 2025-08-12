@@ -31,18 +31,12 @@ pub fn get_matrix(expected: &[Vector2<f32>], received: &[Vector2<f32>]) -> Matri
 
   let svd = h.svd(true, true);
 
-  println!("SVD: {:#?}", svd.v_t);
   let u = svd.u.unwrap().transpose();
   let v = svd.v_t.unwrap().transpose();
   let r = v * u;
-  println!("Rotation matrix: {}", r.determinant());
 
   // ## Finding the translation t
   let t = centeroid_b - r * centeroid_a;
-
-  println!("Rotation matrix: {r}");
-  println!("Rotation matrix: {}", r.to_homogeneous());
-  println!("Translation vector: {t}");
 
   Matrix3::new(
     r.m11, r.m12, t.x, //
@@ -79,7 +73,6 @@ mod tests {
     ];
 
     let matrix = get_matrix(&EXPECTED, &found);
-    println!("Matrix: {matrix}");
 
     let degrees = matrix.m21.atan2(matrix.m11).to_degrees();
     assert_eq!(degrees, 90.0, "Rotation should be 90 degrees");

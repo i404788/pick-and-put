@@ -6,7 +6,11 @@ mod px_conversion;
 
 pub use camera_routes::router;
 
-use std::{sync::Arc, time::Duration};
+use std::{
+  io::{Read, Write},
+  sync::Arc,
+  time::Duration,
+};
 
 use log::{debug, error};
 use tokio::time::{sleep, timeout};
@@ -88,21 +92,23 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
   );
 
   let udp_cmd = get_udp_socket(port_cmd); // Mostly for sending
-  let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
+  // let udp_data = get_udp_socket(port_cmd + 100); // Mostly for data
 
   let args = *args;
-  const TIME: Duration = Duration::from_millis(300);
+  const TIME: Duration = Duration::from_millis(500);
   tokio::task::spawn(async move {
     let mut tries = 0;
     while tries <= 3 {
       tries += 1;
 
-      udp_data.drain();
       udp_cmd.drain();
 
-      let resp = timeout(TIME, __capture(side, &args, udp_cmd, udp_data, &udp_addr)).await;
+      let resp = timeout(
+        TIME,
+        __capture(side, &args, udp_cmd, port_cmd + 100, &udp_addr),
+      )
+      .await;
 
-      udp_data.drain();
       udp_cmd.drain();
 
       match resp {
@@ -112,7 +118,7 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
           log::error!("Camera {side:?} errored: {e}");
           log::info!("Resetting camera");
           udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
-          sleep(Duration::from_millis(300)).await;
+          sleep(Duration::from_millis(500)).await;
 
           if tries >= 3 {
             return Err(e);
@@ -123,7 +129,7 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
         Err(_) => {
           log::error!("Camera {side:?} timed out. Retrying ({tries}/3)");
           udp_cmd.send_recv(&udp_addr, &get_reset_cmd(seq())).await?;
-          sleep(Duration::from_millis(300)).await;
+          sleep(Duration::from_millis(500)).await;
           continue;
         }
       }
@@ -142,7 +148,7 @@ async fn __capture(
   side: CameraSide,
   args: &CaptureArgs,
   udp_cmd: &Arc<SimpleUdp>,
-  udp_data: &Arc<SimpleUdp>,
+  udp_data_port: u16,
   udp_addr: &str,
 ) -> crate::Result<CapturedImage> {
   let image_size = match side {
@@ -150,13 +156,21 @@ async fn __capture(
     CameraSide::Front | CameraSide::Back => 960usize,
   };
 
+  let mut socket = socket2::Socket::from(
+    std::net::UdpSocket::bind(format!("192.168.1.100:{udp_data_port}")).unwrap(),
+  );
+
+  socket.set_recv_buffer_size(1024 * 1024).unwrap();
+  // socket.set_nonblocking(true).unwrap();
+  socket.flush().unwrap();
+
   ensure!(
     ARG,
     args.brightness().abs() <= 1.0,
     "Brightness must be between 0 and 1"
   );
 
-  let mut image_raw: Box<[[u8; 960]; 960]> = Box::new([[0u8; 960]; 960]);
+  let mut image_raw = Box::new([[0u8; 960]; 960]);
 
   let capture_command = get_capture_cmd(seq(), side, args, image_size);
   debug!("Sending to {udp_addr}");
@@ -168,7 +182,7 @@ async fn __capture(
   loop {
     let mut buff_data = [0u8; 960 + 4]; // max size of image + 4 bytes for header
 
-    let size = udp_data.recv_buff_no_timeout(&mut buff_data).await?;
+    let size = socket.read(&mut buff_data).unwrap();
     let buff = &buff_data[..size];
 
     if size == image_size + 4 {

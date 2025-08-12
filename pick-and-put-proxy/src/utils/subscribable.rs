@@ -21,23 +21,23 @@ impl<T: Clone> Notifier<T> {
 
   pub async fn send(&self, item: &T) {
     let mut subs = self.subs.lock().await;
-    let mut to_remove: Vec<usize> = Vec::new();
-
     for (i, sub) in subs.iter().enumerate() {
       if sub.is_closed() {
-        to_remove.push(i);
         continue;
       }
 
       if let Err(e) = sub.try_send(item.clone()) {
         log::warn!("Failed to send item to subscriber {i}: {e}");
-        to_remove.push(i);
       }
     }
 
-    for i in to_remove.iter() {
-      subs.remove(*i);
-    }
+    subs.retain(|f| !f.is_closed() && f.capacity() > 0);
+  }
+}
+
+impl<T: Clone + std::marker::Send + std::marker::Sync> Notifier<T> {
+  pub fn send_and_forget(&'static self, item: T) {
+    tokio::spawn(async move { self.send(&item).await });
   }
 }
 

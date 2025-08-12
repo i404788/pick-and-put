@@ -1,5 +1,5 @@
 import { assign, setup, stateIn } from "xstate";
-import type { CaptureArgs, FeederAction, FeederParams, ImageRef, NozzleAction } from "@/bindings";
+import type { CaptureArgs, FeederAction, FeederParams, ImageEntry, NozzleAction } from "@/bindings";
 import { type Api, unwrap } from "@/lib/api";
 import { makeActors } from "@/lib/state-machines/make-actors";
 
@@ -21,7 +21,7 @@ export default setup({
       nozzleId?: number;
       feederId?: number;
       initial?: { x: number; y: number; z: number };
-      imageRef?: ImageRef;
+      imageRef?: ImageEntry;
     },
   },
   actions: {
@@ -44,7 +44,7 @@ export default setup({
     },
 
     async getInitials(api: Api, feeder: number) {
-      const [x, y] = await api.position_of.query({ Feeder: feeder }).then(unwrap);
+      const [x, y] = await api.positionOf.query({ Feeder: feeder }).then(unwrap);
       return { x, y, z: 0 };
     },
 
@@ -379,7 +379,7 @@ export default setup({
             idle: {
               invoke: {
                 src: "nozzleAction",
-                input: ({ context }) => [context.api, context.feederId!, "SuckStop"],
+                input: ({ context }) => [context.api, context.nozzleId!, "SuckStop"],
               },
               on: {
                 "sucking.toggle": {
@@ -391,7 +391,7 @@ export default setup({
             suck: {
               invoke: {
                 src: "nozzleAction",
-                input: ({ context }) => [context.api, context.feederId!, "SuckStart"],
+                input: ({ context }) => [context.api, context.nozzleId!, "SuckStart"],
               },
               on: {
                 "sucking.toggle": "idle",

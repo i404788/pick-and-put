@@ -16,7 +16,7 @@ import useModal from "antd/es/modal/useModal";
 import { use, useState } from "react";
 import { indexBy, uniqueBy } from "remeda";
 import type { CompileProgramComponentIn, ProgramDefComponent } from "@/bindings";
-import { ImageRefImage } from "@/components/image-ref-image";
+import { ImageEntryComp } from "@/components/image-ref-image";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap, useApiContext } from "@/lib/api";
 import { NOZZLE_AMOUNT, repeat } from "@/lib/nozzles";
@@ -115,7 +115,17 @@ export function ActiveProgramCompile({ $, send }: ActiveProgramProps) {
               { label: "Boards requested", children: $.context.amount! },
             ]}
           />
-          <div className="flex justify-end mt-2">
+          <div className="flex justify-end mt-2 gap-2">
+            {$.can({ type: "ignore.unassigned" }) && (
+              <Button
+                onClick={() => send({ type: "ignore.unassigned" })}
+                variant="text"
+                color="red"
+              >
+                Ignore unassigned
+              </Button>
+            )}
+
             <Button
               type="primary"
               disabled={!$.can({ type: "compile" })}
@@ -200,19 +210,6 @@ function AssignedComponents(props: {
       <Table
         size="small"
         rowKey="id"
-        footer={() => (
-          <div>
-            <Button
-              size="small"
-              disabled={!$.can({ type: "ignore.unassigned" })}
-              onClick={() => send({ type: "ignore.unassigned" })}
-              variant="filled"
-              color="red"
-            >
-              Ignore unassigned
-            </Button>
-          </div>
-        )}
         dataSource={uniqueBy(placing ?? [], (c) => c.id).map((requested) => ({
           ...requested,
           def: componentDefs[requested.id],
@@ -310,8 +307,8 @@ function AssignedNozzles(props: {
           <div key={nozzle.nr} className="flex flex-col items-center gap-1">
             {nozzle.def ? (
               <Avatar
-                key={nozzle.def.image.id}
-                src={<ImageRefImage ref={nozzle.def.image} className="w-16 h-16 object-cover" />}
+                key={nozzle.def.image}
+                src={<ImageEntryComp id={nozzle.def.image} className="w-16 h-16 object-cover" />}
               />
             ) : (
               <Avatar icon={<CloseOutlined />} className="bg-red-300!" />
@@ -355,7 +352,7 @@ function AssignedNozzles(props: {
   //         dataIndex: ["def", "image"],
   //         render: (img, nozzle) => (
   //           <div className="flex gap-2 items-center">
-  //             <Avatar src={<ImageRefImage ref={img} className="w-16 h-16 object-cover" />} />
+  //             <Avatar src={<ImageEntryImage ref={img} className="w-16 h-16 object-cover" />} />
   //             {nozzle.def?.name}
   //           </div>
   //         ),

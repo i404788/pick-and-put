@@ -1,4 +1,4 @@
-use crate::{database::DatabaseEntry, images::ImageRef, make_db_routes};
+use crate::{database::DatabaseEntry, make_db_routes};
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -15,8 +15,8 @@ pub struct Tray {
   pub slot_count_x: u32,
   pub slot_count_y: u32,
 
-  pub slot_empty_image: Option<ImageRef>,
-  pub slot_filled_image: Option<ImageRef>,
+  pub slot_empty_image: Option<uuid::Uuid>,
+  pub slot_filled_image: Option<uuid::Uuid>,
 
   pub last_used_x: f32,
   pub last_used_y: f32,
@@ -35,15 +35,11 @@ impl DatabaseEntry for Tray {
     self.id = id;
   }
 
-  fn image_refs(&mut self) -> Vec<&mut ImageRef> {
-    let mut refs = Vec::new();
-    if let Some(ref mut image) = self.slot_empty_image {
-      refs.push(image);
-    }
-    if let Some(ref mut image) = self.slot_filled_image {
-      refs.push(image);
-    }
-    refs
+  fn image_ids(&self) -> impl Iterator<Item = &uuid::Uuid> {
+    self
+      .slot_empty_image
+      .iter()
+      .chain(self.slot_filled_image.iter())
   }
 }
 

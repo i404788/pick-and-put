@@ -23,7 +23,7 @@ export default function ComponentCaptureImage() {
     run: getFeederXY,
     running: gettingFeederXY,
     result: feederXY,
-  } = useFn((id: number) => api.position_of.query({ Feeder: id }).then(unwrap));
+  } = useFn((id: number) => api.positionOf.query({ Feeder: id }).then(unwrap));
 
   const {
     run: capture,
@@ -49,7 +49,7 @@ export default function ComponentCaptureImage() {
   const { running: submitting, run: submit } = useFn(async () => {
     if (!imageRef) throw new Error("No image captured");
     const comp = await api.db.components.get.query(compid).then(unwrap);
-    await api.db.components.put.mutate({ ...comp, image: imageRef }).then(unwrap);
+    await api.db.components.put.mutate({ ...comp, image: imageRef.id }).then(unwrap);
 
     router.push(`/components/${compid}`);
   });

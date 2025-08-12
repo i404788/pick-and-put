@@ -8,7 +8,7 @@ const NOZZLE_OFFSET: f32 = 21.0;
 
 /// Lets say you want to set the nozzle to x
 /// This function returns the x when nozzle applied to it
-pub fn nozzle_offset_x(x: f32, nozzle_id: u8) -> crate::Result<f32> {
+pub fn nozzle_offset_xy(x: f32, y: f32, nozzle_id: u8) -> crate::Result<(f32, f32)> {
   ensure!(ARG, (1..=8).contains(&nozzle_id), "Nozzle ID must be 1-8");
 
   let offset = match nozzle_id {
@@ -19,7 +19,7 @@ pub fn nozzle_offset_x(x: f32, nozzle_id: u8) -> crate::Result<f32> {
 
   dbg!(x + offset);
 
-  Ok(x + offset - (NOZZLE_OFFSET / 2.0))
+  Ok((x + offset - (NOZZLE_OFFSET / 2.0), y + 0.5))
 }
 
 // The align offsets for the cameras as seen from the head center

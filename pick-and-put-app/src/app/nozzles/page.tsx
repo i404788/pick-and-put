@@ -19,6 +19,7 @@ function NozzleItem(props: { nozzleId: string; msg: MessageInstance; api: Api })
 
   actions.push(
     <Dropdown menu={{ items }}>
+      {/** biome-ignore lint/a11y/useValidAnchor: No we don't */}
       <a className="flex content-center gap-2" href="#">
         Actions
         <EllipsisOutlined className="mt-1" />

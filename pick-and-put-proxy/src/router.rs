@@ -1,6 +1,5 @@
 pub use crate::camera::{CameraSide, px_to_mm};
 pub use crate::head::initialize as head_initialize;
-pub use crate::images::{image_clean_temp, image_migrate};
 pub use crate::nozzle::initialize as nozzle_initialize;
 
 #[qubit::ts]
@@ -18,8 +17,8 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     .nest("feeder", crate::feeder::router())
     //
     // Routes we want in root.
-    .handler(crate::position::routes::position_of)
-    .handler(crate::images::routes::image_get_webp)
+    .handler(crate::position::routes::positionOf)
+    .handler(crate::active_program_logs::subActiveProgramLogs)
     .handler(crate::pickplace::routes::pickup)
     .handler(crate::pickplace::routes::placedown)
 }

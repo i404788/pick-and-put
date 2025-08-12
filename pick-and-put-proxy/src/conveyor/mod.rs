@@ -81,13 +81,13 @@ pub async fn conveyor_action(cmd: &ConveyorAction) -> crate::Result<ConveyorStat
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct ConveyorMoveArgs {
   pub speed: Option<f32>,
-  pub board_size: u16,
+  pub board_size: i16,
   pub board_steps: Option<f32>,
   pub acceleration: Option<f32>,
 }
 
 impl ConveyorMoveArgs {
-  pub fn new(mm: u16) -> Self {
+  pub fn new(mm: i16) -> Self {
     Self {
       board_size: mm,
       speed: Some(500.0),
@@ -95,7 +95,7 @@ impl ConveyorMoveArgs {
       board_steps: None,
     }
   }
-  pub fn new_step(mm: u16, steps: f32) -> Self {
+  pub fn new_step(mm: i16, steps: f32) -> Self {
     Self {
       board_size: mm,
       speed: Some(500.0),

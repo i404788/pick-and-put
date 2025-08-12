@@ -1,21 +1,62 @@
 "use client";
-import { Button, Descriptions } from "antd";
+import { Button, Descriptions, Table } from "antd";
 import Card from "antd/es/card/Card";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import type { ImageRef } from "@/bindings";
+import { unique } from "remeda";
+import type { Align, ImageEntry, ProgramDef } from "@/bindings";
 import { CameraSidebar } from "@/components/camera-sidebar";
 import { unwrap, useApiContext, useWebP } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { ProgramTable } from "../upload/page";
 
 export default function ProgramsPage() {
   const id = useParams().programDefId!.toString();
   const api = useApiContext();
-  const [image, $image] = useState<ImageRef>();
+  const [image, $image] = useState<ImageEntry>();
   const { data: programDef } = useApi(api.db.programDefs.get, id);
+  const { data: components } = useApi(async (program?: ProgramDef) => {
+    if (!program) return undefined;
 
+    const components = await Promise.all(
+      unique(program.components.map((c) => c.id)).map((id) =>
+        api.db.components.get.query(id).then(unwrap),
+      ),
+    );
+
+    return Object.fromEntries(components.map((comp) => [comp.id, comp]));
+  }, programDef);
+
+  async function movePoint(x: number, y: number) {
+    const position = await api.positionOf
+      .query({
+        OnPcb: {
+          x,
+          y,
+          pcb_width: programDef?.boardSize[0] ?? 0,
+          pcb_height: programDef?.boardSize[1] ?? 0,
+        },
+      })
+      .then(unwrap);
+
+    await api.head.moveToWait
+      .mutate({
+        align: { Nozzle: 1 },
+        x: position[0],
+        y: position[1],
+      })
+      .then(unwrap);
+
+    await api.nozzle.moveTo
+      .mutate({
+        id: 1,
+        position: 150,
+        speed: 50,
+      })
+      .then(unwrap);
+  }
   async function moveCapture(x: number, y: number) {
-    const position = await api.position_of
+    const position = await api.positionOf
       .query({
         OnPcb: {
           x,
@@ -97,6 +138,19 @@ export default function ProgramsPage() {
           ]}
         />
       </Card>
+
+      <div className="col-span-2">
+        {components && (
+          <ProgramTable
+            program={programDef}
+            isNew={() => false}
+            getComponent={(id) => components[id]}
+            onCoordsClick={async (x, y, rot) => {
+              await movePoint(x, y);
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

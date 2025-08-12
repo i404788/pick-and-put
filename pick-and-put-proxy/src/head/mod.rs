@@ -46,7 +46,8 @@ macro_rules! send_forget {
 }
 
 pub async fn wait_until(x: f32, y: f32, align: Align) -> crate::Result<()> {
-  let x = get_aligned_x(x, &align)?;
+  let started = tokio::time::Instant::now();
+  let (x, y) = get_aligned_xy(x, y, &align)?;
   loop {
     sleep(Duration::from_millis(100)).await;
     let pos = get_position().await?;
@@ -62,6 +63,13 @@ pub async fn wait_until(x: f32, y: f32, align: Align) -> crate::Result<()> {
       sleep(Duration::from_millis(100)).await;
       return Ok(());
     }
+
+    if started.elapsed() > Duration::from_secs(5) {
+      warn!("Waited too long for head to reach position {x}:{y} (current: {pos})");
+      return Err(crate::PnpError::Timeout(format!(
+        "Head did not reach position {x}:{y} in time"
+      )));
+    }
   }
 }
 
@@ -76,7 +84,7 @@ pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
 
   let udp = get_udp_socket(PORT);
 
-  let x = get_aligned_x(x, &align)?;
+  let (x, y) = get_aligned_xy(x, y, &align)?;
 
   ensure!(ARG, y >= 0.0, "Y must be non-negative (got: {y})");
   ensure!(ARG, y <= 525.0, "Y must be no more than 525.0 (got {y})");
@@ -169,24 +177,26 @@ async fn wait_until_still() -> crate::Result<HeadPosition> {
   }
 }
 
-fn get_aligned_x(x: f32, align: &Align) -> crate::Result<f32> {
+fn get_aligned_xy(x: f32, y: f32, align: &Align) -> crate::Result<(f32, f32)> {
   match align {
-    Align::Center => Ok(x),
-    Align::CamLeft => Ok(x - offsets::CAMERA_LEFT_OFFSET_X),
-    Align::CamRight => Ok(x - offsets::CAMERA_RIGHT_OFFSET_X),
-    Align::Nozzle(id) => offsets::nozzle_offset_x(x, *id),
+    Align::Center => Ok((x, y)),
+    Align::CamLeft => Ok((x - offsets::CAMERA_LEFT_OFFSET_X, y)),
+    Align::CamRight => Ok((x - offsets::CAMERA_RIGHT_OFFSET_X, y)),
+    Align::Nozzle(id) => offsets::nozzle_offset_xy(x, y, *id),
   }
 }
 
 fn parse_move_resp(bytes: &[u8]) -> crate::Result<HeadPosition> {
   if bytes[0] != 0x0 {
     log::warn!("Invalid response header: {}", bytes[0]);
+    log::warn!("Response: {bytes:?}");
+    return Ok(HeadPosition {
+      current_x: 0.0,
+      target_x: 0.0,
+      current_y: 0.0,
+      target_y: 0.0,
+    });
   }
-  // let _a = u8::from_le_bytes([bytes[0]]); // does not change
-  // let _b = u8::from_le_bytes([bytes[1]]); // 1,2 value
-  // let _c = u8::from_le_bytes([bytes[2]]); // around 20
-  // let _d = u8::from_le_bytes([bytes[3]]); // around 20
-  // let _e = u8::from_le_bytes([bytes[4]]); // always 0
 
   let target_x = f32::from_le_bytes(bytes[8..12].try_into().unwrap());
   let current_x = f32::from_le_bytes(bytes[12..16].try_into().unwrap());

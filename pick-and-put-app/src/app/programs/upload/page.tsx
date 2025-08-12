@@ -15,6 +15,23 @@ import { assert } from "@/lib/assert";
 import { uploadFile } from "@/lib/upload-file";
 import { KicadPcbFile } from "@/pnp-lib/pick_and_put_lib";
 
+function getBestFiducials(all: [x: number, y: number][]): [x: number, y: number][] {
+  if (all.length < 4) return all;
+  let topleft = all[0];
+  let topright = all[0];
+  let bottomleft = all[0];
+  let bottomright = all[0];
+
+  for (const [x, y] of all) {
+    if (x < topleft[0] && y < topleft[1]) topleft = [x, y];
+    if (x > topright[0] && y < topright[1]) topright = [x, y];
+    if (x < bottomleft[0] && y > bottomleft[1]) bottomleft = [x, y];
+    if (x > bottomright[0] && y > bottomright[1]) bottomright = [x, y];
+  }
+
+  return [topleft, topright, bottomleft, bottomright];
+}
+
 export default function ProgramsPage() {
   const router = useRouter();
   const api = useContext(ApiContext);
@@ -128,9 +145,9 @@ export default function ProgramsPage() {
           kicadFilePath: "unknown!",
           description: "",
 
+          fiducials: getBestFiducials(fiducials),
           boardSize: [width, height],
           components,
-          fiducials,
 
           createdAt: new Date().toISOString(),
         });
@@ -219,13 +236,14 @@ export default function ProgramsPage() {
   );
 }
 
-interface ProgramTableProps {
+export interface ProgramTableProps {
   program: ProgramDef;
   isNew: (uuid: string) => boolean;
   getComponent: (uuid: string) => Component;
+  onCoordsClick?: (x: number, y: number, rot: number) => void;
 }
 
-function ProgramTable(props: ProgramTableProps) {
+export function ProgramTable(props: ProgramTableProps) {
   interface DataType {
     key: string;
     name: string;
@@ -278,9 +296,18 @@ function ProgramTable(props: ProgramTableProps) {
           title: "Place",
           dataIndex: "x",
           render: (x, comp) =>
-            comp.x
-              ? `${x.toFixed(2)} x ${comp.y.toFixed(2)} mm (${comp.rotation ?? 0}°)`
-              : `${comp.children.length}x`,
+            comp.x ? (
+              <Button
+                size="small"
+                type="link"
+                disabled={!props.onCoordsClick}
+                onClick={() => props.onCoordsClick?.(x, comp.y, comp.rotation)}
+              >
+                {x.toFixed(2)} x {comp.y.toFixed(2)} mm ({comp.rotation ?? 0}°)
+              </Button>
+            ) : (
+              `${comp.children.length}x`
+            ),
           onCell: (comp) =>
             comp.children ? { colSpan: 1 } : { colSpan: 2, style: { fontSize: "0.8em" } },
         },

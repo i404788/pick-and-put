@@ -1,45 +1,70 @@
 use crate::{
   CameraSide,
   camera::{CaptureArgs, capture_nozzle},
-  px_to_mm,
+  format_aplog, px_to_mm,
 };
 
 use super::{NozzleMemory, NozzleMemoryState, NozzleRotate, rotate};
-use imageproc::{
-  drawing::draw_hollow_polygon_mut,
-  image::{DynamicImage, GrayImage, Rgba},
-};
+use imageproc::image::{DynamicImage, GrayImage, Rgba};
 use pick_and_put_lib::computer_vision::find_bounding_rect;
+
+#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[qubit::ts(rename_all = "camelCase")]
+pub struct NozzleScanResult {
+  pub offset_x: f32,
+  pub offset_y: f32,
+  pub angle_degrees: f32,
+}
+
+impl NozzleScanResult {
+  pub fn identity() -> Self {
+    NozzleScanResult {
+      offset_x: 0.0,
+      offset_y: 0.0,
+      angle_degrees: 0.0,
+    }
+  }
+
+  pub fn offset_point(&self, point: nalgebra::Point2<f32>) -> nalgebra::Point2<f32> {
+    point + nalgebra::Vector2::new(self.offset_x, self.offset_y)
+  }
+}
 
 pub async fn nozzle_scan(
   nozzle_id: u8,
   side: CameraSide,
   args: CaptureArgs,
-) -> crate::Result<Option<nalgebra::Matrix3<f32>>> {
+) -> crate::Result<Option<NozzleScanResult>> {
   let image: GrayImage = capture_nozzle(nozzle_id, side, args).await?.try_into()?;
   let img_width = image.width() as f32;
   let img_height = image.height() as f32;
+  let dyn_image: DynamicImage = image.clone().into();
 
   if let Some(rect) = find_bounding_rect(&image.clone().into()) {
-    dbg!(&rect);
-
-    let mut img: DynamicImage = image.clone().into();
-    draw_hollow_polygon_mut(&mut img, &rect.polygon(), Rgba([255, 0, 0, 255]));
-    img.save(format!("./image-{nozzle_id}.png")).unwrap();
-    println!("Saved image for nozzle {nozzle_id} with bounding rect");
-
-    let angle = rect.rotation();
     let center_comp = rect.center();
+    let angle_degrees = rect.rotation();
     let offset_x = px_to_mm(center_comp.x - img_width / 2.0, side);
     let offset_y = px_to_mm(center_comp.y - img_height / 2.0, side);
 
-    use nalgebra::{Matrix3, vector};
+    format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({offset_x}, {offset_y} {angle_degrees}°)")
+      .with_image_marked(dyn_image, format!("{} degrees", rect.rotation()))
+      .with_drawn(|img| {
+        use imageproc::drawing::*;
 
-    let mut marix = Matrix3::new_rotation(angle.to_radians());
-    marix.append_translation_mut(&vector![offset_x, offset_y]);
+        draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+      })
+      .publish();
 
-    Ok(Some(marix))
+    Ok(Some(NozzleScanResult {
+      offset_x,
+      offset_y,
+      angle_degrees,
+    }))
   } else {
+    format_aplog!("Scanned nozzle {nozzle_id} on {side:?} no component")
+      .with_image_marked(dyn_image, "empty")
+      .publish();
+
     Ok(None)
   }
 }

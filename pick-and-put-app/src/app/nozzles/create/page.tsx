@@ -38,7 +38,7 @@ export default function TestingPage() {
 
     console.log("Captured image ref:", imageRef);
 
-    $nozzle({ ...nozzle, image: imageRef });
+    $nozzle({ ...nozzle, image: imageRef.id });
   }
 
   return (

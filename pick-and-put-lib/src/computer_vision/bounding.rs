@@ -11,6 +11,15 @@ use super::image::ImageWasm;
 pub struct AngledRect([Point<f32>; 4]);
 
 impl AngledRect {
+  pub fn identity() -> Self {
+    AngledRect([
+      Point { x: 0.0, y: 0.0 },
+      Point { x: 1.0, y: 0.0 },
+      Point { x: 1.0, y: 1.0 },
+      Point { x: 0.0, y: 1.0 },
+    ])
+  }
+
   pub fn from_points(points: [Point<i32>; 4]) -> Self {
     AngledRect(points.map(|p| Point {
       x: p.x as f32,
@@ -27,10 +36,16 @@ impl AngledRect {
     let y = (self.0[0].y + self.0[2].y) / 2.0;
     Point { x, y }
   }
+
+  pub fn add_offset_to(&self, point: nalgebra::Point2<f32>) -> nalgebra::Point2<f32> {
+    let center = self.center();
+    nalgebra::Point2::new(point.x + center.x, point.y + center.y)
+  }
 }
 
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
 impl AngledRect {
+  /// The rotation of the rectangle in degrees.
   #[cfg_attr(feature = "wasm", wasm_bindgen(getter))]
   pub fn rotation(&self) -> f32 {
     let dx = self.0[1].x - self.0[0].x;

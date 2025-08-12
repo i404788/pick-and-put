@@ -3,10 +3,13 @@ use futures::Stream;
 use crate::{
   RouteCtx,
   active_program::{
-    ACTIVE_PROGRAM, ActiveProgram, RUNNING_PROGRAM, compile_program::CompileProgramArgs,
+    ACTIVE_PROGRAM, ActiveProgram, ActiveProgramNext, RUNNING_PROGRAM,
+    compile_program::CompileProgramArgs,
   },
-  images::ImageRef,
-  make_router,
+  camera,
+  database::ImageEntry,
+  head, make_router, nozzle,
+  position::Position,
 };
 
 #[inline(always)]
@@ -29,11 +32,6 @@ async fn sub(_ctx: RouteCtx) -> impl Stream<Item = Option<ActiveProgram>> {
   super::ACTIVE_PROGRAM.subscribe().await
 }
 
-#[qubit_macros::handler(subscription)]
-async fn scannedSub(_ctx: RouteCtx) -> impl Stream<Item = ImageRef> {
-  super::SCANNED_IMAGE.subscribe().await
-}
-
 #[warn(missing_docs)]
 #[qubit_macros::handler(mutation)]
 async fn remove(_ctx: RouteCtx) -> crate::Result<()> {
@@ -53,6 +51,94 @@ async fn compile(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<Acti
 async fn stepOnce(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
   super::active_program_step_once().await?;
   get_program().await
+}
+
+#[qubit_macros::handler(mutation)]
+async fn stepTo(_ctx: RouteCtx, next: ActiveProgramNext) -> crate::Result<()> {
+  let mut active = get_program().await?;
+
+  active.next = next;
+  super::ACTIVE_PROGRAM.set(Some(active)).await;
+
+  Ok(())
+}
+
+#[qubit_macros::handler(mutation)]
+async fn pcbXYCapture(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<ImageEntry> {
+  let active = get_program().await?;
+
+  let (pcb_width, pcb_height) = active.program.board_size;
+  let mut point = Position::OnPcb {
+    x,
+    y,
+    pcb_width,
+    pcb_height,
+  }
+  .into_point()?;
+
+  if let Some(ref matrix) = active.matrix_pcb {
+    point = matrix.transform_point(&point)
+  } else {
+    log::warn!("No matrix PCB found, using raw point {point:?} without transformation");
+  };
+
+  head::move_and_wait(&head::HeadMoveTo {
+    x: point.x,
+    y: point.y,
+    align: head::Align::CamRight,
+    ..Default::default()
+  })
+  .await?;
+
+  let raw = camera::capture(
+    crate::CameraSide::Right,
+    &camera::CaptureArgs {
+      brightness_prec: Some(0.2),
+      flash_middle: Some(false),
+      flash_inner: Some(false),
+      flash_outer: Some(true),
+    },
+  )
+  .await?;
+
+  raw.try_into()
+}
+
+#[qubit_macros::handler(mutation)]
+async fn pcbXYPoint(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<()> {
+  let active = get_program().await?;
+
+  let (pcb_width, pcb_height) = active.program.board_size;
+  let mut point = Position::OnPcb {
+    x,
+    y,
+    pcb_width,
+    pcb_height,
+  }
+  .into_point()?;
+
+  if let Some(ref matrix) = active.matrix_pcb {
+    point = matrix.transform_point(&point)
+  } else {
+    log::warn!("No matrix PCB found, using raw point {point:?} without transformation");
+  };
+
+  head::move_and_wait(&head::HeadMoveTo {
+    x: point.x,
+    y: point.y,
+    align: head::Align::Nozzle(1),
+    ..Default::default()
+  })
+  .await?;
+
+  nozzle::move_to_wait(&nozzle::NozzleMoveTo {
+    id: 1,
+    position: 150,
+    speed: Some(50),
+  })
+  .await?;
+
+  Ok(())
 }
 
 /// Re uses the current PCB that is on the conveyor belt.
@@ -126,7 +212,10 @@ make_router!(
   sub,
   remove,
   compile,
+  stepTo,
   stepOnce,
   realignCurrent,
-  runContinues
+  runContinues,
+  pcbXYCapture,
+  pcbXYPoint
 );

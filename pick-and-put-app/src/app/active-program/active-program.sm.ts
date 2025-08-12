@@ -2,6 +2,7 @@ import { uniqueBy } from "remeda";
 import { assign, fromCallback, setup, spawnChild, stopChild } from "xstate";
 import type {
   ActiveProgram,
+  ActiveProgramNext,
   CompileProgramArgs,
   CompileProgramComponentIn,
   Component,
@@ -70,17 +71,19 @@ export default setup({
       async stepRealignCurrent(api: Api) {
         return api.activeProgram.realignCurrent.mutate().then(unwrap);
       },
+      async stepTo(api: Api, to: ActiveProgramNext) {
+        return api.activeProgram.stepTo.mutate(to).then(unwrap);
+      },
     }),
 
     subscribe: fromCallback<any, { api: Api }>(({ sendBack, input }) => {
-      console.log(input.api.activeProgram.sub);
       return input.api.activeProgram.sub.subscribe({
         on_data: (data) => sendBack({ type: "set.active", output: data }),
       });
     }),
   },
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAVgDMlWwEYbjgBzqA7ABYvHj+usAGhAAT0RHWwBOSMpLS0iA11dHADYPW2sPAF8s4MEsPEJicioaOkYWNg5KWX5KfOEisVLJCpkGHgVjBh1VR10kEGQDIxUGUwsESxT7Jxd3b19-INCrZMpfFMy42w9XFK9XLxy8jAKRYvE5URLKOQALdAMwZg4zRR1TYcNuicQt9SUayOawpBbqRwJKLBMIIRyQlKxKJeFIzSLOFKWVwnIZnRo3K4Elp0AC0EDAADNGKN2Kx2JwOnwBHjCkS7myyhAyZTqd12p0lGNeloviNfoNJo51F5LJRXB5rOpItYfAlLB5IjDwpCPJR0srrAk9hF1JYcQ1WZcqNcrRJSRSwJAwKhYHTqrVmUJLc12bbOSSHU6Xfz5IK1FpPoNvjTxhLwl5rK4gXs4nF3AlnFq4fFASlIjYAuonE5IuaWRcfTaff7sLBDFAGAHHeSXW6GTw6haK7cq7ca3WSA2m0HYCGukKIyKo2Kxn84Qmk5lXKmsUqIZYs-DIrr9dZDZ5krZTWWvd3Cbb0FxnVwSGAAO7MXsUSP6H6zuPzxPJ5ep9PrrORF49geKkSrWJYCbKtEJ7nE0PZspe163g+sBgIolAMOgABeWHPlOr4xnOjjeIilhuOiUTyp4pqbpYARysuCrShCaQzDB+K2k+VCIagN73swtb1gwvrDBwDAfPhQwziYH4ItYlCRLsmKLH4YIpLRrj2CkSqWEeGppPK7HevBF5XrxyECQODYifS4l9AMBHiqAkpbDEhq2PshoQSqgGblKMT5pEYKeKCkJ7kZZ7WghZl8Q+g6YagVAAK4MIJ8WQC+UlvjJznhCBiJePmWJYr4zi2JuEL2NuWyFTK+YeLpEVweePppUOgYtq6VTtky9Tls1UW2m1jYdc6o6yOO4baJJ0ZOeYVhFjEmLgVEmLLZkm4JvJUSZCtpopPCTVslxIklCSXZtjUjKdv1x13Va53lmOYY9JODlZYRH7TLMzjAgsPh+AEWYgfJZEHYceY7IcR2cfdzSPaezDOhgqD1GQSgUugqC4H1p4DadLVnV2z3dMK72ze+uVwtKsryoqyqqqaGp+RCCmouoRb7JErh2NkuS4njcMmfDyNY8wABG2ByLwmUUzl82fouKa-mumarHCUqAii2lBXE6SOD4MOtXIyhXgj5zMKh6FS6bYCy9JsZU-sSZeOoy3BWCMrler6yFdEgEBHmvjbkbtw2yQZtdpQPGxZbihgMg0cMHIdszQ7c5MXqRZSr4bt5pq6teM4Clu7peyKUXRzWKH4jh5H5bRzFFmJbgiH29ljsK5n-hONK-iotEWYovYrvLRBELSsCNdUHXYDm8IjdIfxsDx4niXYGQ8X4ElqCJXZacdxnipZ73ucDwXsKYl4eqpAbmSFfK+zT5Qs-z3glArwnl0erjsFsq-UdP7IBJhOaa5N04fh5o4BSRxbAygCFtRwWYSwKTsBEPwthUS6RBM-ABDcW6IW-tdT0f8homwjnPKOBCrwgKmu3T6VMII-XmJ4AGyxNx7llNuBIAIIh5i2Lg8h9dTwf1XiSdem8Gzb13mAcSRCOwkI4sbW2b8cZAPEWADeW8d570ULQ16YDRSHw-Bqew-k4G2CPOuBMWY0F6hmJ4A4lj3AohyPzTC5J4BRlulaIxDCFYknUurQJz9OQVD8XNSYMpkGeAcGg4iGQEwNUcM-LiETKYK0KqDZIWJUioj2JiLMml7Bgy3KkdErtjj8y7PjE6DwnioXSfLSYKoSk5OSKiAyhT1bOEhBsVyikgoQlcCHapPjKwckkNyKkDB-Fy07pMDpDg6JRG8sxWwG4elhTZoaZISooJglSZM+0zYxpNIWeECCiIQQzDIuPNwNhNrEQ2OXGYUo4FFzNGMwWsM-RTOGsOTq5yiIuEoDcjZzhXYPJWLCLc8kgq7P8gc7E3zSETNMkvO8wLZIKllLc-M0oRlRHSJuI8iJNKJmSA1Hm0QqmnB+ei1qVkRqnJdNixhEEYi-WlFEaIIFFJPOvtw5wCp5RYh5kc358MuzsoVu4Uibh3BxCNBsrwAE6I3wOhEOI2kki2ElYys6otUCyslOqWmy5AIGygh4PMFUDj9IOqaP2GCUmoqUWHIRlDyymsQCqXUQEFQRFpQdHmHCYgJjmHYTS8oDaCJUVHGOyFfUIENPJQNwJeUojcDCxAGQtL6QSLzFZ6p40UNUaIhOKapQapGW7U0ngnA+GQXAygSoZgHVuaCIudKBZos9Qm-BYBW5XmrUWdN+YHnRFBFBIersNilx8rqkVKQy3CPOJW5AGitFSJ0bIxQY7a08IbfrZt6sVTwtLk4w4CQqk5CAA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMANgDMlWwEZLAFgCcADnUB2a5dtOADQgAJ6Ijh4ujpQuAKyxHnax3vEesQC+6cGCWHiExORUNHSMLGwclLL8lDnC+WJFkqUyDDwKxgw6qo66SCDIBkYqDKYWCK72Tq6ePn4BjsFhCG6x9i7W1o7qseoeTsm2mdkYuSIF4nKihZRyABboBmDMHGaKOqYDhh2jiBvqlLFHLENsD-IC-ItwnYPDENpZ1LY3JtVt4PEd+ic6lcLtjGnQALQQMAAM0YQ3YrHYnFafAEmLyuJujOKEEJJLJHRabSUwy6Wg+g2+fTGW1ilkoHhSPnBEWsiUhCEcdjclCRfl2lm86nUzm86NqDPOVEuRokBOJYEgYFQsEpFSqdKEhoaTNNLPxFqtNq58h5ai07z6n3JI2F4XWMOSHkcbhc3ls2oRC1C4Xj4rcMdsgJSzhWLn19LOLpNLvd2FghigDA9lqJNrt1J41QNReuJeuZYrJCrNa9sB97V5Af5QcFwx+iojANRMbjCe1QRTiuVqrhGq1Os1BadrZxpvQXGtXBIYAA7sx2xRA-ovuOw5O5dPo7H44nF0tHLY0qqXJr1G5vDjJVY23U56jbRkDyPE9z1gMBFEoBh0AAL2Qq8RxvEMJ0cFJrEoSwIhnDxEksWI3AVJUXBhLYVh8BF4XiPUsgxHdwL3F0oNQY8z2YctKwYV0Bg4Bg3gw-oxxMe8YxSVVbEAuwomsBJ1EsCjvFIiVbGsJMs1cXZrFArFTUvKhOO488+O7ASSypETul6TChVAEUNhVMi5KAz94ghJcgTFSggWsFxdhcULSOcQznQg-dDy4mDmCs9BUCoABXBhLKrSBr3E29JOcqE3HsIK9jVNI5J8j84jw+FbFIhTtMzSLd2NRkMurT061tcpG1pGpCzYlrTTa3tOoHP1OmHBycqw+94XcSg-HcTYVMSDxyN8tbvAWyxSMBGxPCVQ5mJbAbBOihp8RbBtKhpZt+sZEyzooS7CzGjo+Sm4MnPMKxVgcZx3C8Xx-HfcIgS2sKlKo2IgN8JrTsekyXp3ZhrQwVAajIJRiSS3A+tYh7CaNZHTjeodtDEr673yxVtnFSUdhzTZVusCiYZcAK3E1YKomcHCMmO+7jKJi60aS5gACNsDkXhsqpvKfofSMZxfeckzZ38Fq5+Nlu5yw3Hh1q5GUQ8SeEZg4IQ6WTbAOWJNDGmtjsBxLC8BJVjSXwFWjAFE3UIKsyCuMDMFgmhuNkhTZbSgzPi2BFDAZAY4YORbcp+2JylSgtScXZc2fWIFXWaIubVGGyMBF9DfDm2zbwGPYvM5hktwKC7dyh3FaznOtmjfWC4VDMObcf2QbFNI7CY44w5da3I7AOu8djnj48TyhkuwMgrPwFLUGSuz047zOdmzpM8-7mNC987YYSzQq-z8QCp5YsCjdr6Pl9ghOk8UdB25mmm3cz59wOisBUfgYTBT8K7QCExdjV1nhHKOhZKCr2QNdB0+NX413novVB38yb+gpp9DOUk-ynwTH3f8OpiIKkAiqUuQVvDeE8BmWqCDrhz2QTufBidUZ7ySpjbGuMsFGUQe-FBaDCETWIQKI+ZD1KUHUOsGcqQbBKQVE4Bhqx-xyQiJKaMHDxBcIXtHFuUEMG3UdNg8RuCzFgFboeaRH05EAMVjYSYAMZjA3mBRNwKx8I30RD4JEhUjrTxsZwpBpjJHf3xBvLeVYd57zACJSxTZrFiKiRInhaD4lgE3tvXe+9FDOMmq476YwWH2BonJfWn5PwuEHkpGIo85L-giFzRwRiqAmLwXk3+6TeonTfnY2Jid8S-zKbI0c8jHbkJzufah+jwH61VG0hMOwR7AkyMxJCRJ4BBiFg0Cp1NFb4lZkuC5Si-a3MTGkHpZopBQFOQrMYv4-GPldq4V2iJ4j+OfiM4WRpXmdzGDsWI+E+4wy2MolYdgKKakhZDNatVwow0eYje4jxQUTniPYV2zgYXancMCCiGxojWC5nsHCiIoiAUxcySQbJSQMDcfLMFiAPA2BdgiEeSoqVZlsOSr8nNNRBX8P4rwaJQ6RPYh2ZlHVrSHMcmckUdUArAicEFfxtgXCg0VGkFUWplIpC-HqwFxzzoKoJMNJVNpcVkM2JquwlFdX6uTB+aEYrfC-kRDMGVESsnyvEJ-R1jtgYLVqikKMJFHCetTPNUeSk2ErUDS-YNg1Z5dh7PalV01KlWFIiqIlo9iK+Bhpcj8ntAmmo9haxlwKLotnDYraM1V9FBNdr+VSvktLpl-FS5ICQlQqUbcWXE+IxaoFbeq7lEpuWREClRD5vkdh4SpZqeN489haUeX0ltsy3Hgs1DEOSMoAKomUWzFUcQnARGCqKTY+ZZWZsoAelBYaj2FoQMOs9TNpJXqadfTWlbJSkSos4dhr6orGOif07+s7wzzW0lzPwKxYzaSvksCuDhQTbv8TA-d8H7GOLAEh2mWYYhdIIlmbYSJvYZnWX4S+fzy7EZyacXhyB8mFKScU1JigKNbHhBKbZdhJVc31RRFSJdB2+G5XJTwlqZ7ZLGbkuJv9hPbDwt4WUqaVjxmA0sLDrTFpAn0lmAWmQgA */
   id: "programCompile",
   initial: "loading",
 
@@ -172,7 +175,9 @@ export default setup({
               actions: assign({
                 inFeeders: ({ event }) => event.output as any,
                 assigned: ({ context, event }) => {
-                  const assigned: Record<string, CompileProgramComponentIn> = {};
+                  const assigned: Record<string, CompileProgramComponentIn> =
+                    context.assigned ?? {};
+
                   for (const inFeederId in event.output) {
                     const inFeeder = event.output[inFeederId]!;
                     if (context.definition?.components.some((c) => c.id === inFeeder.id)) {
@@ -235,6 +240,10 @@ export default setup({
               },
             ],
             "ignore.unassigned": {
+              guard: ({ context }) =>
+                Object.keys(context.assigned!).length !==
+                uniqueBy(context.definition!.components, (c) => c.id).length,
+
               reenter: true,
               target: "overview",
               actions: assign({
@@ -323,12 +332,21 @@ export default setup({
       states: {
         overview: {
           on: {
-            "step.once": "step",
+            "step.once": {
+              target: "step",
+              actions: assign({
+                error: () => undefined,
+              }),
+            },
+
             remove: "remove",
+
             "step.realignCurrent": {
               target: "step-realignCurrent",
               guard: ({ context }) => context.active?.next.type === "ConveyerMove",
             },
+
+            "step.to": "step-to",
           },
         },
 
@@ -336,6 +354,12 @@ export default setup({
           invoke: {
             src: "stepOnce",
             input: ({ context }) => [context.api],
+            onError: {
+              target: "overview",
+              actions: assign({
+                error: ({ event }) => event.error,
+              }),
+            },
             onDone: {
               target: "overview",
               actions: assign({
@@ -373,6 +397,14 @@ export default setup({
                 active: ({ event }) => event.output,
               }),
             },
+          },
+        },
+
+        "step-to": {
+          invoke: {
+            src: "stepTo",
+            input: ({ context, event }) => [context.api, event.to],
+            onDone: "step",
           },
         },
       },

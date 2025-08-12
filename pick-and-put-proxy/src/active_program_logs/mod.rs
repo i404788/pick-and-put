@@ -1,0 +1,90 @@
+mod draw_text;
+
+use image::DynamicImage;
+
+use crate::{
+  SubscribableValue,
+  active_program::ActiveProgramNext,
+  database::{DatabaseEntryDb, ImageEntry},
+};
+
+use futures::Stream;
+
+static ACTIVE_PROGRAM_LOGS: SubscribableValue<Vec<APLog>> = SubscribableValue::new(Vec::new());
+
+/// Active Program Log (aka. APLog) cam be used to message the frontend about
+/// progression in an active program.
+#[qubit::ts]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct APLog {
+  pub id: uuid::Uuid,
+  pub image: Option<uuid::Uuid>,
+  pub step: Option<ActiveProgramNext>,
+  pub message: String,
+}
+
+impl APLog {
+  pub fn new(message: impl Into<String>) -> Self {
+    Self {
+      id: uuid::Uuid::new_v4(),
+      image: None,
+      step: None,
+      message: message.into(),
+    }
+  }
+
+  pub fn with_image(mut self, image: impl Into<ImageEntry>) -> Self {
+    let mut entry: ImageEntry = image.into();
+    entry.convert_rgba();
+    entry.db_put().expect("Unsaved");
+
+    self.image = Some(entry.id);
+    self
+  }
+
+  pub fn with_image_marked(self, image: impl Into<ImageEntry>, message: impl Into<String>) -> Self {
+    self.with_image(image).with_drawn(|img| {
+      draw_text::draw_text(img, &message.into());
+    })
+  }
+
+  pub fn with_step(mut self, step: ActiveProgramNext) -> Self {
+    self.step = Some(step);
+    self
+  }
+
+  pub fn with_drawn<F>(self, f: F) -> Self
+  where
+    F: FnOnce(&mut DynamicImage),
+  {
+    let Some(id) = self.image else {
+      return self;
+    };
+
+    let mut image = ImageEntry::db_get(&id).unwrap();
+    let mut dyn_image = image.get_dynamic_image();
+    f(&mut dyn_image);
+
+    image.set_dynamic_image(dyn_image);
+    image.db_put().expect("Unsaved");
+
+    self
+  }
+
+  pub fn publish(self) {
+    tokio::spawn(async move { ACTIVE_PROGRAM_LOGS.modify(|f| f.insert(0, self)).await });
+  }
+}
+
+#[macro_export]
+macro_rules! format_aplog {
+    ($($arg:tt)*) => {
+        $crate::APLog::new(format!($($arg)*))
+    }
+}
+
+#[qubit_macros::handler(subscription)]
+pub async fn subActiveProgramLogs(_ctx: crate::RouteCtx) -> impl Stream<Item = Vec<APLog>> {
+  ACTIVE_PROGRAM_LOGS.subscribe().await
+}

@@ -61,7 +61,7 @@ struct PlaceDownLoc {
 
 impl PlacedownTo {
   fn coords(&self, offset_x: f32, offset_y: f32) -> crate::Result<PlaceDownLoc> {
-    let z = nozzle::NozzleMoveTo::DOWN_POS;
+    let z = 150;
     match *self {
       Self::Place {
         x,
@@ -121,7 +121,7 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   } else {
     if loc.rotation != 0.0 {
       nozzle::rotate(&nozzle::NozzleRotate::new(nzid, loc.rotation)).await?;
-      sleep(Duration::from_millis(50)).await;
+      sleep(Duration::from_millis(150)).await;
     }
 
     nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, loc.z)).await?;

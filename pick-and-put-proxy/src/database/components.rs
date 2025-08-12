@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use crate::database::DatabaseEntry;
-use crate::images::ImageRef;
 use crate::make_db_routes;
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -20,7 +19,7 @@ pub struct Component {
   /// Only if the component was in the feeder last time it was used.
   pub expected_in_feeder_id: Option<u8>,
 
-  pub image: Option<ImageRef>,
+  pub image: Option<uuid::Uuid>,
 }
 
 impl DatabaseEntry for Component {
@@ -34,8 +33,8 @@ impl DatabaseEntry for Component {
     self.id = id;
   }
 
-  fn image_refs(&mut self) -> Vec<&mut ImageRef> {
-    self.image.iter_mut().collect()
+  fn image_ids(&self) -> impl Iterator<Item = &uuid::Uuid> {
+    self.image.iter()
   }
 }
 

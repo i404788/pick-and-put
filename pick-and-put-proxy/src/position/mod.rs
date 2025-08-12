@@ -19,8 +19,8 @@ impl Position {
   const FEEDER_FRONT: (f32, f32) = (-67.587, 11.331);
   const FEEDER_OFFSET: f32 = 21.0;
 
-  const CAM_FRONT: (f32, f32) = (319.0, 8.0);
-  const CAM_BACK: (f32, f32) = (320.5, 515.5);
+  const CAM_FRONT: (f32, f32) = (319.0, 7.3);
+  const CAM_BACK: (f32, f32) = (320.5, 515.0);
 
   const WASTE: (f32, f32) = (350.0, 400.0);
 
@@ -66,11 +66,16 @@ impl Position {
 
     Ok(result)
   }
+
+  pub fn into_point(self) -> crate::Result<nalgebra::Point2<f32>> {
+    let (x, y) = self.into_xy()?;
+    Ok(nalgebra::Point2::new(x, y))
+  }
 }
 
 pub mod routes {
   #[qubit_macros::handler(query)]
-  pub fn position_of(_ctx: crate::RouteCtx, pos: super::Position) -> crate::Result<(f32, f32)> {
+  pub fn positionOf(_ctx: crate::RouteCtx, pos: super::Position) -> crate::Result<(f32, f32)> {
     pos.into_xy()
   }
 }

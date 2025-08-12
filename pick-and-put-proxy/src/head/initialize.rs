@@ -60,12 +60,12 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
       } else {
         info!(
           "Found fiducial at {expected_x} + {}; {expected_y} + {}",
-          resp.x_mm() / 2.0,
-          resp.y_mm() / 2.0
+          resp.x_mm(),
+          resp.y_mm()
         );
 
-        expected_x += resp.x_mm() / 2.0;
-        expected_y += resp.y_mm() / 2.0;
+        expected_x += resp.x_mm();
+        expected_y += resp.y_mm();
       }
     } else {
       info!("No fiducial found. Moving 2mm to the right and down");
