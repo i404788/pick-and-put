@@ -16,14 +16,21 @@ const ADDR: &str = "192.168.1.35:8035";
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct ConveyorStatus {
   pub track_1_active: bool,
-
   pub track_2_active: bool,
-
   pub track_3_active: bool,
 
   pub width_initialized: bool,
   pub width_active: bool,
   pub width_zero: bool,
+
+  /// The canner just after the entrance.
+  pub scanner_entrance: bool,
+  /// The scanner just before the raising block.
+  pub scanner_raise: bool,
+  /// The scanner just before the pcb blocker.
+  pub scanner_blocker: bool,
+  /// The scanner just before the exit.
+  pub scanner_exit: bool,
 }
 
 pub async fn conveyor_set_track_size(track_size: f32) -> crate::Result<ConveyorStatus> {
@@ -189,6 +196,11 @@ fn conveyor_status_from_bytes(bytes: &[u8]) -> crate::Result<ConveyorStatus> {
     width_initialized: bytes[17] == 0x01 && bytes[18] == 0x01,
     width_active: bytes[11] == 0x01 || bytes[12] == 0x01,
     width_zero: bytes[2] == 0x01 && bytes[3] == 0x01,
+
+    scanner_entrance: bytes[1] == 0x01,
+    scanner_raise: bytes[4] == 0x01,
+    scanner_blocker: bytes[5] == 0x01,
+    scanner_exit: bytes[6] == 0x01,
   })
 }
 

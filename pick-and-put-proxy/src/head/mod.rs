@@ -87,7 +87,7 @@ pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
   let (x, y) = get_aligned_xy(x, y, &align)?;
 
   ensure!(ARG, y >= 0.0, "Y must be non-negative (got: {y})");
-  ensure!(ARG, y <= 525.0, "Y must be no more than 525.0 (got {y})");
+  ensure!(ARG, y <= 600.0, "Y must be no more than 600.0 (got {y})");
   ensure!(ARG, x >= 0.0, "X must be non-negative (got: {x})");
   ensure!(ARG, x <= 615.0, "X must be no more than 615.0 (got {x})");
 
@@ -224,7 +224,7 @@ fn get_move_cmd(id: u8, x: f32, y: f32, speed: Option<f32>, acceleration: Option
   out.push(1u8);
   out.push(0u8);
 
-  out.extend(&x.clamp(0.0, 525.0).to_le_bytes());
+  out.extend(&x.clamp(0.0, 600.0).to_le_bytes());
   out.extend(&y.clamp(0.0, 615.0).to_le_bytes());
 
   out.extend(&speed.unwrap_or(400.0).to_le_bytes()); // Speed x

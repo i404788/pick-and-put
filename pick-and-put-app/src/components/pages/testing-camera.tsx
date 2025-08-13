@@ -1,9 +1,9 @@
 "use client";
 import { Button, Card, Checkbox, Radio } from "antd";
 import { useEffect, useState } from "react";
-import { CrossedImage } from "@/app/components/[compid]/pickup-params/page";
 import type { CameraSide, CaptureArgs } from "@/bindings";
 import { type Api, getWebP, unwrap } from "@/lib/api";
+import { CrossedImage } from "../camera-sidebar";
 
 export function TestingCamera({ api }: { api: Api }) {
   const sides = [

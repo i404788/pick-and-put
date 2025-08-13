@@ -5,11 +5,13 @@ use std::time::Duration;
 use tokio::time::sleep;
 
 use crate::{
-  database::{self, DatabaseEntryDb},
+  database::{self, DatabaseEntryDb, PickupParams},
   feeder, head,
   nozzle::{self, NozzleMoveTo},
   position::Position,
 };
+
+use super::NozzlePosition;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "from")]
@@ -17,9 +19,8 @@ use crate::{
 pub enum PickUpFrom {
   Feeder {
     feeder_id: u8,
-
     /// The `FeederParams` to use when picking up
-    params_id: Option<uuid::Uuid>,
+    params: Option<PickupParams>,
   },
   Place {
     x: f32,
@@ -32,38 +33,24 @@ pub enum PickUpFrom {
     slotNr: u32,
     startX: f32,
     startY: f32,
+    params: Option<PickupParams>,
   },
 }
 
 impl PickUpFrom {
-  fn coords(&self) -> crate::Result<(f32, f32, i16, f32)> {
+  fn coords(&self) -> crate::Result<NozzlePosition> {
     let def_z = NozzleMoveTo::DOWN_POS;
-    match *self {
-      PickUpFrom::Feeder {
-        feeder_id,
-        params_id: None,
-      } => {
-        let (x, y) = Position::Feeder(feeder_id).into_xy()?;
+    let result: NozzlePosition = match self {
+      PickUpFrom::Feeder { feeder_id, params } => {
+        let params = params.unwrap_or_default();
+        let (x, y) = Position::Feeder(*feeder_id).into_xy()?;
 
-        Ok((x, y, def_z, 0.0))
-      }
-      PickUpFrom::Feeder {
-        feeder_id,
-        params_id: Some(params_id),
-      } => {
-        let params = database::pickup_params::PickupParams::db_get(&params_id)?;
-        let (x, y) = Position::Feeder(feeder_id).into_xy()?;
-
-        Ok((
-          x + params.offset_x.unwrap_or(0.0),
-          y + params.offset_y.unwrap_or(0.0),
-          def_z + params.offset_z.unwrap_or(0),
-          params.angle.unwrap_or(0.0),
-        ))
+        NozzlePosition::new(x, y, def_z).with_params(params)
       }
 
       PickUpFrom::Place { x, y, z, rotation } => {
-        Ok((x, y, z.unwrap_or(def_z), rotation.unwrap_or(0.0)))
+        let z = z.unwrap_or(def_z);
+        NozzlePosition::new(*x, *y, z).with_rotation(rotation.unwrap_or(0.0))
       }
 
       PickUpFrom::Tray {
@@ -71,7 +58,9 @@ impl PickUpFrom {
         slotNr,
         startX,
         startY,
+        params,
       } => {
+        let params = params.unwrap_or_default();
         let tray = database::tray::Tray::db_get(&trayId)?;
 
         let slotY = slotNr % tray.slot_count_y;
@@ -79,10 +68,12 @@ impl PickUpFrom {
 
         let x = startX + slotX as f32 * tray.slot_delta_x;
         let y = startY + slotY as f32 * tray.slot_delta_y;
-
-        Ok((x, y, tray.offset_z.unwrap_or(def_z), 0.0))
+        let z = def_z + tray.offset_z.unwrap_or(0);
+        NozzlePosition::new(x, y, z).with_params(params)
       }
-    }
+    };
+
+    Ok(result)
   }
 }
 
@@ -97,7 +88,7 @@ pub struct Pickup {
 
 pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   let nzid = args.nozzle_id;
-  let (x, y, z, rotation) = args.from.coords()?;
+  let NozzlePosition { x, y, z, rotation } = args.from.coords()?;
 
   if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
     feeder::feeder_action(feeder_id, feeder::FeederAction::Open).await?;

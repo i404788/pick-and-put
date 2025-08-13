@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use nalgebra::Matrix3;
 
-use crate::{database::ProgramDef, nozzle::NozzleScanResult};
+use crate::database::ProgramDef;
 
 use super::ActiveProgramStep;
 
@@ -33,11 +33,25 @@ pub struct ActiveProgram {
 
   /// The offsets matrix for each nozzle that was scanned.
   #[serde(skip)]
-  pub matrix_nozzles: BTreeMap<u8, NozzleScanResult>,
+  pub matrix_nozzles: BTreeMap<u8, NozzleScan>,
 
   /// The offsets matrix that has been calculated for the current board.
   #[serde(skip)]
   pub matrix_pcb: Option<Matrix3<f32>>,
+}
+
+#[qubit::ts]
+#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct NozzleScan {
+  pub offset_x: f32,
+  pub offset_y: f32,
+  pub angle_degrees: f32,
+}
+
+impl NozzleScan {
+  pub fn vector2(&self) -> nalgebra::Vector2<f32> {
+    nalgebra::Vector2::new(-self.offset_x, self.offset_y)
+  }
 }
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -58,10 +72,16 @@ pub enum ActiveProgramNext {
 
   /// Confirm the just placed component.
   /// This happens when the previous step is a PlaceDown step and the component has never been placed before.
-  ConfirmPlacedComponent,
+  ConfirmPlacedComponent {
+    comp_def_id: uuid::Uuid,
+    return_to: usize,
+  },
 
-  RetryStep {
-    step: usize,
+  /// Retries a slice of the steps.
+  /// This will happen after NozzlesScan when one or more nozzles failed to detect the component.
+  /// The `return_to` most likely points to the NozzlesScan step itself so the scan can be repeated.
+  RetrySteps {
+    steps: Vec<usize>,
     return_to: usize,
   },
 }

@@ -14,12 +14,7 @@ import { ActiveProgramLogs } from "./active-program-logs";
 import { type ActiveProgramProps, QuickLoading } from "./page";
 
 export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
-  const api = $.context.api;
   const active = $.context.active;
-
-  function pointXY(x: number, y: number) {
-    api.activeProgram.pcbXYPoint.mutate(x, y).then(unwrap);
-  }
 
   if (!active) {
     return <QuickLoading message="Loading active program..." />;
@@ -136,12 +131,8 @@ function NextStep({ next, active }: { next: ActiveProgramNext; active: ActivePro
         Step {next.step} / {active.steps.length}
       </Tag>
     );
-  } else if (next.type === "RetryStep") {
-    return (
-      <Tag color="warning">
-        Retry step {next.step} / {active.steps.length}
-      </Tag>
-    );
+  } else if (next.type === "RetrySteps") {
+    return <Tag color="warning">Retrying steps {next.steps.join(", ")}</Tag>;
   } else if (next.type === "ConveyerMove") {
     return <Tag color="green">Conveyer move</Tag>;
   } else if (next.type === "DetectMatrix") {
@@ -172,36 +163,20 @@ function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
     });
   }
 
-  if (step.type === "PickUp") {
-    if (step.from === "Feeder") {
-      return (
-        <div className="flex gap-2 items-center">
-          <Avatar className="bg-blue-300!" size="small" icon={<ArrowUpOutlined />} />
-          Nozzle {step.nozzleId} from Feeder {step.feeder_id}
-        </div>
-      );
-    } else if (step.from === "Place") {
-      return (
-        <div className="flex gap-2 items-center">
-          <Avatar className="bg-blue-300!" size="small" icon={<ArrowUpOutlined />} />
-          Nozzle {step.nozzleId} from {step.x} {step.y} {step.z}
-        </div>
-      );
-    } else if (step.from === "Tray") {
-      return (
-        <div className="flex gap-2 items-center">
-          <Avatar className="bg-blue-300!" size="small" icon={<ArrowUpOutlined />} />
-          Nozzle {step.nozzleId} tray at {step.startX} {step.startY}
-        </div>
-      );
-    }
+  if (step.type === "PickUpFeeder") {
+    return (
+      <div className="flex gap-2 items-center">
+        <Avatar className="bg-blue-300!" size="small" icon={<ArrowUpOutlined />} />
+        Nozzle {step.nozzle_id} from Feeder {step.feeder_id}
+      </div>
+    );
   }
 
-  if (step.type === "ScanNozzle") {
+  if (step.type === "ScanNozzles") {
     return (
       <div className="flex gap-2 items-center">
         <Avatar className="bg-amber-300!" size="small" icon={<ShrinkOutlined />} />
-        Allign nozzle {step.nozzle_id}
+        Scan nozzles: {Object.keys(step.expected).join(", ")}
       </div>
     );
   }

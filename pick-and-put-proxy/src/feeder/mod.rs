@@ -1,11 +1,11 @@
-mod components_in_feeders;
 mod feeder_routes;
+mod feeders_attached;
 
 pub use feeder_routes::router;
 
 use crate::{PacketBuilder, PnpError, ensure, seq, udp::get_udp_socket};
 
-pub use components_in_feeders::*;
+pub use feeders_attached::*;
 
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]

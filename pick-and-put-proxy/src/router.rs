@@ -21,4 +21,5 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     .handler(crate::active_program_logs::subActiveProgramLogs)
     .handler(crate::pickplace::routes::pickup)
     .handler(crate::pickplace::routes::placedown)
+    .handler(crate::camera::pxToMm)
 }

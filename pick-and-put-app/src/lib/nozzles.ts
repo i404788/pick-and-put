@@ -1,7 +1,7 @@
 export const NOZZLE_AMOUNT = 8;
-export const NOZZLE_OPTIONS = Array.from({ length: NOZZLE_AMOUNT }, (_, i) => ({
-  label: `Nozzle ${i + 1}`,
-  value: i + 1,
+export const NOZZLE_OPTIONS = repeat(NOZZLE_AMOUNT).map((i) => ({
+  label: `Nozzle ${i}`,
+  value: i,
 }));
 
 export function repeat(times: number): Array<number> {

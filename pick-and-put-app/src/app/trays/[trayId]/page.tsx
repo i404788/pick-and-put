@@ -215,7 +215,7 @@ function CalibratingXYScreen({ $, send }: TrayPageMachine) {
         <CameraSidebar
           src={src}
           error={$.context.error}
-          retry={() => send({ type: "retry" })}
+          onRetry={() => send({ type: "retry" })}
           retryDisabled={!$.can({ type: "retry" })}
           className="w-[300px]"
           args={$.context.cArgs}
@@ -418,7 +418,7 @@ function TestingScreen({ $, send }: TrayPageMachine) {
         <CameraSidebar
           src={src}
           error={$.context.error}
-          retry={() => send({ type: "retry" })}
+          onRetry={() => send({ type: "retry" })}
           retryDisabled={!$.can({ type: "retry" })}
           className="w-[300px]"
           args={$.context.cArgs}

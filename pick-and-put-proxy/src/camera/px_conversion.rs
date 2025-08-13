@@ -9,3 +9,10 @@ pub fn px_to_mm(px: f32, side: super::CameraSide) -> f32 {
     super::CameraSide::Front | super::CameraSide::Back => px * 0.02149, // 187 px on the Back Cam is 8mm
   }
 }
+
+/// If image size is 300 (left and right). 200 px is 8mm
+/// If image size is 480 (back and front). 187 px is 8mm
+#[qubit_macros::handler(query)]
+pub fn pxToMm(_ctx: crate::RouteCtx, px: f32, side: crate::CameraSide) -> f32 {
+  super::px_to_mm(px, side)
+}

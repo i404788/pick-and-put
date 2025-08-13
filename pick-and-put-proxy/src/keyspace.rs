@@ -9,6 +9,12 @@ const FOLDER: &str = "./data";
 pub static KEYSPACE: LazyLock<Keyspace> =
   LazyLock::new(|| Config::new(FOLDER).open().expect("Failed to open keyspace"));
 
+pub fn get_singleton_partition() -> fjall::PartitionHandle {
+  KEYSPACE
+    .open_partition("singletons", fjall::PartitionCreateOptions::default())
+    .expect("Failed to open partition")
+}
+
 #[macro_export]
 macro_rules! make_db {
   (fn use_db($partition: literal)) => {

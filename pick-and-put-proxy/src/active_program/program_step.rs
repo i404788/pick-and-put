@@ -1,13 +1,20 @@
+use std::collections::BTreeMap;
+
 use nalgebra::Matrix3;
 
-use crate::{nozzle::NozzleScanResult, *};
+use crate::active_program::ActiveProgramNext;
+use crate::database::{CompDef, DatabaseEntryDb};
+use crate::*;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "type")]
 #[qubit::ts]
 pub enum ActiveProgramStep {
-  HeadMoveTo(head::HeadMoveTo),
-  PickUp(pickplace::Pickup),
+  PickUpFeeder {
+    nozzle_id: u8,
+    feeder_id: u8,
+    comp_def_id: uuid::Uuid,
+  },
 
   PlaceDown {
     nozzle_id: u8,
@@ -15,32 +22,30 @@ pub enum ActiveProgramStep {
     pcb_y: f32,
     rotation: Option<f32>,
     z: Option<i16>,
+    comp_def_id: uuid::Uuid,
   },
-  ScanNozzle {
-    nozzle_id: u8,
+
+  ScanNozzles {
+    expected: BTreeMap<u8, uuid::Uuid>,
     capture_args: camera::CaptureArgs,
     side: camera::CameraSide,
   },
 }
 
-pub enum StepResult {
-  Ok,
-  MissingComponent,
-}
-
 impl ActiveProgramStep {
-  pub async fn run(&self, active: &mut super::ActiveProgram) -> crate::Result<StepResult> {
+  pub async fn run(
+    &self,
+    active: &mut super::ActiveProgram,
+    current_index: usize,
+  ) -> crate::Result<Option<ActiveProgramNext>> {
     match self {
-      ActiveProgramStep::HeadMoveTo(args) => {
-        head::move_and_wait(args).await?;
-        Ok(StepResult::Ok)
-      }
       ActiveProgramStep::PlaceDown {
         nozzle_id,
+        rotation,
         pcb_x,
         pcb_y,
-        rotation,
         z,
+        comp_def_id,
       } => {
         let matrix_pcb = active.matrix_pcb.unwrap_or_else(|| {
           log::warn!("No PCB matrix set, using identity matrix");
@@ -53,16 +58,16 @@ impl ActiveProgramStep {
           .cloned()
           .unwrap_or_else(|| {
             log::warn!("No nozzle matrix set, using identity matrix");
-            NozzleScanResult::identity()
+            active_program::NozzleScan::default()
           });
 
         let point = nalgebra::Point2::new(*pcb_x, *pcb_y);
         println!("original: {point:?}");
         let point = matrix_pcb.transform_point(&point);
         println!("+ matrix pcb   : {point:?}");
-        let point = rect_nozzle.offset_point(point);
+        let point = point + rect_nozzle.vector2();
         println!("+ matrix nozzle: {point:?}");
-        let rotation = rotation.unwrap_or(0.0) - rect_nozzle.angle_degrees;
+        let rotation = rotation.unwrap_or(0.0) + rect_nozzle.angle_degrees;
 
         let (x, y) = crate::position::Position::OnPcb {
           x: point.x,
@@ -82,28 +87,165 @@ impl ActiveProgramStep {
           },
         })
         .await?;
-        Ok(StepResult::Ok)
+
+        let comp_def = CompDef::db_get(comp_def_id)?;
+        if comp_def.feeder_params.is_some()
+          && comp_def.feeder_params.unwrap().confirmed != Some(true)
+        {
+          return Ok(Some(ActiveProgramNext::ConfirmPlacedComponent {
+            // We know this is rarely the last step...
+            // I'm willing to roll that dice atleast.
+            return_to: current_index + 1,
+            comp_def_id: *comp_def_id,
+          }));
+        }
+
+        Ok(None)
       }
 
-      ActiveProgramStep::PickUp(args) => {
-        pickplace::pickup(args).await?;
-        Ok(StepResult::Ok)
-      }
-
-      ActiveProgramStep::ScanNozzle {
+      ActiveProgramStep::PickUpFeeder {
+        feeder_id,
         nozzle_id,
-        capture_args,
-        side,
+        comp_def_id,
       } => {
-        let scanned = nozzle::nozzle_scan(*nozzle_id, *side, *capture_args).await?;
-        let Some(offsets) = scanned else {
-          log::warn!("Nozzle {nozzle_id} scan failed, no component found");
-          return Ok(StepResult::MissingComponent);
+        let comp_def = CompDef::db_get(comp_def_id)?;
+        let from = pickplace::PickUpFrom::Feeder {
+          feeder_id: *feeder_id,
+          params: comp_def.feeder_params,
         };
 
-        active.matrix_nozzles.insert(*nozzle_id, offsets);
-        Ok(StepResult::Ok)
+        pickplace::pickup(&pickplace::Pickup {
+          nozzle_id: *nozzle_id,
+          from,
+        })
+        .await?;
+
+        Ok(None)
+      }
+
+      ActiveProgramStep::ScanNozzles {
+        expected,
+        capture_args,
+        side,
+        ..
+      } => {
+        let mut retry_steps = vec![];
+
+        for (nozzle_id, comp_def_id) in expected {
+          let comp_def = CompDef::db_get(comp_def_id)?;
+          let result = scan_single_nozzle(*nozzle_id, *side, *capture_args, &comp_def).await?;
+
+          if let Some(scan) = result {
+            active.matrix_nozzles.insert(*nozzle_id, scan);
+          } else {
+            log::warn!("No component found for nozzle {nozzle_id} on side {side:?}");
+            let retry_step_id = find_pickup_step(active, current_index, *nozzle_id).await?;
+            retry_steps.push(retry_step_id);
+          }
+        }
+
+        if retry_steps.is_empty() {
+          Ok(None)
+        } else {
+          Ok(Some(ActiveProgramNext::RetrySteps {
+            // Return to ME. To get scanned again.
+            return_to: current_index,
+            steps: retry_steps,
+          }))
+        }
       }
     }
   }
+}
+
+async fn find_pickup_step(
+  active: &mut super::ActiveProgram,
+  current_index: usize,
+  nozzle_id: u8,
+) -> crate::Result<usize> {
+  active
+    .steps[0..current_index]
+    .iter()
+    .rev()
+    // TODO: Or Tray
+    .position(|s| matches!(s, ActiveProgramStep::PickUpFeeder { nozzle_id: nzid, .. } if nzid == &nozzle_id))
+    .ok_or(PnpError::UnexpectedError(format!(
+      "No pickup step for nozzle {nozzle_id} after align"
+    )))
+}
+
+async fn scan_single_nozzle(
+  nozzle_id: u8,
+  side: camera::CameraSide,
+  args: camera::CaptureArgs,
+  comp_def: &database::CompDef,
+) -> crate::Result<Option<super::NozzleScan>> {
+  use image::{DynamicImage, GrayImage, Rgba};
+  use pick_and_put_lib::computer_vision::find_bounding_rect;
+
+  let gray_img: GrayImage = camera::capture_nozzle(nozzle_id, side, args)
+    .await?
+    .try_into()?;
+
+  let img_width = gray_img.width() as f32;
+  let img_height = gray_img.height() as f32;
+  let dyn_img: DynamicImage = gray_img.clone().into();
+
+  let Some(rect) = find_bounding_rect(&gray_img.into()) else {
+    format_aplog!("Scanned nozzle {nozzle_id} on {side:?} no component")
+      .with_image_marked(dyn_img, "empty")
+      .publish();
+
+    return Ok(None);
+  };
+
+  if comp_def.size_x.is_some() && comp_def.size_y.is_some() {
+    let width = px_to_mm(rect.width(), CameraSide::Back);
+    let height = px_to_mm(rect.height(), CameraSide::Back);
+
+    if (width - comp_def.size_x.unwrap()).abs() > 2.0
+      || (height - comp_def.size_y.unwrap()).abs() > 2.0
+    {
+      format_aplog!(
+      "Scanned nozzle {nozzle_id} on {side:?} but component size mismatch\n  {} x {} vs expected {} x {}",
+      rect.width(),
+      rect.height(),
+      comp_def.size_x.unwrap_or(0.0),
+      comp_def.size_y.unwrap_or(0.0)
+    )
+    .with_image(dyn_img)
+    .with_drawn(|img| {
+      use imageproc::drawing::*;
+      draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+    })
+    .publish();
+
+      pickplace::placedown(&pickplace::PlaceDown {
+        nozzle_id,
+        to: pickplace::PlacedownTo::Waste,
+      })
+      .await?;
+
+      return Ok(None);
+    }
+  }
+
+  let center_comp = rect.center();
+  let angle_degrees = rect.rotation();
+  let offset_x = px_to_mm(center_comp.x - img_width / 2.0, side);
+  let offset_y = px_to_mm(center_comp.y - img_height / 2.0, side);
+
+  format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({offset_x}, {offset_y} {angle_degrees}°)")
+    .with_image_marked(dyn_img, format!("{} degrees", rect.rotation()))
+    .with_drawn(|img| {
+      use imageproc::drawing::*;
+      draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+    })
+    .publish();
+
+  Ok(Some(super::NozzleScan {
+    offset_x,
+    offset_y,
+    angle_degrees,
+  }))
 }

@@ -3,12 +3,13 @@ import { assign, fromCallback, setup, spawnChild, stopChild } from "xstate";
 import type {
   ActiveProgram,
   ActiveProgramNext,
+  CompDef,
   CompileProgramArgs,
-  CompileProgramComponentIn,
-  Component,
+  ComponentFoundIn,
   ProgramDef,
 } from "@/bindings";
 import { type Api, unwrap } from "@/lib/api";
+import { assert } from "@/lib/assert";
 import { matches } from "@/lib/matches";
 import { makeActors } from "@/lib/state-machines/make-actors";
 
@@ -24,10 +25,10 @@ export default setup({
       error?: any;
 
       // Component id -> feeder id
-      inFeeders?: Record<number, Component>;
+      inFeeders?: Record<number, CompDef>;
 
       // Component id -> where to find it
-      assigned?: Record<string, CompileProgramComponentIn>;
+      assigned?: Record<string, ComponentFoundIn>;
 
       // Nozzle nr -> Nozzle definition id
       nozzles?: Record<number, string>;
@@ -50,17 +51,11 @@ export default setup({
       async loadDefinition(api: Api, programDefId: string) {
         return api.db.programDefs.get.query(programDefId).then(unwrap);
       },
-      async loadFeeders(api: Api) {
-        return api.feeder.componentsActive.query().then(unwrap);
+      async loadFeedersAttached(api: Api) {
+        return api.feeder.getAttached.query().then(unwrap);
       },
-      async setFeederActive(api: Api, assigned: Record<string, CompileProgramComponentIn>) {
-        for (const componentId in assigned) {
-          const placed = assigned[componentId];
-          if (placed.in === "Feeder") {
-            const feederId = placed.feeder_id;
-            await api.feeder.componentSetActive.mutate(feederId, componentId).then(unwrap);
-          }
-        }
+      async loadNozzlesAttached(api: Api) {
+        return api.nozzle.getAttached.query().then(unwrap);
       },
       async compileProgram(api: Api, args: CompileProgramArgs) {
         return api.activeProgram.compile.mutate(args).then(unwrap);
@@ -83,7 +78,7 @@ export default setup({
     }),
   },
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMANgDMlWwEZLAFgCcADnUB2a5dtOADQgAJ6Ijh4ujpQuAKyxHnax3vEesQC+6cGCWHiExORUNHSMLGwclLL8lDnC+WJFkqUyDDwKxgw6qo66SCDIBkYqDKYWCK72Tq6ePn4BjsFhCG6x9i7W1o7qseoeTsm2mdkYuSIF4nKihZRyABboBmDMHGaKOqYDhh2jiBvqlLFHLENsD-IC-ItwnYPDENpZ1LY3JtVt4PEd+ic6lcLtjGnQALQQMAAM0YQ3YrHYnFafAEmLyuJujOKEEJJLJHRabSUwy6Wg+g2+fTGW1ilkoHhSPnBEWsiUhCEcdjclCRfl2lm86nUzm86NqDPOVEuRokBOJYEgYFQsEpFSqdKEhoaTNNLPxFqtNq58h5ai07z6n3JI2F4XWMOSHkcbhc3ls2oRC1C4Xj4rcMdsgJSzhWLn19LOLpNLvd2FghigDA9lqJNrt1J41QNReuJeuZYrJCrNa9sB97V5Af5QcFwx+iojANRMbjCe1QRTiuVqrhGq1Os1BadrZxpvQXGtXBIYAA7sx2xRA-ovuOw5O5dPo7H44nF0tHLY0qqXJr1G5vDjJVY23U56jbRkDyPE9z1gMBFEoBh0AAL2Qq8RxvEMJ0cFJrEoSwIhnDxEksWI3AVJUXBhLYVh8BF4XiPUsgxHdwL3F0oNQY8z2YctKwYV0Bg4Bg3gw-oxxMe8YxSVVbEAuwomsBJ1EsCjvFIiVbGsJMs1cXZrFArFTUvKhOO488+O7ASSypETul6TChVAEUNhVMi5KAz94ghJcgTFSggWsFxdhcULSOcQznQg-dDy4mDmCs9BUCoABXBhLKrSBr3E29JOcqE3HsIK9jVNI5J8j84jw+FbFIhTtMzSLd2NRkMurT061tcpG1pGpCzYlrTTa3tOoHP1OmHBycqw+94XcSg-HcTYVMSDxyN8tbvAWyxSMBGxPCVQ5mJbAbBOihp8RbBtKhpZt+sZEyzooS7CzGjo+Sm4MnPMKxVgcZx3C8Xx-HfcIgS2sKlKo2IgN8JrTsekyXp3ZhrQwVAajIJRiSS3A+tYh7CaNZHTjeodtDEr673yxVtnFSUdhzTZVusCiYZcAK3E1YKomcHCMmO+7jKJi60aS5gACNsDkXhsqpvKfofSMZxfeckzZ38Fq5+Nlu5yw3Hh1q5GUQ8SeEZg4IQ6WTbAOWJNDGmtjsBxLC8BJVjSXwFWjAFE3UIKsyCuMDMFgmhuNkhTZbSgzPi2BFDAZAY4YORbcp+2JylSgtScXZc2fWIFXWaIubVGGyMBF9DfDm2zbwGPYvM5hktwKC7dyh3FaznOtmjfWC4VDMObcf2QbFNI7CY44w5da3I7AOu8djnj48TyhkuwMgrPwFLUGSuz047zOdmzpM8-7mNC987YYSzQq-z8QCp5YsCjdr6Pl9ghOk8UdB25mmm3cz59wOisBUfgYTBT8K7QCExdjV1nhHKOhZKCr2QNdB0+NX413novVB38yb+gpp9DOUk-ynwTH3f8OpiIKkAiqUuQVvDeE8BmWqCDrhz2QTufBidUZ7ySpjbGuMsFGUQe-FBaDCETWIQKI+ZD1KUHUOsGcqQbBKQVE4Bhqx-xyQiJKaMHDxBcIXtHFuUEMG3UdNg8RuCzFgFboeaRH05EAMVjYSYAMZjA3mBRNwKx8I30RD4JEhUjrTxsZwpBpjJHf3xBvLeVYd57zACJSxTZrFiKiRInhaD4lgE3tvXe+9FDOMmq476YwWH2BonJfWn5PwuEHkpGIo85L-giFzRwRiqAmLwXk3+6TeonTfnY2Jid8S-zKbI0c8jHbkJzufah+jwH61VG0hMOwR7AkyMxJCRJ4BBiFg0Cp1NFb4lZkuC5Si-a3MTGkHpZopBQFOQrMYv4-GPldq4V2iJ4j+OfiM4WRpXmdzGDsWI+E+4wy2MolYdgKKakhZDNatVwow0eYje4jxQUTniPYV2zgYXancMCCiGxojWC5nsHCiIoiAUxcySQbJSQMDcfLMFiAPA2BdgiEeSoqVZlsOSr8nNNRBX8P4rwaJQ6RPYh2ZlHVrSHMcmckUdUArAicEFfxtgXCg0VGkFUWplIpC-HqwFxzzoKoJMNJVNpcVkM2JquwlFdX6uTB+aEYrfC-kRDMGVESsnyvEJ-R1jtgYLVqikKMJFHCetTPNUeSk2ErUDS-YNg1Z5dh7PalV01KlWFIiqIlo9iK+Bhpcj8ntAmmo9haxlwKLotnDYraM1V9FBNdr+VSvktLpl-FS5ICQlQqUbcWXE+IxaoFbeq7lEpuWREClRD5vkdh4SpZqeN489haUeX0ltsy3Hgs1DEOSMoAKomUWzFUcQnARGCqKTY+ZZWZsoAelBYaj2FoQMOs9TNpJXqadfTWlbJSkSos4dhr6orGOif07+s7wzzW0lzPwKxYzaSvksCuDhQTbv8TA-d8H7GOLAEh2mWYYhdIIlmbYSJvYZnWX4S+fzy7EZyacXhyB8mFKScU1JigKNbHhBKbZdhJVc31RRFSJdB2+G5XJTwlqZ7ZLGbkuJv9hPbDwt4WUqaVjxmA0sLDrTFpAn0lmAWmQgA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAVgDMlWwEZLAFgAc6gOwBObwDZLS28AGhAAT0RnT2tKP28gt2tPFxdLR28AXwzQwSw8QmJyKho6RhY2DkpZfkpc4QKxYskymQYeBWMGHVVHXSQQZAMjFQZTCwRXeydXDx9-QJDwxG87Shc-P3d1N29bNz91TOyBjDyRQvE5USLKOQALdAMwZg4zRR1TQcNOscQ-a3UlGsjms1jcyU8jjc4MsoQiCBBqzclgOM0s0LBLiyOVO9Wul3xTToAFoIGAAGaMYbsWCsdicNp8AS4-KE25skoQUkUqmdWCtdpKEbdLSfIY-frjDzeSieHbqGw7FJePxwyK2VyUSxOOV+KF2AJubEnISsi5UK7myjoLhgVBcEhgADuzEtjQ+-S+1NGksiLmiDnR6kcnkOoZssKWCOs3kclAxbkc6Tse0cfmNdTNjXZVptdodzuYsDAikoDHQAC8KxQPfpviNfgjLD5Yn5bLs9YkUds1Qj3FMXCs0yt4rsscdM+ds26bnn7Y6XdhYIYoAwc4MOAx3qLPeKG76m4PKP5tgDgSlIb3HHtPA5-LZ1AF1O4fBmWVObjPxHOCy6SKv0FQKgAFcGCXFcOAgWsBj3EwD2cENKEOWw4k8A40w1K8gjjFIHxWFwAXWdY31ND8CStL8wGJSc6UqapmVIhpPzZSjqPfAV5CFNQtGgr0JVAcYbCmZwtjmAIgivEFbxSII0MsLwdhREiziY8jp0JNjSOYO0MFQWoyCUclANwWp31Ui0WI0ycOI6YUeJ3OtvUbKF4mPXxoRSZF-CvdYZTbTFdmsNsNksZS8QoyzzWJHTAOYAAjbA5F4XjYJ9ASrHUBU3N8OUuxcdJI3hRx8pla8Y3yuxvAIgiwqzZirU5YklEURK7kgWiGR4GpJ3M9cbka5rWsgGyuK6ey+kc-jzEQdRe3UWqyIshrJCaxQWvudqKk6plTMYyLswGtahogEbOh6bQHJg+s4PShBZqjeaJzMtlEuUW1NLOIsS0oV6SFtFLrrS6aEXUVYNUTIL9l8dRbGsXtEyBTLMtSWNQTidMnr2q1fveydrVtedC1gRQwGQa0GDkMAAacg9okBUMnHbPVbHbJxe3WONR0hLwkmsCMFt6nGqLxn8F2YIDcDzampvGOnZRh69-GvVnHF7WMXGPR98pKqr-gxnEsezIWPuEfH8zF4nScoIDsDIf8GHwYDUCArdpf3W65YZxXmZVq9QbcBwY02FwFX+cGBZeuQ3uF98zcJl1LbJxR0Ddm7gc9hWmeV3ZVajQ01kfWwfFBR9PCCCPsajv6Y9IyhE46qpGW657K+jk28DrknkFOuyLomq6aduqJ6YV8F8r8DxXF7ZIZVHCfvE8OUL1sCujar3HY-rmK9OQAzFCM1ATJ6yO27xxOe+4vuxUB5zm0sJDfI2DyJ8X3snFnuxit8QIUL8TxV5uMbPGEs8wN3ortFSJ9q7txMiA20F8xpX13DfA8kwHAiVmL4cS3kowhmfA4RIconD7G1HsAB4ggGby7sSG2dtVyO2dmALcYCm4MUga3aBZ9qG0Ptgwl2igEEin7nxd26ddiUEcMhTwRdkhtmDGrf4Bc2yBGDG2ReK9MbsLXqfKhpNiTJxYV1Nh4VtGcN0cgfR6BBHjWvoPYGw95bEOSGmSeLhewBFnoXbU8QgyBCyMccsZJ4Cehbo0WxMtEDEhwfCYkIYNa+BytsbwwYbApHIUSKQUBwmiPGKkSSqQ3IPj5gqQuyR0l9QoNktO4xiTuF7MScEawEm-xBBqIO5TKK3AeE8KpQNxjWBcPYdECFtjtjLgqK8SRbyg2bGhdY0QgihU0SY+qB0VpkkpAwb0wTJo5MQImOMaR9jImcCzZwiwiqgnsKCFEzhoRpjiI4DpbJRbOl6bffYSE5SqPWMGOGuDMQOAVGXRe15QxGmWXVNSqyigwPefBDYcZbCDM2P4Nw7h-SqgBRPeMiQqrQkXs2fwzyIpRW3vC26aRgxagOfsJIPMQw+WKgQsE7kUixg0QbLRMLxCHXWm1CAFL7GPhiBPPmMYoSopBD5UMspgToqCpCeSARymUNIkK-pzY1hFwBD4dIvgBmTJlARJw-pBzXhfEsrlKyKHrxrmcOOv4NWIF5tqumeqEmGtwc+e+AyQXgn+EmYMqq7UwM7qTZ1fYjwHCqgvO+KFX5RhjDEWGbZnAbG8IkJwIadG1zgWASNkjYZNMCBauwz5PDw1jJrfyClYY2CeZCxaP1Q1cL0Tw+hTt+GFpKfGZJYdoQrHbH7NIx5BnFRcjsPY+sTTcttbmh1idLE9qCrKKEi8FRVR8PIvOoMlFOGZv6DU44shAA */
   id: "programCompile",
   initial: "loading",
 
@@ -119,7 +114,7 @@ export default setup({
         choose: {
           on: {
             next: {
-              target: "load-definition",
+              target: "load-definitions",
               guard: ({ event }) => !!event.id && event.amount > 0,
               actions: assign({
                 amount: ({ event }) => event.amount,
@@ -128,69 +123,18 @@ export default setup({
           },
         },
 
-        "load-definition": {
+        "load-definitions": {
           tags: ["loading"],
 
           invoke: {
             src: "loadDefinition",
             input: ({ context, event }) => [context.api, event.id],
-
             onDone: {
-              target: "load-assign-feeders",
-
+              target: "load-attached",
               actions: assign({
                 definition: ({ event }) => event.output,
                 nozzles: () => ({}),
                 inFeeders: () => ({}),
-              }),
-
-              reenter: true,
-            },
-          },
-        },
-
-        "load-feeders": {
-          tags: ["loading"],
-
-          invoke: {
-            src: "loadFeeders",
-            input: ({ context }) => [context.api],
-            onDone: {
-              target: "overview",
-              actions: assign({
-                inFeeders: ({ event }) => event.output as any,
-              }),
-            },
-          },
-        },
-
-        "load-assign-feeders": {
-          tags: ["loading"],
-
-          invoke: {
-            src: "loadFeeders",
-            input: ({ context }) => [context.api],
-            onDone: {
-              target: "overview",
-              actions: assign({
-                inFeeders: ({ event }) => event.output as any,
-                assigned: ({ context, event }) => {
-                  const assigned: Record<string, CompileProgramComponentIn> =
-                    context.assigned ?? {};
-
-                  for (const inFeederId in event.output) {
-                    const inFeeder = event.output[inFeederId]!;
-                    if (context.definition?.components.some((c) => c.id === inFeeder.id)) {
-                      assigned[inFeeder.id] = {
-                        in: "Feeder",
-                        feeder_id: +inFeederId,
-                        params_id: inFeeder?.feederParamId ?? null,
-                      };
-                    }
-                  }
-
-                  return assigned;
-                },
               }),
             },
           },
@@ -215,30 +159,27 @@ export default setup({
                 }),
               }),
             },
-            "assign.component": [
-              {
-                reenter: true,
-                target: "assign-feeders",
-                guard: ({ event }) => (event.placed as CompileProgramComponentIn)?.in === "Feeder",
-
-                actions: assign({
-                  assigned: ({ context, event }) => ({
-                    ...context.assigned,
-                    [event.id]: event.placed,
-                  }),
+            "assign.component": {
+              reenter: true,
+              target: "overview",
+              actions: assign({
+                assigned: ({ context, event }) => ({
+                  ...context.assigned,
+                  [event.id]: event.placed,
                 }),
-              },
-              {
-                reenter: true,
-                target: "overview",
-                actions: assign({
-                  assigned: ({ context, event }) => ({
-                    ...context.assigned,
-                    [event.id]: event.placed,
-                  }),
-                }),
-              },
-            ],
+              }),
+            },
+            "unassign.component": {
+              reenter: true,
+              target: "overview",
+              actions: assign({
+                assigned: ({ context, event }) => {
+                  const assigned = { ...context.assigned };
+                  delete assigned[event.id];
+                  return assigned;
+                },
+              }),
+            },
             "ignore.unassigned": {
               guard: ({ context }) =>
                 Object.keys(context.assigned!).length !==
@@ -259,16 +200,6 @@ export default setup({
                 },
               }),
             },
-          },
-        },
-
-        "assign-feeders": {
-          tags: ["loading"],
-
-          invoke: {
-            src: "setFeederActive",
-            input: ({ context }) => [context.api, context.assigned ?? {}],
-            onDone: "load-feeders",
           },
         },
 
@@ -307,6 +238,50 @@ export default setup({
           on: {
             back: "overview",
           },
+        },
+
+        "load-attached": {
+          invoke: [
+            {
+              src: "loadNozzlesAttached",
+              input: ({ context }) => [context.api],
+              onDone: {
+                actions: assign({
+                  nozzles: ({ event }) =>
+                    Object.fromEntries(
+                      Object.entries(event.output).map(([nozzleId, nozzleDef]) => [
+                        +nozzleId,
+                        nozzleDef!.id,
+                      ]),
+                    ),
+                }),
+              },
+            },
+            {
+              src: "loadFeedersAttached",
+              input: ({ context }) => [context.api],
+              onDone: {
+                target: "overview",
+                actions: assign({
+                  assigned: ({ context, event }) => {
+                    const assigned = { ...context.assigned };
+                    for (const [feederId, compDef] of Object.entries(event.output)) {
+                      assert(compDef);
+
+                      if (context.definition?.components.find((c) => c.id === compDef.id)) {
+                        assigned[compDef.id] = {
+                          in: "Feeder",
+                          feeder_id: +feederId,
+                        };
+                      }
+                    }
+
+                    return assigned;
+                  },
+                }),
+              },
+            },
+          ],
         },
       },
 

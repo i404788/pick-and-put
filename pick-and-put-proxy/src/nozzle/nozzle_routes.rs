@@ -1,6 +1,12 @@
+use std::collections::BTreeMap;
+
 use qubit_macros::handler;
 
-use crate::{RouteCtx, make_router};
+use crate::{
+  RouteCtx,
+  database::{DatabaseEntryDb, NozzleDef},
+  make_router,
+};
 
 #[handler(mutation)]
 async fn moveTo(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()> {
@@ -35,7 +41,47 @@ async fn rotate(_ctx: RouteCtx, args: super::NozzleRotate) -> crate::Result<()> 
   Ok(())
 }
 
+/// Returns all the components that are expected to be in feeders.
+/// The key is the feeder ID, and the value is the component.
+#[qubit_macros::handler(query)]
+async fn getAttached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> {
+  super::NozzlesAttached::get()
+    .nozzles
+    .iter()
+    .map(|(&id, &comp_def_id)| {
+      let comp_def = NozzleDef::db_get(&comp_def_id)?;
+      Ok((id, comp_def))
+    })
+    .collect()
+}
+
+/// Marks the following feeder to have component with the given ID in it.
+#[qubit_macros::handler(mutation)]
+async fn setAttached(_ctx: RouteCtx, id: u8, nozzle_def_id: uuid::Uuid) -> crate::Result<()> {
+  let mut nozzles = super::NozzlesAttached::get();
+  nozzles.insert(id, nozzle_def_id);
+  nozzles.save();
+
+  Ok(())
+}
+
+/// Marks the following feeder to have component with the given ID in it.
+#[qubit_macros::handler(mutation)]
+async fn clearAttached(_ctx: RouteCtx, id: u8) -> crate::Result<()> {
+  let mut nozzles = super::NozzlesAttached::get();
+  nozzles.clear(id);
+  nozzles.save();
+
+  Ok(())
+}
+
 make_router!(
-  //
-  moveTo, initialize, reset, action, rotate,
+  initialize,
+  reset,
+  action,
+  rotate,
+  moveTo,
+  getAttached,
+  setAttached,
+  clearAttached,
 );

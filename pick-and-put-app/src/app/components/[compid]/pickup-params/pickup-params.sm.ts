@@ -1,26 +1,42 @@
-import { assign, setup, stateIn } from "xstate";
-import type { CaptureArgs, FeederAction, ImageEntry, NozzleAction, PickupParams } from "@/bindings";
-import { type Api, unwrap } from "@/lib/api";
+import { assign, setup } from "xstate";
+import type {
+  Align,
+  CaptureArgs,
+  CompDef,
+  FeederAction,
+  ImageEntry,
+  NozzleAction,
+  PickupParams,
+} from "@/bindings";
+import { type Api, getWebP, unwrap } from "@/lib/api";
+import { fromPxToMm } from "@/lib/from-px-to-mm";
 import { makeActors } from "@/lib/state-machines/make-actors";
+import { type AngledRect, findBoundingRect, ImageWasm } from "@/pnp-lib/pick_and_put_lib";
 
 export default setup({
   types: {
     tags: {} as "loading",
     output: {} as PickupParams,
     input: {} as {
-      initial?: PickupParams;
       api: Api;
+      compDefId: string;
+      type: "tray" | "feeder";
     },
     context: {} as {
       api: Api;
       value: PickupParams;
-      captureArgs: CaptureArgs;
+      compDefId: string;
+      type: "tray" | "feeder";
 
       nozzleId?: number;
       feederId?: number;
-
       initial?: { x: number; y: number; z: number };
+
+      imageRect?: AngledRect;
       imageRef?: ImageEntry;
+      imageUrl?: string;
+
+      captureArgs: CaptureArgs;
     },
   },
   actions: {
@@ -37,6 +53,10 @@ export default setup({
     async getInitials(api: Api, feeder: number) {
       const [x, y] = await api.positionOf.query({ Feeder: feeder }).then(unwrap);
       return { x, y, z: 0 };
+    },
+
+    async getCompDef(api: Api, compDefId: string) {
+      return api.db.components.get.query(compDefId).then(unwrap);
     },
 
     async moveCaptureFeeder(api: Api, captA: CaptureArgs, feeder: number, x: number, y: number) {
@@ -72,6 +92,28 @@ export default setup({
         .then(unwrap);
     },
 
+    async pickupAndCapture(api: Api, captA: CaptureArgs, nozzle: number) {
+      await api.nozzle.action.mutate(nozzle, "SuckStart").then(unwrap);
+      const imageRef = await api.camera.captureNozzle.query(nozzle, "Front", captA).then(unwrap);
+      await api.placedown.mutate(nozzle, { to: "Waste" }).then(unwrap);
+
+      const webp = await getWebP(api, imageRef);
+      const bytes = new Uint8Array(await webp.arrayBuffer());
+      const wasmImage = ImageWasm.fromWebp(bytes);
+
+      const rect = findBoundingRect(wasmImage);
+      if (rect) {
+        wasmImage.drawAngledRect(rect);
+        return {
+          imageUrl: URL.createObjectURL(new Blob([wasmImage.toWebp()], { type: "image/webp" })),
+          imageRef,
+          rect,
+        };
+      }
+
+      return { imageRef, rect };
+    },
+
     async headToFeeder(api: Api, feeder: number, x: number, y: number) {
       await api.head.moveToWait
         .mutate({
@@ -85,16 +127,41 @@ export default setup({
     async headToNozzle(api: Api, nozzleId: number, x: number, y: number) {
       await api.head.moveToWait.mutate({ align: { Nozzle: nozzleId }, x, y }).then(unwrap);
     },
+
+    async headMove(api: Api, x: number, y: number, align: Align) {
+      await api.head.moveToWait.mutate({ x, y, align }).then(unwrap);
+    },
+
+    async reset(api: Api, feederId?: number) {
+      await api.nozzle.reset.mutate().then(unwrap);
+      if (feederId) await api.feeder.action.mutate(feederId, "Close").then(unwrap);
+    },
+
+    async save(api: Api, overwrite: Partial<CompDef> & { id: string }) {
+      const entry = Object.assign(
+        await api.db.components.get.query(overwrite.id).then(unwrap),
+        overwrite,
+      );
+
+      await api.db.components.put.mutate(entry).then(unwrap);
+    },
   }),
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QDEyTAJwAoEMM4FtYA6WMAFwFcAHAYjPIG0AGAXUVGoHtYBLc3lwB2HEAA9EARkkA2ACzEA7AGY5ygBzLJAVjkBORZIA0IAJ5SATJOIzmy5duaTm65jMcyAvp5Op02PEISAi4AN14hKD8ITFoIYTBiCNCuAGtE6MxcfCJiEPDIzIwEZK4AYxwBYRZWGtFuPiqRJHFEPVliC1U5Zj1tdR6LPpNzBAttbWIDLW0dRT0LCxlVb180GICcki4AMx2GAA0ATWIK6ioMCKj12PihRNL04iLsoOJd-Ypj05xzykvCjdiqUKk0anUWg1+IJmqAJGNFOopm4LHJ1Oo9OpbGoRogrG5iFo+m5nJp9MpViAXoFch9DiczhcrkVaJgMFwMMRqAAbSo7DkEZ5A160vb0n5-AHXfwlIQpUEw8Fseo8aHCUTwxGTQzqRS2bQyWQyGQWXFjCyGYiSZTjZQLbSKeZySnUrbvMVfE6hHDc3gQSpgADyHvI9Ao7s+5GOEM4qqaGrxiORJrRGKxzBxZjxkj0ek6iiW1p6ijkMj0LuFNO2Ie+3t9-vIQZDtBwEAgEfpMZAUPjLXhFqRehRqcx2OUZsWfU64zLWLk2j0ckUFf8IurkdrPr9AeDkdo9zETGVkLjMITCEki2sJtmdkdzC6egns2sC3Rsxk6kWA2dPiplbdOlPWIOtt0bXcGFoRl-jALsezPPtE0HYd0VHDNxyzMY7WsSREURDQf3GFcNjXDtgOgqVkBwXhuUgWgMAoDBTDg091UQhAFmsKxdXUZxZAdZhtAnRZmBsG0emUY0LGYFQvD-V03nyK4ADkuAALzU2i4gSJI5TSDIAMUsIVPUzSwFleVKkVNgWMaBC4UQE0zX6PNpn4+deMXOS1lXKsyPIAAtYghFM2jiBoWgAHccFgRtbLVWFWgQBwkR0FNP1zOR9GMTDrSxYhUKHLQljka0LGIrI-KAwLgtCxIIoo2Dj1jOy2Ic5L+itA1UQyxdsrNHMOiJXQi0UXp7AqzY3mqoKQo0sKIrmsziHILgoCgWj4t7dqUq69KMT69oBpNPNeiGNRZAMI1JtImbavm+q6FgHBQia9gT1axL4UvQ1CTUVwC0UfoxtNXKlhkK07XtQSdCy5d5MM0VI1muriHiSKhH3VHVvWzbmu7VivsQOQugKtRHUnBwFkUAaHSRBchl1Jxc0RcsEd8wCQxRh60a4DGw3IfyAq2+yktsPNHERS7lERJchNyyWxMxXjpMvL8bqqrn7uW9HMei2K3pVT7z0daxuu0CxXD0ZYstpqdVEZssXCB1ENc55HtbC3WoN+C5DY+hKTctc3Ld6G25GO+cyfO5RBIGIdyvZkjNY9pawv1gRIm0+5dJSJ4FKRhhueWjOrgs8orOqGz8fgtqkp+6xVA0GSLWBh9ad4pQF3kJYDXE9Q3emrW08SCiTIe7OHj0-PEfXIvPdH33-nHszy4VKvahrwmg7Nm9Q+t7oBqB5QrVkUqrG-EnJEHwuKCCnYgVObkeDoh--BWtaNv9lrA-Yh3CSHIaF27QrA5VGNIDorh3BdFmBoSQA8k6VXdvPN+Gx3jUDAJjVBmAP642-gTY2f8SYAJJMAy80gBpuAhrHdwMhZI9FcL+HyydkF31IJQMoqQrhJAgFpWAHCuGRFwV-EWdd4T-2trqJcJoobuDNBiRQSguhWD1AuSQ+hE7MKQUPD2-DOHcL0akegAjuE4xEVvQh7UGE2HNnHFQnF5ajAGIoxYNpDSOEXNIbQN8SDPQKFASeud9JCg5m8PxZcQSVyEIwZQm93o-22vXY0XE7BLDSdIT8NMwZ0KVu0QYl4uhyT-CFGI8AWgFzKQk0W8IAC0uEzSqCtHYSSGYsqOC-IJHxpAKA0CNr-Kxij5BuDRH1UqZ9hIWGIBMeQrhpKuA0P0LpSlAT+D6Yk+EZYIaXkcCTbK+gLYTi0MQJcMxXGqDLOorp1VjhrOqYgO0E4nBIk8voEskjipXJrAyJelEgS3LEYgC2J95iflcBmHiBZhLSGIBmIcaITS2ENEw-8oTb5Ri9FuBsTZIz-KJggXUE5rR5gvmNDQ4xLZ6ApIgqaaLvhj0KNRWiEBcXnj4sS2hjo9RdAGGAvEk5Og6F1AsW0aJvHUtIssqAqkHosvYuoxwnRujkpLPAihCsFxd2tnqPoxoMSaJRSwnRRdZU7V5QgOhkzXGTnUC5QS3kDXaLRcXWiJqkrzAGkMPMGhMqfjJVIz5qdUa9IDusywWTwFYkbhMLoJMQUGDFVomlc82Ej15hjV18J+iTB6CmIGksVBmtkC4KZCxrbyDtHqAN89U2l0iBmtoBYYWYgMLqewILw1SAmC47uNpeizEpciipQsF4SiZJEaVZl60cTGscmWFtBIlicNaI+sw-pDGSW4Fw0gq1sOwRgKd7rMItoKsMx0DoSZUsTbdLWe6n4v2ZSGu5F4LSUMdAVNMszLZX0HbPYdt6uAYMSrXPFBokTcTzY4XQuZQbgJcKJb1NrUkyQdPDK9Kd56GKuAep8mEgZ5gLDaC2CiMSSR3TVTDQi-QusfQC59Hb8WdSgaWa2LGhjX3FehthFGoDsM4VOh0xLJGYggdIdE8jfo0OY5s0t7G0NunCXWmjeL5WiRjSTC2KreKFukgoIlnEZJeVLF0vxkAp3wKjs4PoGJmB2AzDByw7hCQHXQilHQ3hvBAA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QDEyTAJwAoEMM4FtYBiWMAFwDoBjHAB3IFcMwBBDKWAbQAYBdRKDoB7WAEtyY4QDtBIAB6IAjDwBMANkoBWAOwAONfr1KALKoA0IAJ7LVAXzuXU6bHkKxKZJnUqQJxaTB5cl4BJBARcUkZOUUEVR4AZm0eVJ4lHR0THnUTHUsbBET1TRM9AE4tY3KdLVUtJXUHJzQITFx8Ik8KRh8-clIKbu9QuUiJKVlwuMyCxA1NJNz1csatPPrmkGc2106PL17KGHIASWkJnAAbEggZMEoxaQA3YQBrB532ty7DnxPzpcbggnq9aNFpKFRuFxhDYohEkpVJQkkpEjlVIk9Ak8nN4g1KJVESYVBVilVElsvnt3MMjgCLpJrrd7o8Xu9Pq1vvs6f8KICmcDQcJwZMuEo+NChKIJjFpog6iZKOo9LV1ElEqt1DoLNYEarKNl1PVEjolI1ypTHNsuTSusIAGYOrwADQAmjR6EwME8oMQ7oE2a8PpRqR1aY7nRR3Z6GMxfSD2aKZFD+GMZXD5QhjEqtJaDCZ1FpUuU8dlkkotMbdGZ1MVjVTbeH7U7XR7aHGfdI-ZgMMIMJQ6FccOQHf2CKGmz8PJG27HvQnhcnIfwpREM5N4Qg0aolIacljMlWsTk8VWdISVuj0bVEnnyo2XM2Z63ox7+oMqLO32vYZuszm2j5jwhbFjwpZ6ggJjlJoKiWkWx7oiSj67M+lDfuQMYfjgEAQOhr6YW6v4bnKoBxIBeYnqBJZnuUyIYg05TZCoiSqCYKHchGBFYRA-gdt6YDEVE-5kYgFHAdR4F4iqegopWZq1tq4EPtaYbTvhUaEb4vEDIEwRCbKUyidutQXoiGiqpqlYVOoeL6Ismq7spSiVGaHF2i+mkxvx8bdsgOBiFckDECw5AYFYBmZsZphVoSOQmCSWiOYkuKQQ0F6FnR0FMXUmL2KpU48hhABan4aV4xWRSJCiIFk5Qovo6SqJU0FVnicHIuUdGsSeGTFFaLRPupJXoXQYDSNS-qssKIZqUVBHFaN43UomYIjmKq5pjCJFGTVCDqCoypVkiWTGvUKrtSsPCUC5SV6D1KiNO5aEjQQwjPGAAASYA4VNgYzZyQ3zZpi1vR9304atIrrSmm1hNKwmkXt5oJSixp3uZ-WVu1Ojqoau50TwYFKPdOjPcNC2UFcwgAO6YAAcsIABeTNBX9DwA5OQNcSDVO0wzzOs2AUPLqm8Proju1xOaSWUNiOjlBUOhqCruqFKY9TKi1mIkqqlR6OTwMVYOYjUG8vSsNIEAAMJeswYDs0GHJc6hFO83Qpvm3Qls23bLAizDK6SltCOGVuB3XUWB2qKdqjnXo7X3ZHZQmLouOWg07EFdzLbu57FtW7bnYOwGHPsrNhU88bHtmwXvvFwHEJQhK6aS+HPAXru6xFoWximokONYjdRLlDk6rFBohtVxQi0117PtFwJxC9v2g7DqO44u5xufV-n3uF37wtLoHYut2HWYR0d0ex-H7U1Eqj26AYPB6Hk2pTzvM-af4YOCSHEvn2MnHa6XVQGGCYmiPQWh2rrCVDlMwZpEgpRWEoD+nljYfh8iwKqSM4jAMJKA0eMcIFYmgZBFyqdCQNCqMrECCRUHZ1dkbL+H4HRPDELAAAFjgqW8wEgELAcQkkpD2qqGMIaVOtZmqsS6gbRh290EsJ0iFMADoWBcMoA6W0PCtyVAEV1BomplZXkTjoZIo9KyVBVC5ZqWdBpMOnuQRaWDfT+UCsFUK4UdEAWLCiDONRsQlBJEoO+mJlTpHVFeMwWIGH2IUeVL+6iKCO05nNRxi0knkEbhtYO4s-y4OUOseqcEX5x2MZaAe5CxGdVToedUGQ3LyI8gkpxNBqZkEmqXJ2Fcc6KNadQdpYAVrHybnDM+UU9o8DxDwNBmj2FcMgJ4HAzxfQpPLoDBxXQ2EXAWXhWAyzFxJhPmM7abcswkwMH4lKloFZVhAvkch6JkQrC0EUompoiwOGtNIYQbR4DhDSUQcZ1U4gAFoYJ4lBRkOBhDM4K2grEm0vTeTAoKfECC6tciGiSqYO8lYrJiNmX8b+5BUW8IQIrSg9Q0g1jMfUaCeJ6yEgqFUFytR6hPSaWhYlDIgT-NDhMvBlLqHamyKZOoSRGXQTisaaCcc6xJEyLMjC7oyXhzyEBGJJhTQ5FxmrBElYr71EVnUKyJRlXcXbH7X0arzlE3qinaJTV7pILPB3OWUCmIlGLKPfQdikWbL6TxCQtrjIvM1TmHV2pjRlmKCiaCZRmrYkLAkLQFqvJWs7K4gKQUIChuRq8uBSV6iqhji5GoZ4NAojqHmXcSDdCWnTRVfNYKyiQoNGBHINQ7w+s+Vyt2xthBjQmraFt8wahyzUHWvMVZdwmEulAtG6QQJMRfnkf1gK+mg3el9H6ebTmAL2kxWSpgQKVnSIWe1g8tCEgJi-VYJNdVNq-tTOmGBGYsyCmO7ciILyVBjgYLIqQqzzvIYqCR6wMh6GMA0Se-bmGtLnnXRe9tv1IPqorbV3cVC5GMKEzq1DdCYnls+1p-Rv3mn1duCpcVLFVmqLY0jzjrV+RzZAb9x6brZEShe9UeY77am0CTDQuMzFFgVkxygmS0PiLxblaDB0mKVPViWiD2raivMRHIuJzSRoDNEEM0dB6JnkCHcocelBkGjygUTUyDygoOlJftXQQFmo2L0OqOiuoABGwhyCmYIOZgkVmX7Fl0GnSwPooCcKc5kC8tbVh0Q8+BOOlgaZiAgOQThtgpkgE4WAMQ0WnNtr2uJ1ziWxGedS+QizIWbPhaVfB2k2yOH5f3QKkF5mdRySSv1KdagyHqxcpHFqisPPIO1bMlruylkrO7BRnU110i9YVcA+ooj9DDyKbkU02roNTfmW12b7HjOdfiOkE95YgnFhOu1dE10EqvJjtqJKZQrQOCAA */
   id: "FeederParams",
+
   initial: "setup",
+
   context: ({ input }) => ({
     api: input.api,
+    type: input.type,
+    compDefId: input.compDefId,
 
-    value: input.initial ?? {
+    value: {
       id: self.crypto.randomUUID(),
+      offsetX: 0,
+      offsetY: 0,
+      offsetZ: 0,
     },
 
     captureArgs: {
@@ -105,37 +172,61 @@ export default setup({
       flash_outer: true,
     },
   }),
+
   states: {
     setup: {
-      on: {
-        set: {
-          target: "setup",
-          actions: assign({
-            feederId: ({ context, event }) => event.feederId ?? context.feederId,
-            nozzleId: ({ context, event }) => event.nozzleId ?? context.nozzleId,
-          }),
+      states: {
+        edit: {
+          on: {
+            next: "getInitials",
+
+            "set.setup": {
+              target: "edit",
+
+              actions: assign({
+                feederId: ({ context, event }) => event.feederId ?? context.feederId,
+                nozzleId: ({ context, event }) => event.nozzleId ?? context.nozzleId,
+              }),
+            },
+          },
+        },
+
+        getInitials: {
+          invoke: [
+            {
+              src: "getInitials",
+              input: ({ context }) => [context.api, context.feederId!],
+              onDone: {
+                actions: assign({ initial: ({ event }) => event.output }),
+              },
+            },
+            {
+              src: "getCompDef",
+              input: ({ context }) => [context.api, context.compDefId],
+              onDone: {
+                actions: assign({
+                  value: ({ context, event }) =>
+                    (context.type === "feeder"
+                      ? event.output.feederParams
+                      : event.output.trayParams) ?? context.value,
+                }),
+              },
+            },
+            {
+              src: "reset",
+              input: ({ context }) => [context.api, context.feederId],
+              onDone: "#FeederParams.offsetXY",
+            },
+          ],
         },
       },
-    },
 
-    movingFeeder: {
-      invoke: {
-        src: "headToFeeder",
-
-        input: ({ context }) => [
-          context.api,
-          context.feederId!,
-          context.initial!.x + (context.value?.offsetX ?? 0),
-          context.initial!.y + (context.value?.offsetY ?? 0),
-        ],
-
-        onDone: "offsetXY",
-      },
+      initial: "edit",
     },
 
     offsetXY: {
       states: {
-        capturingFeeder: {
+        capturing: {
           invoke: {
             src: "moveCaptureFeeder",
             input: ({ context }) => [
@@ -146,7 +237,7 @@ export default setup({
               context.initial!.y + (context.value?.offsetY ?? 0),
             ],
             onDone: {
-              target: "validateOffset",
+              target: "edit",
               actions: assign({
                 imageRef: ({ event }) => event.output,
               }),
@@ -155,16 +246,16 @@ export default setup({
           },
         },
 
-        validateOffset: {
+        edit: {
           on: {
             "set.offsetXY": {
               reenter: true,
-              target: "capturingFeeder",
+              target: "capturing",
               actions: [{ type: "setParams" }],
             },
 
             "add.offsetXY": {
-              target: "capturingFeeder",
+              target: "capturing",
               actions: assign({
                 value: ({ context, event }) => ({
                   ...context.value!,
@@ -174,216 +265,173 @@ export default setup({
               }),
             },
 
+            capture: "capturing",
             next: {
-              target: "#FeederParams.movingNozzle",
-              reenter: true,
+              target: "#FeederParams.offsetZ",
+              actions: assign({
+                imageRef: () => undefined,
+              }),
             },
-
-            capture: "capturingFeeder",
           },
         },
 
         capturingFailed: {
           on: {
-            retry: "capturingFeeder",
+            retry: "capturing",
           },
         },
       },
 
-      initial: "capturingFeeder",
-    },
-
-    movingNozzle: {
-      invoke: {
-        src: "headToNozzle",
-        input: ({ context }) => [
-          context.api,
-          context.nozzleId!,
-          context.initial!.x + (context.value?.offsetX ?? 0),
-          context.initial!.y + (context.value?.offsetY ?? 0),
-        ],
-
-        onDone: "offsetZ",
-      },
+      initial: "capturing",
     },
 
     offsetZ: {
       states: {
-        nozzle: {
-          initial: "up",
-          states: {
-            up: {
-              on: {
-                waste: {
-                  target: "wasting",
-                  guard: stateIn("offsetZ.sucking.suck") as any,
-                },
-
-                capture: {
-                  target: "capturingNozzle",
-                  guard: stateIn("offsetZ.sucking.suck") as any,
-                },
-
-                "nozzle.toggle": {
-                  target: "down",
-                  guard: stateIn("offsetZ.feeder.open") as any,
-                },
-
-                save: {
-                  target: "#FeederParams.saving",
-                  reenter: true,
-                },
-              },
-              invoke: {
-                src: "nozzleTo",
-                input: ({ context }) => [context.api, context.nozzleId!, "up"],
-              },
-            },
-
-            down: {
-              on: {
-                "nozzle.toggle": "up",
-                "set.offsetZ": {
-                  reenter: true,
-                  target: "down",
-                  actions: [{ type: "setParams" }],
-                },
-                waste: {
-                  target: "wasting",
-                  guard: stateIn("offsetZ.sucking.suck") as any,
-                },
-                capture: {
-                  target: "capturingNozzle",
-                  guard: stateIn("offsetZ.sucking.suck") as any,
-                },
-              },
-
-              invoke: {
-                src: "nozzleTo",
-
-                input: ({ context }) => [
-                  context.api,
-                  context.nozzleId!,
-                  context.initial!.z + (context.value?.offsetZ ?? 0),
-                ],
-              },
-            },
-
-            wasting: {
-              invoke: {
-                src: "wasteBucket",
-                input: ({ context }) => [context.api, context.nozzleId!],
-                onDone: "#FeederParams.movingNozzle",
-              },
-            },
-
-            capturingNozzle: {
-              invoke: {
-                src: "captureNozzle",
-                input: ({ context }) => [
-                  context.api,
-                  context.captureArgs,
-                  context.nozzleId!,
-                  context.feederId!,
-                ],
-                onDone: {
-                  target: "up",
-                  actions: assign({
-                    imageRef: ({ event }) => event.output,
-                  }),
-                },
-              },
-            },
+        openFeeder: {
+          invoke: {
+            src: "feederAction",
+            onDone: "moveHead",
+            input: ({ context }) => [context.api, context.feederId!, "Open"],
           },
         },
 
-        feeder: {
-          states: {
-            closed: {
-              invoke: {
-                src: "feederAction",
-                input: ({ context }) => [context.api, context.feederId!, "Close"],
-              },
-
-              on: {
-                "feeder.toggle": "open",
-              },
-            },
-
-            open: {
-              invoke: {
-                src: "feederAction",
-                input: ({ context }) => [context.api, context.feederId!, "Open"],
-              },
-
-              on: {
-                "feeder.toggle": {
-                  target: "closed",
-                  guard: stateIn("offsetZ.nozzle.up") as any,
-                },
-              },
-            },
+        moveHead: {
+          invoke: {
+            src: "headMove",
+            onDone: "lowerNozzle",
+            input: ({ context }) => [
+              context.api,
+              context.initial!.x + (context.value?.offsetX ?? 0),
+              context.initial!.y + (context.value?.offsetY ?? 0),
+              { Nozzle: context.nozzleId! },
+            ],
           },
-
-          initial: "closed",
         },
 
-        sucking: {
-          states: {
-            idle: {
-              invoke: {
-                src: "nozzleAction",
-                input: ({ context }) => [context.api, context.nozzleId!, "SuckStop"],
-              },
-              on: {
-                "sucking.toggle": {
-                  target: "suck",
-                  guard: stateIn("offsetZ.nozzle.down") as any,
-                },
-              },
-            },
-            suck: {
-              invoke: {
-                src: "nozzleAction",
-                input: ({ context }) => [context.api, context.nozzleId!, "SuckStart"],
-              },
-              on: {
-                "sucking.toggle": "idle",
-              },
-            },
+        lowerNozzle: {
+          invoke: {
+            src: "nozzleTo",
+            onDone: "edit",
+            input: ({ context }) => [context.api, context.nozzleId!, context.value.offsetZ ?? 0],
           },
+        },
 
-          initial: "idle",
+        pickupAndCapture: {
+          invoke: {
+            src: "pickupAndCapture",
+            input: ({ context }) => [context.api, context.captureArgs, context.nozzleId!],
+
+            onDone: [
+              {
+                target: "moveHead",
+                guard: ({ event }) => !!event.output.rect,
+                actions: assign({
+                  imageRect: ({ event }) => event.output.rect!,
+                  imageUrl: ({ event }) => event.output.imageUrl!,
+                  imageRef: ({ event }) => event.output.imageRef,
+                }),
+              },
+              {
+                target: "moveHead",
+                actions: assign({
+                  imageRect: () => undefined,
+                  imageUrl: () => undefined,
+                  imageRef: ({ event }) => event.output.imageRef,
+                }),
+              },
+            ],
+
+            onError: "capturingFailed",
+          },
+        },
+
+        edit: {
+          on: {
+            move: "lowerNozzle",
+            capture: "pickupAndCapture",
+            "refresh.feeder": "closeFeeder",
+            finish: "reset",
+          },
+        },
+
+        capturingFailed: {
+          on: {
+            retry: "pickupAndCapture",
+          },
+        },
+
+        reset: {
+          invoke: {
+            src: "reset",
+            onDone: {
+              target: "#FeederParams.finished",
+              reenter: true,
+            },
+            input: ({ context }) => [context.api, context.feederId],
+          },
+        },
+
+        closeFeeder: {
+          invoke: {
+            src: "feederAction",
+            onDone: "moveHead",
+            input: ({ context }) => [context.api, context.feederId!, "Close"],
+          },
         },
       },
 
-      type: "parallel",
+      initial: "openFeeder",
+
+      on: {
+        "set.offsetZ": {
+          actions: assign({
+            value: ({ context, event }) => ({
+              ...context.value!,
+              offsetZ: event.offsetZ ?? context.value?.offsetZ,
+            }),
+          }),
+        },
+      },
     },
 
-    saving: {
-      invoke: [
-        {
-          src: "feederAction",
-          input: ({ context }) => [context.api, context.feederId!, "Close"],
-        },
-        {
-          src: "nozzleAction",
-          input: ({ context }) => [context.api, context.nozzleId!, "SuckStop"],
-        },
-        {
-          src: "nozzleTo",
-          input: ({ context }) => [context.api, context.nozzleId!, "up"],
-        },
-        {
-          src: "saveParams",
-          input: ({ context }) => [context.api, context.value!],
-          onDone: "saved",
-        },
-      ],
-    },
+    finished: {
+      initial: "saving",
+      states: {
+        saving: {
+          invoke: {
+            src: "save",
+            onDone: "saved",
+            input: ({ context }) => {
+              const entry: Partial<CompDef> & { id: string } = {
+                id: context.compDefId,
+                image: context.imageRef!.id,
+                sizeX: fromPxToMm(context.imageRect!.width, "Back"),
+                sizeY: fromPxToMm(context.imageRect!.height, "Back"),
+              };
 
-    saved: {
-      type: "final",
+              if (context.type === "feeder") {
+                entry.feederParams = { ...context.value, confirmed: false };
+              } else {
+                entry.trayParams = { ...context.value, confirmed: false };
+              }
+
+              return [context.api, entry];
+            },
+          },
+        },
+
+        saved: {
+          type: "final",
+        },
+      },
+    },
+  },
+
+  on: {
+    "set.captureArgs": {
+      actions: assign({
+        captureArgs: ({ event }) => event.args,
+      }),
     },
   },
 });

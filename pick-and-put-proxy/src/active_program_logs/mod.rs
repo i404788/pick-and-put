@@ -70,6 +70,7 @@ impl APLog {
   }
 
   pub fn publish(self) {
+    log::info!("Publishing APLog: {}", self.message);
     tokio::spawn(async move { ACTIVE_PROGRAM_LOGS.modify(|f| f.insert(0, self)).await });
   }
 }

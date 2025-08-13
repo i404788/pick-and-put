@@ -1,9 +1,10 @@
-mod nozzle_align;
 mod nozzle_routes;
 mod nozzle_status;
+mod nozzles_attached;
 mod nozzles_memory;
 
 pub use nozzle_routes::router;
+pub use nozzles_attached::*;
 
 use std::{collections::BTreeMap, time::Duration};
 
@@ -12,7 +13,6 @@ use tokio::time::{Instant, sleep};
 
 use crate::{PacketBuilder, ensure, seq, udp::get_udp_socket};
 
-pub use nozzle_align::*;
 pub use nozzle_status::*;
 pub use nozzles_memory::NozzleMemory;
 

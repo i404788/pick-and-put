@@ -4,6 +4,8 @@ use tokio::time::sleep;
 
 use crate::{head, nozzle, position::Position};
 
+use super::NozzlePosition;
+
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "to")]
 #[qubit::ts]
@@ -26,15 +28,8 @@ pub struct PlaceDown {
   pub to: PlacedownTo,
 }
 
-struct PlaceDownLoc {
-  x: f32,
-  y: f32,
-  z: i16,
-  rotation: f32,
-}
-
 impl PlacedownTo {
-  fn coords(&self) -> crate::Result<PlaceDownLoc> {
+  fn coords(&self) -> crate::Result<NozzlePosition> {
     let z = 150;
     match *self {
       Self::Place {
@@ -42,7 +37,7 @@ impl PlacedownTo {
         y,
         z: given_z,
         rotation,
-      } => Ok(PlaceDownLoc {
+      } => Ok(NozzlePosition {
         x,
         y,
         z: given_z.unwrap_or(z),
@@ -51,7 +46,7 @@ impl PlacedownTo {
 
       PlacedownTo::Waste => {
         let (x, y) = Position::Wastebasket.into_xy()?;
-        Ok(PlaceDownLoc {
+        Ok(NozzlePosition {
           x,
           y,
           z,

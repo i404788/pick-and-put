@@ -20,6 +20,11 @@ pub trait DatabaseEntry: serde::de::DeserializeOwned + serde::Serialize {
   fn image_ids(&self) -> impl Iterator<Item = &uuid::Uuid> {
     [].iter()
   }
+
+  fn before_remove(&self) {
+    // Default implementation does nothing.
+    // Can be overridden by types that need to do something on removal.
+  }
 }
 
 pub trait DatabaseEntryDb: DatabaseEntry {
@@ -97,6 +102,8 @@ pub trait DatabaseEntryDb: DatabaseEntry {
         for id in entry.image_ids() {
           ImageEntry::mark_temp(id)?;
         }
+
+        entry.before_remove();
       }
     };
 

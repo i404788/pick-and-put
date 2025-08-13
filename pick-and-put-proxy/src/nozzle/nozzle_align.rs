@@ -7,26 +7,26 @@ use crate::{
 use imageproc::image::{DynamicImage, GrayImage, Rgba};
 use pick_and_put_lib::computer_vision::find_bounding_rect;
 
-#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[qubit::ts(rename_all = "camelCase")]
 pub struct NozzleScanResult {
   pub width: f32,
   pub height: f32,
   pub offset_x: f32,
   pub offset_y: f32,
   pub angle_degrees: f32,
+  pub image: DynamicImage,
+  pub rect: imageproc::rect::Rect,
 }
 
 impl NozzleScanResult {
-  pub fn identity() -> Self {
-    NozzleScanResult {
-      width: 0.0,
-      height: 0.0,
-      offset_x: 0.0,
-      offset_y: 0.0,
-      angle_degrees: 0.0,
-    }
-  }
+  // pub fn identity() -> Self {
+  //   NozzleScanResult {
+  //     width: 0.0,
+  //     height: 0.0,
+  //     offset_x: 0.0,
+  //     offset_y: 0.0,
+  //     angle_degrees: 0.0,
+  //   }
+  // }
 
   pub fn offset_point(&self, point: nalgebra::Point2<f32>) -> nalgebra::Point2<f32> {
     point + nalgebra::Vector2::new(-self.offset_x, self.offset_y)
@@ -58,6 +58,9 @@ pub async fn nozzle_scan(
       .publish();
 
     Ok(Some(NozzleScanResult {
+      rect,
+      image: dyn_image,
+
       width: rect.width(),
       height: rect.height(),
       angle_degrees,

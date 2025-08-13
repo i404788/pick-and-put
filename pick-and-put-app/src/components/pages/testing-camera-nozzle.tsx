@@ -1,9 +1,9 @@
 "use client";
-import { Button, Card, Image, Radio } from "antd";
+import { Button, Card, Radio } from "antd";
 import { useState } from "react";
-import { CrossedImage } from "@/app/components/[compid]/pickup-params/page";
-import { CameraSide } from "@/bindings";
-import { Api, getWebP, unwrap } from "@/lib/api";
+import type { CameraSide } from "@/bindings";
+import { type Api, getWebP, unwrap } from "@/lib/api";
+import { CrossedImage } from "../camera-sidebar";
 
 export function TestingCameraNozzle({ api }: { api: Api }) {
   const [nozzleId, $nozzleId] = useState(1);

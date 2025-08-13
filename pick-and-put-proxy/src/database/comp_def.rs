@@ -20,10 +20,6 @@ pub struct CompDef {
   /// If none are specified, the component is compatible with all nozzle types.
   pub allowed_nozzle_ids: Option<Vec<uuid::Uuid>>,
 
-  /// This is the ID of the feeder that this component is expected to be in.
-  /// Only if the component was in the feeder last time it was used.
-  pub expected_in_feeder_id: Option<u8>,
-
   pub size_x: Option<f32>,
   pub size_y: Option<f32>,
   pub size_z: Option<f32>,
@@ -38,12 +34,10 @@ pub struct CompDef {
   pub values: Vec<String>,
 }
 
-#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct PickupParams {
-  pub id: uuid::Uuid,
-
   pub angle: Option<f32>,
   pub offset_x: Option<f32>,
   pub offset_y: Option<f32>,

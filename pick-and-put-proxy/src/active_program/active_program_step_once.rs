@@ -2,7 +2,13 @@ use image::Rgba;
 use imageproc::image::GrayImage;
 use pick_and_put_lib::computer_vision::find_fiducial;
 
-use crate::{PnpError, active_program::StepResult, format_aplog, position::Position, px_to_mm};
+use crate::{
+  PnpError,
+  database::{self, DatabaseEntryDb},
+  format_aplog,
+  position::Position,
+  px_to_mm,
+};
 
 use super::ActiveProgramNext;
 
@@ -66,19 +72,43 @@ pub async fn active_program_step_once() -> crate::Result<()> {
       active.next = ActiveProgramNext::Step { step: 0 };
     }
 
-    ActiveProgramNext::RetryStep {
-      step: index,
+    ActiveProgramNext::RetrySteps {
+      ref steps,
       return_to,
     } => {
-      let _ignore = step_step(&mut active, index).await?;
-      active.next = ActiveProgramNext::Step { step: return_to };
+      let mut steps = steps.clone();
+      let _ignore = step_step(&mut active, steps.pop().unwrap()).await?;
+
+      if steps.is_empty() {
+        // If this was the last step, we will return to the step that called us.
+        active.next = ActiveProgramNext::Step { step: return_to };
+      } else {
+        // If there are more steps to retry, we will retry the next one.
+        active.next = ActiveProgramNext::RetrySteps { steps, return_to };
+      }
     }
 
     ActiveProgramNext::Step { step } => {
       active.next = step_step(&mut active, step).await?;
     }
 
-    ActiveProgramNext::ConfirmPlacedComponent => {}
+    ActiveProgramNext::ConfirmPlacedComponent {
+      comp_def_id,
+      return_to,
+    } => {
+      database::CompDef::db_mod(&comp_def_id, |f| {
+        // TODO: Better way of determining which to confirm?
+        if let Some(ref mut params) = f.tray_params {
+          params.confirmed = Some(true);
+        }
+
+        if let Some(ref mut params) = f.tray_params {
+          params.confirmed = Some(true);
+        }
+      })?;
+
+      active.next = ActiveProgramNext::Step { step: return_to };
+    }
   };
 
   super::ACTIVE_PROGRAM.set(Some(active)).await;
@@ -90,45 +120,19 @@ async fn step_step(
   active: &mut super::ActiveProgram,
   index: usize,
 ) -> crate::Result<ActiveProgramNext> {
-  use super::ActiveProgramStep as Step;
-
   let Some(step) = active.steps.get(index).cloned() else {
     return Err(crate::PnpError::UnexpectedError(format!(
       "No step at index {index}"
     )));
   };
 
-  match step.run(active).await? {
-    StepResult::MissingComponent => {
-      let Step::ScanNozzle { nozzle_id, .. } = step else {
-        panic!("Expected AlignNozzle step, got {step:?}");
-      };
-
-      let step = active.steps[0..index]
-        .iter()
-        .rev()
-        .position(|s| matches!(s, Step::PickUp(s) if s.nozzle_id == nozzle_id))
-        .ok_or(PnpError::UnexpectedError(format!(
-          "No pickup step for nozzle {nozzle_id} after align"
-        )))?;
-
-      log::warn!("Missing component in align ({index}), retrying pickup ({step})");
-      Ok(ActiveProgramNext::RetryStep {
-        return_to: index,
-        step,
-      })
+  Ok(step.run(active, index).await?.unwrap_or_else(|| {
+    if index + 1 < active.steps.len() {
+      ActiveProgramNext::Step { step: index + 1 }
+    } else {
+      ActiveProgramNext::ConveyerMove
     }
-
-    StepResult::Ok => {
-      log::info!("Step {index} completed successfully");
-
-      if index + 1 < active.steps.len() {
-        Ok(ActiveProgramNext::Step { step: index + 1 })
-      } else {
-        Ok(ActiveProgramNext::ConveyerMove)
-      }
-    }
-  }
+  }))
 }
 
 async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<()> {
@@ -229,7 +233,7 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     .publish();
 
   // Check with the matrix the first fiducial again
-  for fiducial in &active.program.fiducials {
+  for fiducial in &active.program.fiducials[0..1] {
     let fiducial = nalgebra::Point2::new(fiducial.0, fiducial.1);
     let fiducial = matrix.transform_point(&fiducial);
     let (x, y) = Position::OnPcb {

@@ -67,6 +67,10 @@ impl DatabaseEntry for ImageEntry {
   fn set_id(&mut self, id: uuid::Uuid) {
     self.id = id;
   }
+
+  fn before_remove(&self) {
+    std::fs::remove_file(self.path()).expect("Failed to remove image file");
+  }
 }
 
 impl From<crate::camera::CapturedImage> for ImageEntry {
@@ -96,11 +100,11 @@ pub fn getWebP(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<Vec<u8>> {
 
   let image = ImageEntry::db_get(&uuid)?;
 
-  let size = image.width / 2;
+  // let size = image.width / 2;
 
   image
     .get_dynamic_image()?
-    .resize(size, size, image::imageops::FilterType::Nearest)
+    // .resize(size, size, image::imageops::FilterType::Nearest)
     .write_to(&mut cursor, image::ImageFormat::WebP)
     .map_err(|e| PnpError::ImageConversion(format!("GrayImage into WebP: {e}")))?;
 

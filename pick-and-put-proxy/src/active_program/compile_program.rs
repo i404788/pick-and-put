@@ -5,6 +5,8 @@ use crate::{
   CameraSide, PnpError,
   active_program::ActiveProgram,
   database::{CompDef, DatabaseEntryDb, NozzleDef, ProgramDef, ProgramDefComp},
+  feeder::FeedersAttached,
+  nozzle::NozzlesAttached,
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -12,7 +14,7 @@ use crate::{
 #[qubit::ts]
 pub struct CompileProgramArgs {
   pub program_id: uuid::Uuid,
-  pub components: BTreeMap<uuid::Uuid, CompileProgramComponentIn>,
+  pub components: BTreeMap<uuid::Uuid, ComponentFoundIn>,
   pub nozzles: BTreeMap<u8, uuid::Uuid>,
   pub request_amount: usize,
 }
@@ -20,41 +22,10 @@ pub struct CompileProgramArgs {
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "in")]
 #[qubit::ts]
-pub enum CompileProgramComponentIn {
-  Feeder {
-    feeder_id: u8,
-    params_id: Option<uuid::Uuid>,
-  },
-  Tray {
-    x: f32,
-    y: f32,
-    tray_id: uuid::Uuid,
-  },
+pub enum ComponentFoundIn {
+  Feeder { feeder_id: u8 },
+  Tray { x: f32, y: f32, tray_id: uuid::Uuid },
   Ignore,
-}
-
-impl CompileProgramComponentIn {
-  fn pickup_from(&self, tray_mem: &mut TrayMemory) -> crate::pickplace::PickUpFrom {
-    use crate::pickplace::PickUpFrom;
-    match *self {
-      CompileProgramComponentIn::Feeder {
-        feeder_id,
-        params_id,
-      } => PickUpFrom::Feeder {
-        feeder_id,
-        params_id,
-      },
-      CompileProgramComponentIn::Tray { x, y, tray_id } => PickUpFrom::Tray {
-        startX: x,
-        startY: y,
-        trayId: tray_id,
-        slotNr: tray_mem.next(tray_id),
-      },
-      CompileProgramComponentIn::Ignore => {
-        unreachable!("Ignore component should not be used for pickup")
-      }
-    }
-  }
 }
 
 struct TrayMemory {
@@ -136,20 +107,23 @@ impl NozzleMemory {
   }
 
   pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveProgramStep>, side: CameraSide) {
-    for nozzle_id in self.occupied.keys() {
-      steps.push(ActiveProgramStep::ScanNozzle {
-        nozzle_id: *nozzle_id,
-        capture_args: Default::default(),
-        side,
-      });
-    }
+    steps.push(ActiveProgramStep::ScanNozzles {
+      expected: self
+        .occupied
+        .iter()
+        .map(|(id, comp)| (*id, comp.id))
+        .collect(),
+      capture_args: Default::default(),
+      side,
+    });
 
-    for (nozzle_id, placedown) in self.occupied.iter() {
+    for (nozzle_id, program_def_comp) in self.occupied.iter() {
       steps.push(ActiveProgramStep::PlaceDown {
         nozzle_id: *nozzle_id,
-        pcb_x: placedown.x,
-        pcb_y: placedown.y,
-        rotation: placedown.angle,
+        pcb_x: program_def_comp.x,
+        pcb_y: program_def_comp.y,
+        rotation: program_def_comp.angle,
+        comp_def_id: program_def_comp.id,
         z: None,
       });
     }
@@ -162,7 +136,7 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
   let program = ProgramDef::db_get(&args.program_id)?;
 
   let mut tray_mem: TrayMemory = TrayMemory::new();
-  let mut nozzle_mem = NozzleMemory::new(args.nozzles)?;
+  let mut nozzle_mem = NozzleMemory::new(args.nozzles.clone())?;
 
   let mut steps: Vec<ActiveProgramStep> = Vec::new();
 
@@ -180,7 +154,7 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
           program_id: args.program_id,
         })?;
 
-    if matches!(found_in, CompileProgramComponentIn::Ignore) {
+    if matches!(found_in, ComponentFoundIn::Ignore) {
       continue; // Skip components that are marked as Ignore
     }
 
@@ -200,18 +174,39 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
       nozzle_mem.placedown_nozzles(&mut steps, best_scan_cam);
     }
 
-    steps.push(ActiveProgramStep::PickUp(crate::pickplace::Pickup {
-      nozzle_id: nozzle_mem.next(nozzles_allowed, p_component.clone())?,
-      from: found_in.pickup_from(&mut tray_mem),
-    }));
+    let nozzle_id = nozzle_mem.next(nozzles_allowed, p_component.clone())?;
+    steps.push(match found_in {
+      ComponentFoundIn::Feeder { feeder_id } => ActiveProgramStep::PickUpFeeder {
+        feeder_id: *feeder_id,
+        comp_def_id: p_component.id,
+        nozzle_id,
+      },
+
+      ComponentFoundIn::Tray { .. } => todo!(),
+      ComponentFoundIn::Ignore => unreachable!("Ignore component should not be used for pickup"),
+    });
 
     best_scan_cam = match found_in {
-      CompileProgramComponentIn::Feeder { feeder_id, .. } if *feeder_id > 30 => CameraSide::Back,
-      CompileProgramComponentIn::Feeder { .. } => CameraSide::Front,
-      CompileProgramComponentIn::Tray { .. } => CameraSide::Back,
+      ComponentFoundIn::Feeder { feeder_id, .. } if *feeder_id > 30 => CameraSide::Back,
+      ComponentFoundIn::Feeder { .. } => CameraSide::Front,
+      ComponentFoundIn::Tray { .. } => CameraSide::Back,
       _ => unreachable!("Ignore component should not be used for pickup"),
     };
   }
+
+  let mut feeders_attached = FeedersAttached::get();
+  for (comp_def_id, found_in) in &args.components {
+    if let ComponentFoundIn::Feeder { feeder_id } = found_in {
+      feeders_attached.insert(*feeder_id, *comp_def_id);
+    }
+  }
+  feeders_attached.save();
+
+  let mut nozzles_attached = NozzlesAttached::get();
+  for (id, nozzle_def_id) in &args.nozzles {
+    nozzles_attached.insert(*id, *nozzle_def_id);
+  }
+  nozzles_attached.save();
 
   Ok(ActiveProgram {
     program,

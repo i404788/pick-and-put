@@ -4,6 +4,7 @@ import {
   Avatar,
   Button,
   Card,
+  Cascader,
   Descriptions,
   Dropdown,
   InputNumber,
@@ -15,7 +16,7 @@ import {
 import useModal from "antd/es/modal/useModal";
 import { use, useState } from "react";
 import { indexBy, uniqueBy } from "remeda";
-import type { CompileProgramComponentIn, ProgramDefComponent } from "@/bindings";
+import type { ComponentFoundIn, ProgramDefComp } from "@/bindings";
 import { ImageEntryComp } from "@/components/image-ref-image";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap, useApiContext } from "@/lib/api";
@@ -160,7 +161,7 @@ function AssignedComponents(props: {
   const found = $.context.assigned ?? {};
   const placing = $.context.definition?.components ?? [];
 
-  const { data: componentDefs } = useApi(async (defs: ProgramDefComponent[]) => {
+  const { data: componentDefs } = useApi(async (defs: ProgramDefComp[]) => {
     const ids = uniqueBy(defs, (c) => c.id).map((c) => c.id);
     const components = await Promise.all(
       ids.map((id) => api.db.components.get.query(id).then(unwrap)),
@@ -169,37 +170,9 @@ function AssignedComponents(props: {
     return indexBy(components, (c) => c.id);
   }, placing);
 
-  function markFound(id: string, placed: CompileProgramComponentIn) {
-    send({ type: "assign.component", id, placed });
-  }
-
-  function feederModal(id: string, params_id: string | null) {
-    let value: number | null;
-
-    $modal.info({
-      content: (
-        <InputNumber
-          autoFocus
-          min={1}
-          max={60}
-          placeholder="Feeder"
-          onChange={(v) => {
-            value = v;
-          }}
-          style={{ width: "100%" }}
-        />
-      ),
-      onOk: () => {
-        if (!value) return;
-
-        markFound(id, {
-          in: "Feeder",
-          feeder_id: value,
-          params_id,
-        });
-      },
-    });
-  }
+  const occupiedFeeders = Object.values($.context.assigned ?? {})
+    .filter((f) => f?.in === "Feeder")
+    .map((f) => f.feeder_id);
 
   if (!componentDefs) return null;
 
@@ -246,30 +219,56 @@ function AssignedComponents(props: {
             title: "",
             dataIndex: "id",
             render: (_id, comp) => (
-              <Dropdown
+              <Cascader
+                showSearch
                 disabled={!$.can({ type: "assign.component" })}
-                menu={{
-                  items: [
-                    {
-                      key: "feeder",
-                      label: "Feeder",
-                      onClick: () => feederModal(comp.id, comp.def.feederParamId ?? null),
-                    },
-                    {
-                      key: "assign-ignore",
-                      label: "Do not place",
-                      onClick: () =>
-                        markFound(comp.id, {
-                          in: "Ignore",
-                        }),
-                    },
-                  ],
+                onChange={(path) => {
+                  if (!path) {
+                    return send({
+                      type: "unassign.component",
+                      id: comp.id,
+                    });
+                  }
+
+                  let placed: ComponentFoundIn = { in: "Ignore" };
+                  if (path[0].startsWith("feeder")) {
+                    placed = {
+                      in: "Feeder",
+                      feeder_id: +path[1],
+                    };
+                  }
+
+                  send({
+                    type: "assign.component",
+                    id: comp.id,
+                    placed,
+                  });
                 }}
-              >
-                <Button disabled={!$.can({ type: "assign.component" })} type="link">
-                  Assign
-                </Button>
-              </Dropdown>
+                options={[
+                  {
+                    label: "Feeder Front",
+                    value: "feeder-front",
+                    children: repeat(33).map((n) => ({
+                      disabled: occupiedFeeders.includes(n),
+                      label: `Feeder ${n}`,
+                      value: n,
+                    })),
+                  },
+                  {
+                    label: "Feeder Back",
+                    value: "feeder-back",
+                    children: repeat(33).map((n) => ({
+                      disabled: occupiedFeeders.includes(n + 33),
+                      label: `Feeder ${n + 33}`,
+                      value: 33 + n,
+                    })),
+                  },
+                  {
+                    label: "Do not place",
+                    value: "Ignore",
+                  },
+                ]}
+              />
             ),
           },
         ]}

@@ -1,6 +1,10 @@
 use std::collections::BTreeMap;
 
-use crate::{RouteCtx, database::CompDef, make_router};
+use crate::{
+  RouteCtx,
+  database::{CompDef, DatabaseEntryDb},
+  make_router,
+};
 
 use super::*;
 
@@ -12,19 +16,41 @@ async fn action(_ctx: RouteCtx, id: u8, do_action: FeederAction) -> crate::Resul
 /// Returns all the components that are expected to be in feeders.
 /// The key is the feeder ID, and the value is the component.
 #[qubit_macros::handler(query)]
-async fn componentsActive(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, CompDef>> {
-  super::get_feeder_components()
+async fn getAttached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, CompDef>> {
+  super::FeedersAttached::get()
+    .feeders
+    .iter()
+    .map(|(&id, &comp_def_id)| {
+      let comp_def = CompDef::db_get(&comp_def_id)?;
+      Ok((id, comp_def))
+    })
+    .collect()
 }
 
 /// Marks the following feeder to have component with the given ID in it.
 #[qubit_macros::handler(mutation)]
-async fn componentSetActive(_ctx: RouteCtx, id: u8, component_id: uuid::Uuid) -> crate::Result<()> {
-  super::set_feeder_component(id, component_id)
+async fn setAttached(_ctx: RouteCtx, id: u8, comp_def_id: uuid::Uuid) -> crate::Result<()> {
+  let mut feeders = super::FeedersAttached::get();
+  feeders.insert(id, comp_def_id);
+  feeders.save();
+
+  Ok(())
+}
+
+/// Marks the following feeder to have component with the given ID in it.
+#[qubit_macros::handler(mutation)]
+async fn clearAttached(_ctx: RouteCtx, id: u8) -> crate::Result<()> {
+  let mut feeders = super::FeedersAttached::get();
+  feeders.clear(id);
+  feeders.save();
+
+  Ok(())
 }
 
 make_router!(
   //
   action,
-  componentsActive,
-  componentSetActive
+  getAttached,
+  setAttached,
+  clearAttached
 );

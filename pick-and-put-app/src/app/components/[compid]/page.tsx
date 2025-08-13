@@ -1,29 +1,23 @@
 "use client";
 
 import { CameraFilled } from "@ant-design/icons";
-import { Button, Card, Empty, Image } from "antd";
+import { Button, Card, Descriptions, Divider, Empty, Image, Tag } from "antd";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useContext } from "react";
-import { FeederParams } from "@/app/feeder-params/[paramId]/page";
+// import { FeederParams } from "@/app/feeder-params/[paramId]/page";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { unwrap, useFn, useWebP } from "@/lib/api";
+import { useWebP } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { PickupParamsDescription } from "./pickup-params-description";
 
 export default function ComponentPage() {
   const id = useParams().compid as string;
   const api = useContext(ApiContext);
   const router = useRouter();
 
-  const { data: component, reload } = useApi(api.db.components.get, id);
+  const { data: component } = useApi(api.db.components.get, id);
   const { src: imageSrc } = useWebP(component?.image);
-
-  const { run: createParams, running: creating } = useFn(async () => {
-    const id = self.crypto.randomUUID();
-    await api.db.feederParams.put.mutate({ id }).then(unwrap);
-    await api.db.components.put.mutate({ ...component!, feederParamId: id }).then(unwrap);
-
-    await reload();
-  });
 
   if (!component) return <div>Loading...</div>;
 
@@ -47,10 +41,72 @@ export default function ComponentPage() {
 
       <div className="grid gap-8">
         <Card title={component.name}>
-          <p>{component.description}</p>
+          <Descriptions
+            items={[
+              {
+                label: "Size X",
+                children: `${component.sizeX ?? "-"} mm`,
+              },
+              {
+                label: "Size Y",
+                children: `${component.sizeY ?? "-"} mm`,
+              },
+              {
+                label: "Size Z",
+                children: `${component.sizeZ ?? "-"} mm`,
+              },
+              {
+                label: "Allowed Nozzles",
+                children: component.allowedNozzleIds?.join(", ") ?? "All",
+              },
+              {
+                label: "Values",
+                span: "filled",
+                children: (
+                  <div className="flex mt-0.5 flex-wrap gap-1">
+                    {component.values.map((val) => (
+                      <Tag className="text-xs! m-0!" key={val}>
+                        {val}
+                      </Tag>
+                    ))}
+                  </div>
+                ),
+              },
+            ]}
+          />
+
+          <Divider />
+
+          <p className="opacity-50">{component.description}</p>
         </Card>
 
-        {component.feederParamId ? (
+        <Card
+          title="Feeder params"
+          extra={
+            <Link href={`/components/${id}/pickup-params?type=feeder`}>
+              <Button className="mt-2" size="small" type="link">
+                Configure
+              </Button>
+            </Link>
+          }
+        >
+          {component.feederParams ? (
+            <PickupParamsDescription params={component.feederParams} />
+          ) : (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={
+                <Link href={`/components/${id}/pickup-params?type=feeder`}>
+                  <Button className="mt-2" size="small" color="primary" variant="filled">
+                    Create Now
+                  </Button>
+                </Link>
+              }
+            />
+          )}
+        </Card>
+
+        {/* {component.feederParamId ? (
           <FeederParams id={component.feederParamId} />
         ) : (
           <Empty>
@@ -58,7 +114,7 @@ export default function ComponentPage() {
               Create Now
             </Button>
           </Empty>
-        )}
+        )} */}
       </div>
     </div>
   );
