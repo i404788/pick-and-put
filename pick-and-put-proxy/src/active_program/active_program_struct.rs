@@ -73,8 +73,12 @@ pub enum ActiveProgramNext {
   /// Confirm the just placed component.
   /// This happens when the previous step is a PlaceDown step and the component has never been placed before.
   ConfirmPlacedComponent {
+    /// The component definition ID that was placed.
     comp_def_id: uuid::Uuid,
-    return_to: usize,
+    /// Which step it was that placed the component.
+    placedown_step: usize,
+    /// Wether this step was interrupting a continuous run.
+    run_continues: bool,
   },
 
   /// Retries a slice of the steps.

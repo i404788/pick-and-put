@@ -5,16 +5,78 @@ import {
   ShrinkOutlined,
   VerticalAlignBottomOutlined,
 } from "@ant-design/icons";
-import { Alert, Avatar, Button, Card, Descriptions, Popconfirm, Table, Tag } from "antd";
+import { Alert, Avatar, Button, Card, Descriptions, Image, Popconfirm, Table, Tag } from "antd";
 import useModal from "antd/es/modal/useModal";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import type { ActiveProgram, ActiveProgramNext, ActiveProgramStep } from "@/bindings";
 import { getWebP, unwrap, useApiContext } from "@/lib/api";
+import { assert } from "@/lib/assert";
 import { quickCrosshair } from "@/lib/quick-crosshair";
 import { ActiveProgramLogs } from "./active-program-logs";
 import { type ActiveProgramProps, QuickLoading } from "./page";
 
 export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
-  const active = $.context.active;
+  const { api, active } = $.context;
+  const [modal, Context] = useModal();
+  const router = useRouter();
+
+  // TODO: Tray?
+  async function confirmPlaced(next: ActiveProgramNext & { type: "ConfirmPlacedComponent" }) {
+    const previous = active?.steps[next.placedown_step];
+    assert(
+      previous && previous.type === "PlaceDown",
+      `Expected previous step to be PlaceDown, got ${previous?.type}`,
+    );
+
+    const image = await api.activeProgram.pcbXYCapture
+      .mutate(previous.pcb_x, previous.pcb_y)
+      .then(unwrap);
+
+    await api.head.moveToWait.mutate({ align: "Center", x: 300, y: 300 }).then(unwrap);
+
+    const webp = await getWebP(api, image.id);
+    const crosshaired = await quickCrosshair(webp);
+
+    modal.confirm({
+      width: 600,
+      title: "Please confirm first placement",
+      closable: false,
+
+      content: (
+        <div className="grid gap-2">
+          <Image src={crosshaired} alt="Crosshair" style={{ maxWidth: "100%" }} />
+          Has the component been placed correctly?
+        </div>
+      ),
+      onOk: async () => {
+        const resp = await api.db.components.get.query(next.comp_def_id).then(unwrap);
+
+        resp.feederParams ??= {};
+        resp.feederParams.confirmed = true;
+
+        if (next.run_continues) {
+          await api.activeProgram.runContinues.mutate(true).then(unwrap);
+        } else {
+          await api.activeProgram.stepOnce.mutate().then(unwrap);
+        }
+      },
+
+      cancelText: "Go to component",
+      onCancel: () => {
+        router.push(`/components/${next.comp_def_id}`);
+      },
+    });
+  }
+
+  useEffect(() => {
+    const next = active?.next;
+    if (!next) return;
+
+    if (next.type === "ConfirmPlacedComponent") {
+      confirmPlaced(next);
+    }
+  }, [active?.next]);
 
   if (!active) {
     return <QuickLoading message="Loading active program..." />;
@@ -43,6 +105,8 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
         />
 
         <div className="flex mt-6 gap-2">
+          {Context}
+
           <Button
             icon={<DeleteFilled />}
             danger
@@ -139,9 +203,13 @@ function NextStep({ next, active }: { next: ActiveProgramNext; active: ActivePro
     return <Tag color="green">Detect matrix</Tag>;
   } else if (next.type === "Initialize") {
     return <Tag color="cyan">Initialize</Tag>;
+  } else if (next.type === "ConfirmPlacedComponent") {
+    return <Tag color="green">Confirm placed</Tag>;
+  } else if (next.type === "RealignCurrent") {
+    return <Tag color="green">Realign current PCB</Tag>;
   }
 
-  <Tag color="default">{JSON.stringify(next, null, 2)}</Tag>;
+  return <Tag color="default">{JSON.stringify(next, null, 2)}</Tag>;
 }
 function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
   const api = useApiContext();

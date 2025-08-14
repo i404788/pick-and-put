@@ -1,8 +1,10 @@
-export async function quickCrosshair(webpUri: string): Promise<string> {
+export async function quickCrosshair(webp: string | Blob | File): Promise<string> {
+  const url = typeof webp === "string" ? webp : URL.createObjectURL(webp);
+
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
   const img = new Image();
-  img.src = webpUri;
+  img.src = url;
 
   return new Promise<string>((resolve) => {
     img.onload = () => {

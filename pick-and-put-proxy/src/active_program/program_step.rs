@@ -92,11 +92,13 @@ impl ActiveProgramStep {
         if comp_def.feeder_params.is_some()
           && comp_def.feeder_params.unwrap().confirmed != Some(true)
         {
+          let was_running_continues = active.run_continues;
+          active.run_continues = false;
+
           return Ok(Some(ActiveProgramNext::ConfirmPlacedComponent {
-            // We know this is rarely the last step...
-            // I'm willing to roll that dice atleast.
-            return_to: current_index + 1,
+            placedown_step: current_index,
             comp_def_id: *comp_def_id,
+            run_continues: was_running_continues,
           }));
         }
 

@@ -92,22 +92,14 @@ pub async fn active_program_step_once() -> crate::Result<()> {
       active.next = step_step(&mut active, step).await?;
     }
 
-    ActiveProgramNext::ConfirmPlacedComponent {
-      comp_def_id,
-      return_to,
-    } => {
-      database::CompDef::db_mod(&comp_def_id, |f| {
-        // TODO: Better way of determining which to confirm?
-        if let Some(ref mut params) = f.tray_params {
-          params.confirmed = Some(true);
+    ActiveProgramNext::ConfirmPlacedComponent { placedown_step, .. } => {
+      active.next = if placedown_step + 1 < active.steps.len() {
+        ActiveProgramNext::Step {
+          step: placedown_step + 1,
         }
-
-        if let Some(ref mut params) = f.tray_params {
-          params.confirmed = Some(true);
-        }
-      })?;
-
-      active.next = ActiveProgramNext::Step { step: return_to };
+      } else {
+        ActiveProgramNext::ConveyerMove
+      };
     }
   };
 

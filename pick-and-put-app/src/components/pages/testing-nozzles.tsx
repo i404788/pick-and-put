@@ -16,6 +16,10 @@ export function TestingNozzles({ api }: { api: Api }) {
     api.nozzle.action.mutate(id, "SuckStop").then(unwrap);
   }
 
+  function blow() {
+    api.nozzle.action.mutate(id, "Blow").then(unwrap);
+  }
+
   function down() {
     api.nozzle.moveTo.mutate({ id, position: 0 }).then(unwrap);
   }
@@ -60,6 +64,9 @@ export function TestingNozzles({ api }: { api: Api }) {
           </Button>
           <Button className="w-full" onClick={suckStop}>
             Suck stop
+          </Button>
+          <Button className="w-full" onClick={blow}>
+            Blow
           </Button>
           <Button className="w-full" onMouseDown={down}>
             Nozzle down

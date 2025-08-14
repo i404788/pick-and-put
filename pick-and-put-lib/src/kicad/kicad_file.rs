@@ -3,6 +3,8 @@ use wasm_bindgen::prelude::*;
 
 use crate::kicad::pcb_file_components::KicadFileComponent;
 
+use super::FiducialPoint;
+
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[wasm_bindgen(getter_with_clone, inspectable)]
 pub struct KicadPcbFile {
@@ -70,6 +72,121 @@ impl KicadPcbFile {
       }
 
       out.push(component);
+    }
+
+    Ok(out)
+  }
+
+  #[wasm_bindgen(js_name = "findBestFiducials")]
+  pub fn find_best_fiducials(&self) -> Result<Vec<FiducialPoint>, String> {
+    let mut all = self
+      .get_components()?
+      .iter()
+      .filter(|c| c.fiducial && c.x.is_some() && c.y.is_some())
+      .map(|c| FiducialPoint {
+        name: Some(c.name.clone()),
+        x: c.x.unwrap(),
+        y: c.y.unwrap(),
+      })
+      .collect::<Vec<_>>();
+
+    if all.len() < 3 {
+      all = self.get_backup_fiducials()?;
+    }
+
+    if all.len() < 3 {
+      return Err("Not enough fiducials or pads found".to_string());
+    }
+
+    if all.len() <= 4 {
+      return Ok(all);
+    }
+
+    // Initialize corners to the first point
+    let mut topleft = &all[0];
+    let mut topright = &all[0];
+    let mut bottomleft = &all[0];
+    let mut bottomright = &all[0];
+
+    for pt in &all {
+      if pt.x < topleft.x && pt.y < topleft.y {
+        topleft = pt;
+      }
+      if pt.x > topright.x && pt.y < topright.y {
+        topright = pt;
+      }
+      if pt.x < bottomleft.x && pt.y > bottomleft.y {
+        bottomleft = pt;
+      }
+      if pt.x > bottomright.x && pt.y > bottomright.y {
+        bottomright = pt;
+      }
+    }
+
+    Ok(vec![
+      topleft.clone(),
+      topright.clone(),
+      bottomleft.clone(),
+      bottomright.clone(),
+    ])
+  }
+
+  #[wasm_bindgen(js_name = "getBackupFiducials")]
+  pub fn get_backup_fiducials(&self) -> Result<Vec<FiducialPoint>, String> {
+    // The pcb is never positioned on 0;0.
+    // So we need to offset the components by the bounding boxes/cuts.
+    let bounding = self.pcb_file.bounding_box();
+    let offset_x = bounding.min_x;
+    let offset_y = bounding.min_y;
+
+    use kicad_parser_rs::common::*;
+    let mut out: Vec<FiducialPoint> = Vec::new();
+
+    for footprint in self.pcb_file.footprints.iter() {
+      let Some(attrs) = &footprint.attributes else {
+        continue;
+      };
+
+      if attrs.footprint_type != FootprintType::Smd {
+        continue;
+      }
+
+      if footprint.layer != *"F.Cu" {
+        continue;
+      }
+
+      let Some(ref fp_pos) = footprint.position else {
+        continue;
+      };
+
+      for pad in &footprint.pads {
+        if pad.pad_type != PadType::Smd {
+          continue;
+        }
+
+        if pad.shape == PadShape::Custom {
+          continue;
+        }
+
+        if pad.size.0 < 1.2 || pad.size.1 < 1.2 {
+          continue;
+        }
+
+        let name = footprint
+          .properties
+          .get("Reference")
+          .or_else(|| footprint.properties.get("reference"))
+          .or_else(|| footprint.properties.get("Value"))
+          .or_else(|| footprint.properties.get("value"))
+          .or_else(|| footprint.library_link.as_ref())
+          .cloned();
+
+        out.push(FiducialPoint {
+          name,
+          x: (fp_pos.x + pad.position.x - offset_x) as f32,
+          y: (fp_pos.y + pad.position.y - offset_y) as f32,
+        });
+      }
     }
 
     Ok(out)

@@ -1,12 +1,11 @@
 "use client";
 
-import { StarFilled, UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined } from "@ant-design/icons";
 import {
   Button,
   Card,
   Descriptions,
   Input,
-  Table,
   Tag,
   Tree,
   type TreeDataNode,
@@ -16,31 +15,13 @@ import useMessage from "antd/es/message/useMessage";
 import type { RcFile } from "antd/es/upload";
 import Dragger from "antd/es/upload/Dragger";
 import { useRouter } from "next/navigation";
-import { JSX, useContext, useMemo, useState } from "react";
-import { groupBy } from "remeda";
+import { type JSX, useContext, useMemo, useState } from "react";
 import type { CompDef, ProgramDef, ProgramDefComp } from "@/bindings";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { unwrap, useApiContext, useFn } from "@/lib/api";
+import { unwrap, useFn } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { uploadFile } from "@/lib/upload-file";
 import { KicadPcbFile } from "@/pnp-lib/pick_and_put_lib";
-
-function getBestFiducials(all: [x: number, y: number][]): [x: number, y: number][] {
-  if (all.length < 4) return all;
-  let topleft = all[0];
-  let topright = all[0];
-  let bottomleft = all[0];
-  let bottomright = all[0];
-
-  for (const [x, y] of all) {
-    if (x < topleft[0] && y < topleft[1]) topleft = [x, y];
-    if (x > topright[0] && y < topright[1]) topright = [x, y];
-    if (x < bottomleft[0] && y > bottomleft[1]) bottomleft = [x, y];
-    if (x > bottomright[0] && y > bottomright[1]) bottomright = [x, y];
-  }
-
-  return [topleft, topright, bottomleft, bottomright];
-}
 
 export default function ProgramsPage() {
   const router = useRouter();
@@ -81,10 +62,6 @@ export default function ProgramsPage() {
 
   function getComponent(uuid: string): CompDef {
     return compDefs.find((c) => c.id === uuid)!;
-  }
-
-  function isNew(uuid: string): boolean {
-    return !!compDefs.find((c) => c.id === uuid);
   }
 
   const props: UploadProps = {
@@ -168,12 +145,12 @@ export default function ProgramsPage() {
           }
         }
 
-        $compDefs(Object.values(foundComps));
+        $compDefs(Object.values(foundComps).filter((v) => !!v));
         $mods(mods);
 
-        const fiducials: [x: number, y: number][] = kicadAllComps
-          .filter((c) => c.fiducial)
-          .map((c) => [c.x ?? 0, c.y ?? 0]);
+        const fiducials: [x: number, y: number][] = kicad
+          .findBestFiducials()
+          .map((p) => [p.x, p.y]);
 
         $program({
           id: self.crypto.randomUUID(),
@@ -181,8 +158,8 @@ export default function ProgramsPage() {
           kicadFilePath: "unknown!",
           description: "",
 
-          fiducials: getBestFiducials(fiducials),
           boardSize: [width, height],
+          fiducials: fiducials,
           components: comps,
 
           createdAt: new Date().toISOString(),
