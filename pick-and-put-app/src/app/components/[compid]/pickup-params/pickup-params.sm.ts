@@ -56,7 +56,7 @@ export default setup({
     },
 
     async getCompDef(api: Api, compDefId: string) {
-      return api.db.components.get.query(compDefId).then(unwrap);
+      return api.db.compDefs.get.query(compDefId).then(unwrap);
     },
 
     async moveCaptureFeeder(api: Api, captA: CaptureArgs, feeder: number, x: number, y: number) {
@@ -139,11 +139,11 @@ export default setup({
 
     async save(api: Api, overwrite: Partial<CompDef> & { id: string }) {
       const entry = Object.assign(
-        await api.db.components.get.query(overwrite.id).then(unwrap),
+        await api.db.compDefs.get.query(overwrite.id).then(unwrap),
         overwrite,
       );
 
-      await api.db.components.put.mutate(entry).then(unwrap);
+      await api.db.compDefs.put.mutate(entry).then(unwrap);
     },
   }),
 }).createMachine({

@@ -69,11 +69,12 @@ impl ActiveProgramStep {
         println!("+ matrix nozzle: {point:?}");
         let rotation = rotation.unwrap_or(0.0) + rect_nozzle.angle_degrees;
 
+        let (pcb_width, pcb_height) = active.board_size_transformed();
         let (x, y) = crate::position::Position::OnPcb {
           x: point.x,
           y: point.y,
-          pcb_width: active.program.board_size.0,
-          pcb_height: active.program.board_size.1,
+          pcb_width,
+          pcb_height,
         }
         .into_xy()?;
 
@@ -89,8 +90,8 @@ impl ActiveProgramStep {
         .await?;
 
         let comp_def = CompDef::db_get(comp_def_id)?;
-        if comp_def.feeder_params.is_some()
-          && comp_def.feeder_params.unwrap().confirmed != Some(true)
+        if comp_def.feeder_params.is_none()
+          || comp_def.feeder_params.unwrap().confirmed != Some(true)
         {
           let was_running_continues = active.run_continues;
           active.run_continues = false;

@@ -27,8 +27,8 @@ export default function ComponentsPage() {
   const [msg, Ctx] = useMessage();
   const api = useContext(ApiContext);
   const { data: components, reload } = useApi(async () => {
-    const ids = await api.db.components.ids.query().then(unwrap);
-    return Promise.all(ids.map((id) => api.db.components.get.query(id).then(unwrap)));
+    const ids = await api.db.compDefs.ids.query().then(unwrap);
+    return Promise.all(ids.map((id) => api.db.compDefs.get.query(id).then(unwrap)));
   });
 
   return (

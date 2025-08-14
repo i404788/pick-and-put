@@ -22,9 +22,15 @@ async fn setTrackSize(_ctx: RouteCtx, track_size: f32) -> crate::Result<()> {
   Ok(())
 }
 
+#[handler(query)]
+async fn status(_ctx: RouteCtx) -> crate::Result<ConveyorStatus> {
+  super::conveyor_status().await
+}
+
 make_router!(
   //
   moveTo,
   action,
+  status,
   setTrackSize
 );

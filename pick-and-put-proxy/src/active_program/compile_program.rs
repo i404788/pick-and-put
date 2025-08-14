@@ -17,6 +17,7 @@ pub struct CompileProgramArgs {
   pub components: BTreeMap<uuid::Uuid, ComponentFoundIn>,
   pub nozzles: BTreeMap<u8, uuid::Uuid>,
   pub request_amount: usize,
+  pub rotate_90: bool,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -220,5 +221,6 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
 
     matrix_nozzles: BTreeMap::new(),
     matrix_pcb: None,
+    rotate_90: args.rotate_90,
   })
 }

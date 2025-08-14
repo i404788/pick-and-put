@@ -31,6 +31,9 @@ pub struct ActiveProgram {
   /// If a continuous run cycle has errored, this will contain the error message.
   pub run_error: Option<String>,
 
+  /// Wether we rotated the board 90 degrees.
+  pub rotate_90: bool,
+
   /// The offsets matrix for each nozzle that was scanned.
   #[serde(skip)]
   pub matrix_nozzles: BTreeMap<u8, NozzleScan>,
@@ -38,6 +41,18 @@ pub struct ActiveProgram {
   /// The offsets matrix that has been calculated for the current board.
   #[serde(skip)]
   pub matrix_pcb: Option<Matrix3<f32>>,
+}
+
+impl ActiveProgram {
+  /// Applied the `rotate_90` to the board size.
+  /// This is used to get the correct dimensions for the PCB when it is rotated.
+  pub fn board_size_transformed(&self) -> (f32, f32) {
+    if self.rotate_90 {
+      (self.program.board_size.1, self.program.board_size.0)
+    } else {
+      self.program.board_size
+    }
+  }
 }
 
 #[qubit::ts]

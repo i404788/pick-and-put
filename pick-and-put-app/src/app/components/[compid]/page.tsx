@@ -16,7 +16,7 @@ export default function ComponentPage() {
   const api = useContext(ApiContext);
   const router = useRouter();
 
-  const { data: component } = useApi(api.db.components.get, id);
+  const { data: component } = useApi(api.db.compDefs.get, id);
   const { src: imageSrc } = useWebP(component?.image);
 
   if (!component) return <div>Loading...</div>;

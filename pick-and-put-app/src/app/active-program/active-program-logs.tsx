@@ -2,17 +2,19 @@ import { Table } from "antd";
 import { useEffect, useState } from "react";
 import type { APLog } from "@/bindings";
 import { ImageEntryComp } from "@/components/image-ref-image";
-import { useApiContext } from "@/lib/api";
+import { unwrap, useApiContext } from "@/lib/api";
 
 export function ActiveProgramLogs() {
   const api = useApiContext();
   const [logs, $logs] = useState<APLog[]>([]);
 
-  useEffect(() =>
-    api.subActiveProgramLogs.subscribe({
+  useEffect(() => {
+    api.getActiveProgramLogs.query().then(unwrap).then($logs);
+
+    return api.subActiveProgramLogs.subscribe({
       on_data: (logs) => $logs(logs),
-    }),
-  );
+    });
+  }, []);
 
   return (
     <Table

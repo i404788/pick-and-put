@@ -129,7 +129,7 @@ impl<T> DatabaseEntryDb for T where T: DatabaseEntry {}
 
 pub fn router() -> ::qubit::Router<crate::RouteCtx> {
   ::qubit::Router::new()
-    .nest("components", comp_def::router())
+    .nest("compDefs", comp_def::router())
     .nest("nozzleDefs", nozzle_def::router())
     .nest("programDefs", program_def::router())
     .nest("images", image_entry::router())

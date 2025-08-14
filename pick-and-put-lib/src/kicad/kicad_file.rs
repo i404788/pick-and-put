@@ -102,23 +102,34 @@ impl KicadPcbFile {
       return Ok(all);
     }
 
+    let offset_x = self.board_width() / 2.0;
+    let offset_y = self.board_height() / 2.0;
+
+    all.sort_by(|a, b| {
+      let a_dist = (a.x - offset_x) + (a.y - offset_y);
+      let b_dist = (b.x - offset_x) + (b.y - offset_y);
+      a_dist
+        .partial_cmp(&b_dist)
+        .unwrap_or(std::cmp::Ordering::Equal)
+    });
+
     // Initialize corners to the first point
     let mut topleft = &all[0];
-    let mut topright = &all[0];
-    let mut bottomleft = &all[0];
-    let mut bottomright = &all[0];
+    let mut topright = &all[1];
+    let mut bottomleft = &all[2];
+    let mut bottomright = &all[3];
 
-    for pt in &all {
-      if pt.x < topleft.x && pt.y < topleft.y {
+    for pt in &all[4..] {
+      if pt.x < topleft.x && pt.y < topleft.y && topleft != pt {
         topleft = pt;
       }
-      if pt.x > topright.x && pt.y < topright.y {
+      if pt.x > topright.x && pt.y < topright.y && topright != pt {
         topright = pt;
       }
-      if pt.x < bottomleft.x && pt.y > bottomleft.y {
+      if pt.x < bottomleft.x && pt.y > bottomleft.y && bottomleft != pt {
         bottomleft = pt;
       }
-      if pt.x > bottomright.x && pt.y > bottomright.y {
+      if pt.x > bottomright.x && pt.y > bottomright.y && bottomright != pt {
         bottomright = pt;
       }
     }
@@ -160,11 +171,11 @@ impl KicadPcbFile {
       };
 
       for pad in &footprint.pads {
-        if pad.pad_type != PadType::Smd {
+        if pad.pad_type != PadType::ThroughHole {
           continue;
         }
 
-        if pad.shape == PadShape::Custom {
+        if pad.shape != PadShape::Circle {
           continue;
         }
 
@@ -176,9 +187,10 @@ impl KicadPcbFile {
           .properties
           .get("Reference")
           .or_else(|| footprint.properties.get("reference"))
-          .or_else(|| footprint.properties.get("Value"))
+          .or_else(|| footprint.properties.get("Reference"))
           .or_else(|| footprint.properties.get("value"))
-          .or_else(|| footprint.library_link.as_ref())
+          .or_else(|| footprint.properties.get("Value"))
+          .or(footprint.library_link.as_ref())
           .cloned();
 
         out.push(FiducialPoint {
@@ -186,6 +198,8 @@ impl KicadPcbFile {
           x: (fp_pos.x + pad.position.x - offset_x) as f32,
           y: (fp_pos.y + pad.position.y - offset_y) as f32,
         });
+
+        break;
       }
     }
 

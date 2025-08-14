@@ -14,6 +14,7 @@ const ADDR: &str = "192.168.1.35:8035";
 
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ConveyorStatus {
   pub track_1_active: bool,
   pub track_2_active: bool,
@@ -21,6 +22,7 @@ pub struct ConveyorStatus {
 
   pub width_initialized: bool,
   pub width_active: bool,
+  /// Wether the track has zeroed.
   pub width_zero: bool,
 
   /// The canner just after the entrance.
@@ -34,7 +36,6 @@ pub struct ConveyorStatus {
 }
 
 pub async fn conveyor_set_track_size(track_size: f32) -> crate::Result<ConveyorStatus> {
-  dbg!(&track_size);
   ensure!(
     ARG,
     (50.0..=200.0).contains(&track_size),
@@ -59,9 +60,10 @@ pub async fn conveyor_set_track_size(track_size: f32) -> crate::Result<ConveyorS
   let resp = socket.send_recv(ADDR, &cmd).await?;
 
   let resp = conveyor_status_from_bytes(&resp)?;
-  if !resp.width_initialized {
-    conveyor_action(&ConveyorAction::TrackZero).await?; // Reset the track after setting the size
-  }
+  ensure!(
+    resp.width_initialized,
+    "Conveyor has not initialized yet. Please zero the track",
+  );
 
   Ok(resp)
 }
@@ -76,10 +78,15 @@ pub enum ConveyorAction {
   TrackZero,
 }
 
-pub async fn conveyor_action(cmd: &ConveyorAction) -> crate::Result<ConveyorStatus> {
-  let cmd = get_conveyor_buf(cmd).await?;
+pub async fn conveyor_action(action: &ConveyorAction) -> crate::Result<ConveyorStatus> {
+  let cmd = get_conveyor_buf(action).await?;
   let socket = get_udp_socket(8035);
   let resp = socket.send_recv(ADDR, &cmd).await?;
+
+  if matches!(action, ConveyorAction::TrackZero) {
+    sleep(Duration::from_millis(100)).await; // Wait for the command to be processed
+    return wait_until_idle().await;
+  }
 
   conveyor_status_from_bytes(&resp)
 }
@@ -157,15 +164,21 @@ pub async fn move_and_wait(
   }
 
   sleep(Duration::from_millis(100)).await; // Wait for the command to be processed
+  wait_until_idle().await
+}
+
+pub async fn wait_until_idle() -> crate::Result<ConveyorStatus> {
   let started = Instant::now();
   loop {
     let resp = conveyor_status().await?;
-    let is_active = resp.track_1_active || resp.track_2_active || resp.track_3_active;
+    let is_active =
+      resp.width_active || resp.track_1_active || resp.track_2_active || resp.track_3_active;
+
     if !is_active {
       return Ok(resp);
     }
 
-    if started.elapsed().as_secs() > 10 {
+    if started.elapsed().as_secs() > 5 {
       return Err(crate::PnpError::Timeout(
         "Conveyor move wait timed out".into(),
       ));

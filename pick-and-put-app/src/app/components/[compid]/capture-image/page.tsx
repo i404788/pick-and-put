@@ -12,7 +12,7 @@ export default function ComponentCaptureImage() {
   const api = useApiContext();
   const router = useRouter();
 
-  const { data: component, reload } = useApi(api.db.components.get, compid);
+  const { data: component, reload } = useApi(api.db.compDefs.get, compid);
 
   const { src: oldImg } = useWebP(component?.image);
 
@@ -48,8 +48,8 @@ export default function ComponentCaptureImage() {
 
   const { running: submitting, run: submit } = useFn(async () => {
     if (!imageRef) throw new Error("No image captured");
-    const comp = await api.db.components.get.query(compid).then(unwrap);
-    await api.db.components.put.mutate({ ...comp, image: imageRef.id }).then(unwrap);
+    const comp = await api.db.compDefs.get.query(compid).then(unwrap);
+    await api.db.compDefs.put.mutate({ ...comp, image: imageRef.id }).then(unwrap);
 
     router.push(`/components/${compid}`);
   });

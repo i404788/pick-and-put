@@ -82,6 +82,11 @@ macro_rules! format_aplog {
     }
 }
 
+#[qubit_macros::handler(query)]
+pub async fn getActiveProgramLogs(_ctx: crate::RouteCtx) -> Vec<APLog> {
+  ACTIVE_PROGRAM_LOGS.get().await
+}
+
 #[qubit_macros::handler(subscription)]
 pub async fn subActiveProgramLogs(_ctx: crate::RouteCtx) -> impl Stream<Item = Vec<APLog>> {
   ACTIVE_PROGRAM_LOGS.subscribe().await

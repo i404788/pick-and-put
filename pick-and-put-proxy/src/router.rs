@@ -18,6 +18,7 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     //
     // Routes we want in root.
     .handler(crate::position::routes::positionOf)
+    .handler(crate::active_program_logs::getActiveProgramLogs)
     .handler(crate::active_program_logs::subActiveProgramLogs)
     .handler(crate::pickplace::routes::pickup)
     .handler(crate::pickplace::routes::placedown)

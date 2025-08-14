@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Cascader,
+  Checkbox,
   Descriptions,
   Dropdown,
   InputNumber,
@@ -29,6 +30,7 @@ export function ActiveProgramCompile({ $, send }: ActiveProgramProps) {
 
   const [defId, $defId] = useState<string>();
   const [amount, $amount] = useState<number>(1);
+  const [rotate90, $rotate90] = useState<boolean>(false);
 
   const { data: programs } = useApi(async () => {
     const ids = await api.db.programDefs.ids.query().then(unwrap);
@@ -87,14 +89,20 @@ export function ActiveProgramCompile({ $, send }: ActiveProgramProps) {
                 />
               ),
             },
+            {
+              label: "Rotate 90°",
+              children: (
+                <Checkbox checked={rotate90} onChange={(v) => $rotate90(v.target.checked)} />
+              ),
+            },
           ]}
         />
 
         <div className="flex justify-end mt-2">
           <Button
             type="primary"
-            disabled={!$.can({ type: "next", id: defId, amount })}
-            onClick={() => send({ type: "next", id: defId!, amount })}
+            disabled={!$.can({ type: "next", id: defId, amount, rotate90 })}
+            onClick={() => send({ type: "next", id: defId!, amount, rotate90 })}
           >
             Next
           </Button>
@@ -164,7 +172,7 @@ function AssignedComponents(props: {
   const { data: componentDefs } = useApi(async (defs: ProgramDefComp[]) => {
     const ids = uniqueBy(defs, (c) => c.id).map((c) => c.id);
     const components = await Promise.all(
-      ids.map((id) => api.db.components.get.query(id).then(unwrap)),
+      ids.map((id) => api.db.compDefs.get.query(id).then(unwrap)),
     );
 
     return indexBy(components, (c) => c.id);

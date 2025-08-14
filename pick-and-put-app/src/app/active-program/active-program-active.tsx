@@ -5,8 +5,9 @@ import {
   ShrinkOutlined,
   VerticalAlignBottomOutlined,
 } from "@ant-design/icons";
-import { Alert, Avatar, Button, Card, Descriptions, Image, Popconfirm, Table, Tag } from "antd";
+import { Alert, Avatar, Button, Card, Descriptions, Image, Table, Tag } from "antd";
 import useModal from "antd/es/modal/useModal";
+import { Stats } from "fs";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import type { ActiveProgram, ActiveProgramNext, ActiveProgramStep } from "@/bindings";
@@ -20,6 +21,56 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
   const { api, active } = $.context;
   const [modal, Context] = useModal();
   const router = useRouter();
+
+  useEffect(() => {
+    const next = active?.next;
+    if (!next) return;
+
+    if (next.type === "ConfirmPlacedComponent") {
+      confirmPlaced(next);
+    }
+    if (next.type === "Initialize") {
+      api.conveyor.action.mutate("Lower").then(unwrap);
+      api.conveyor.action.mutate("Unblock").then(unwrap);
+    }
+  }, [active?.next]);
+
+  async function initialize(force: boolean = false) {
+    const status = await api.conveyor.status.query().then(unwrap);
+    // To be sure nothing is on the conveyor, we lower it and unblock it.
+    await api.conveyor.action.mutate("Lower").then(unwrap);
+    await api.conveyor.action.mutate("Unblock").then(unwrap);
+
+    if (
+      !force &&
+      (status.scannerBlocker || status.scannerEntrance || status.scannerExit || status.scannerRaise)
+    ) {
+      modal.confirm({
+        title: "Scanner found PCB",
+        content: "Please remove the PCB from the track before continuing.",
+        cancelText: "Force initialize",
+        onCancel: () => initialize(true),
+      });
+
+      return;
+    }
+
+    if (!status.widthInitialized) {
+      modal.confirm({
+        title: "Zero conveyor",
+        content: "Conveyor is not zeroed yet. Please make sure there is NO PCB on the conveyor.",
+        closable: false,
+
+        okText: "Zero conveyor",
+        onOk: async () => {
+          await api.conveyor.action.mutate("TrackZero").then(unwrap);
+          send({ type: "step.once" });
+        },
+      });
+    } else {
+      send({ type: "step.once" });
+    }
+  }
 
   // TODO: Tray?
   async function confirmPlaced(next: ActiveProgramNext & { type: "ConfirmPlacedComponent" }) {
@@ -50,7 +101,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
         </div>
       ),
       onOk: async () => {
-        const resp = await api.db.components.get.query(next.comp_def_id).then(unwrap);
+        const resp = await api.db.compDefs.get.query(next.comp_def_id).then(unwrap);
 
         resp.feederParams ??= {};
         resp.feederParams.confirmed = true;
@@ -68,15 +119,6 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
       },
     });
   }
-
-  useEffect(() => {
-    const next = active?.next;
-    if (!next) return;
-
-    if (next.type === "ConfirmPlacedComponent") {
-      confirmPlaced(next);
-    }
-  }, [active?.next]);
 
   if (!active) {
     return <QuickLoading message="Loading active program..." />;
@@ -139,15 +181,14 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
           )}
 
           {$.context.active?.next.type === "Initialize" ? (
-            <Popconfirm
-              title="Please make sure no PCB is on the Conveyor belt"
-              onConfirm={() => send({ type: "step.once" })}
-              okText="Yes, I am sure"
+            <Button
+              variant="solid"
+              color="purple"
+              disabled={!$.can({ type: "step.once" })}
+              onClick={initialize}
             >
-              <Button variant="solid" color="purple" disabled={!$.can({ type: "step.once" })}>
-                Initialize
-              </Button>
-            </Popconfirm>
+              Initialize
+            </Button>
           ) : (
             <Button
               disabled={!$.can({ type: "step.once" })}

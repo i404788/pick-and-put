@@ -21,6 +21,7 @@ export default setup({
       active?: ActiveProgram;
       definition?: ProgramDef;
       amount?: number;
+      rotate90?: boolean;
 
       error?: any;
 
@@ -118,6 +119,7 @@ export default setup({
               guard: ({ event }) => !!event.id && event.amount > 0,
               actions: assign({
                 amount: ({ event }) => event.amount,
+                rotate90: ({ event }) => event.rotate90,
               }),
             },
           },
@@ -213,8 +215,9 @@ export default setup({
               const args: CompileProgramArgs = {
                 nozzles: context.nozzles ?? {},
                 components: context.assigned ?? {},
-                requestAmount: context.amount ?? 10,
                 programId: context.definition!.id,
+                requestAmount: context.amount ?? 10,
+                rotate90: context.rotate90 ?? false,
               };
 
               return [context.api, args];

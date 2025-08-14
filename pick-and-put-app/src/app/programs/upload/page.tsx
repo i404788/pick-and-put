@@ -6,6 +6,7 @@ import {
   Card,
   Descriptions,
   Input,
+  Table,
   Tag,
   Tree,
   type TreeDataNode,
@@ -52,7 +53,7 @@ export default function ProgramsPage() {
     const u8a = new Uint8Array(buff);
     const path = await uploadFile(file.name, u8a);
 
-    await Promise.all(compDefs.map((c) => api.db.components.put.mutate(c).then(unwrap)));
+    await Promise.all(compDefs.map((c) => api.db.compDefs.put.mutate(c).then(unwrap)));
 
     await api.db.programDefs.put.mutate({ ...program, kicadFilePath: path }).then(unwrap);
 
@@ -93,7 +94,7 @@ export default function ProgramsPage() {
           .map((c) => c.footprint_id)
           .filter((id, idx, arr) => arr.indexOf(id) === idx);
 
-        const foundComps = await api.db.components.findByFootprintIds
+        const foundComps = await api.db.compDefs.findByFootprintIds
           .query(footprintIds)
           .then(unwrap);
 
@@ -148,10 +149,6 @@ export default function ProgramsPage() {
         $compDefs(Object.values(foundComps).filter((v) => !!v));
         $mods(mods);
 
-        const fiducials: [x: number, y: number][] = kicad
-          .findBestFiducials()
-          .map((p) => [p.x, p.y]);
-
         $program({
           id: self.crypto.randomUUID(),
           name: file.name,
@@ -159,7 +156,7 @@ export default function ProgramsPage() {
           description: "",
 
           boardSize: [width, height],
-          fiducials: fiducials,
+          fiducials: kicad.findBestFiducials(),
           components: comps,
 
           createdAt: new Date().toISOString(),
@@ -230,10 +227,6 @@ export default function ProgramsPage() {
               label: "Size",
               children: `${program.boardSize.map((v) => v.toFixed(2)).join(" x ")} mm`,
             },
-            {
-              label: "Feducials",
-              children: `${program.fiducials.length}x`,
-            },
           ]}
         />
 
@@ -242,6 +235,35 @@ export default function ProgramsPage() {
             Submit
           </Button>
         </div>
+      </Card>
+
+      <Card size="small" title="Fiducials">
+        <Table
+          size="small"
+          dataSource={program.fiducials}
+          rowKey={(f) => `${f.name}-${f.x}-${f.y}`}
+          pagination={false}
+          columns={[
+            {
+              title: "Name",
+              dataIndex: "name",
+            },
+            {
+              title: "X",
+              dataIndex: "x",
+              render: (x: number) => x.toFixed(2),
+              align: "right",
+              width: 100,
+            },
+            {
+              title: "Y",
+              dataIndex: "y",
+              render: (y: number) => y.toFixed(2),
+              align: "right",
+              width: 100,
+            },
+          ]}
+        />
       </Card>
 
       <Card title="Componenten">

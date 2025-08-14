@@ -20,7 +20,7 @@ export default function ProgramsPage() {
 
     const components = await Promise.all(
       unique(program.components.map((c) => c.id)).map((id) =>
-        api.db.components.get.query(id).then(unwrap),
+        api.db.compDefs.get.query(id).then(unwrap),
       ),
     );
 
@@ -118,26 +118,45 @@ export default function ProgramsPage() {
               label: "Last used",
               children: `${programDef.lastUsed}`,
             },
-            {
-              label: "Fiducials",
-              children: (
-                <div className="flex items-center flex-wrap">
-                  {programDef.fiducials.map((coords, i) => (
-                    <Button
-                      key={i.toString()}
-                      type="link"
-                      size="small"
-                      onClick={() => moveCapture(coords[0], coords[1])}
-                    >
-                      ({Math.round(coords[0])};{Math.round(coords[1])})
-                    </Button>
-                  ))}
-                </div>
-              ),
-            },
           ]}
         />
       </Card>
+
+      <div className="col-span-2">
+        <Card size="small" title="Fiducials">
+          <Table
+            size="small"
+            dataSource={programDef.fiducials}
+            rowKey={(f) => `${f.name}-${f.x}-${f.y}`}
+            pagination={false}
+            columns={[
+              {
+                title: "Name",
+                dataIndex: "name",
+                render: (name: string, fid) => (
+                  <Button type="link" onClick={() => moveCapture(fid.x, fid.y)}>
+                    {name}
+                  </Button>
+                ),
+              },
+              {
+                title: "X",
+                dataIndex: "x",
+                render: (x: number) => x.toFixed(2),
+                align: "right",
+                width: 100,
+              },
+              {
+                title: "Y",
+                dataIndex: "y",
+                render: (y: number) => y.toFixed(2),
+                align: "right",
+                width: 100,
+              },
+            ]}
+          />
+        </Card>
+      </div>
 
       <div className="col-span-2">
         <Card>

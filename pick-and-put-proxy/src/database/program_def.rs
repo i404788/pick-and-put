@@ -10,12 +10,21 @@ pub struct ProgramDef {
   pub kicad_file_path: String,
 
   pub components: Vec<ProgramDefComp>,
-  pub fiducials: Vec<(f32, f32)>,
+  pub fiducials: Vec<ProgramDefFiducial>,
 
   pub board_size: (f32, f32),
 
   pub created_at: chrono::DateTime<chrono::Utc>,
   pub last_used: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[qubit::ts(optional_fields)]
+pub struct ProgramDefFiducial {
+  pub name: Option<String>,
+  pub x: f32,
+  pub y: f32,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]

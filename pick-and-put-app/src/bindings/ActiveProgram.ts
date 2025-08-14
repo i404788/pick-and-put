@@ -28,4 +28,8 @@ runContinues: boolean,
 /**
  * If a continuous run cycle has errored, this will contain the error message.
  */
-runError: string | null, };
+runError: string | null, 
+/**
+ * Wether we rotated the board 90 degrees.
+ */
+rotate90: boolean, };
