@@ -527,6 +527,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "derive_more"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "093242cf7570c207c83073cf82f79706fe7b8317e98620a47d5be7c3d8497678"
+dependencies = [
+ "derive_more-impl",
+]
+
+[[package]]
+name = "derive_more-impl"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bda628edc44c4bb645fbe0f758797143e4e07926f7ebf4e9bdfbd3d2ce621df3"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1391,6 +1411,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9fbbcab51052fe104eb5e5d351cf728d30a5be1fe14d9be8a3b097481fb97de"
 
 [[package]]
+name = "linkme"
+version = "0.3.33"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1b1703c00b2a6a70738920544aa51652532cacddfec2e162d2e29eae01e665c"
+dependencies = [
+ "linkme-impl",
+]
+
+[[package]]
+name = "linkme-impl"
+version = "0.3.33"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "04d55ca5d5a14363da83bf3c33874b8feaa34653e760d5216d7ef9829c88001a"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1875,7 +1915,6 @@ dependencies = [
  "pastey",
  "pick-and-put-lib",
  "qubit",
- "qubit-macros",
  "serde",
  "socket2 0.6.0",
  "thiserror 2.0.12",
@@ -1999,18 +2038,23 @@ dependencies = [
 
 [[package]]
 name = "qubit"
-version = "0.10.3"
-source = "git+https://github.com/andogq/qubit.git?rev=982f2a4cff7633a575c18043495a91dc3b5c3a88#982f2a4cff7633a575c18043495a91dc3b5c3a88"
+version = "1.0.0-beta.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbf11de61f4fe3994afef75cbf9354f593caf796df1a95b82ff54e1df725fc4a"
 dependencies = [
  "axum",
+ "derive_more",
  "futures",
  "http",
  "hyper",
  "jsonrpsee",
+ "lazy_static",
+ "linkme",
  "qubit-macros",
  "serde",
  "serde_json",
  "serde_qs",
+ "thiserror 2.0.12",
  "tokio",
  "tower",
  "trait-variant",
@@ -2020,8 +2064,9 @@ dependencies = [
 
 [[package]]
 name = "qubit-macros"
-version = "0.6.5"
-source = "git+https://github.com/andogq/qubit.git?rev=982f2a4cff7633a575c18043495a91dc3b5c3a88#982f2a4cff7633a575c18043495a91dc3b5c3a88"
+version = "1.0.0-beta.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "890f7050dbff17d8586487f305a261cd08f8535de5771f76dec47357936e444d"
 dependencies = [
  "proc-macro2",
  "quote",

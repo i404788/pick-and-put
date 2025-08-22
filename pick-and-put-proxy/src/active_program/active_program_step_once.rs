@@ -7,10 +7,8 @@ use crate::{PnpError, format_aplog, position::Position, px_to_mm};
 use super::ActiveProgramNext;
 
 pub async fn active_program_step_once() -> crate::Result<()> {
-  let mut active = super::ACTIVE_PROGRAM
-    .cloned()
-    .await
-    .ok_or(crate::PnpError::NoActiveProgram)?;
+  let mut active = super::ACTIVE_PROGRAM.lock().await;
+  let mut active = active.as_mut().ok_or(PnpError::NoActiveProgram)?;
 
   let (pcb_width, pcb_height) = active.board_size_transformed();
 
@@ -98,8 +96,6 @@ pub async fn active_program_step_once() -> crate::Result<()> {
     }
   };
 
-  super::ACTIVE_PROGRAM.set(Some(active)).await;
-
   Ok(())
 }
 
@@ -171,12 +167,15 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     }
     .into_xy()?;
 
-    move_and_wait(&HeadMoveTo {
-      x,
-      y,
-      align: crate::head::Align::CamRight,
-      ..Default::default()
-    })
+    move_and_wait(
+      &HeadMoveTo {
+        x,
+        y,
+        align: crate::head::Align::CamRight,
+        ..Default::default()
+      }
+      .with_speed_prec(active.speed_prec),
+    )
     .await?;
 
     let image: GrayImage = crate::camera::capture(crate::CameraSide::Right, &capture_args)
@@ -249,12 +248,15 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     }
     .into_xy()?;
 
-    move_and_wait(&HeadMoveTo {
-      x,
-      y,
-      align: crate::head::Align::CamRight,
-      ..Default::default()
-    })
+    move_and_wait(
+      &HeadMoveTo {
+        x,
+        y,
+        align: crate::head::Align::CamRight,
+        ..Default::default()
+      }
+      .with_speed_prec(active.speed_prec),
+    )
     .await?;
 
     let image: GrayImage = crate::camera::capture(crate::CameraSide::Right, &capture_args)

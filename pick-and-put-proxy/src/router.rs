@@ -17,10 +17,10 @@ pub fn get_router() -> qubit::Router<RouteCtx> {
     .nest("feeder", crate::feeder::router())
     //
     // Routes we want in root.
-    .handler(crate::position::routes::positionOf)
-    .handler(crate::active_program_logs::getActiveProgramLogs)
-    .handler(crate::active_program_logs::subActiveProgramLogs)
+    .handler(crate::position::routes::position_of)
+    .handler(crate::active_program_logs::get_active_program_logs)
+    .handler(crate::active_program_logs::sub_active_program_logs)
     .handler(crate::pickplace::routes::pickup)
     .handler(crate::pickplace::routes::placedown)
-    .handler(crate::camera::pxToMm)
+    .handler(crate::camera::routes::px_to_mm)
 }

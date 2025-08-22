@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use nalgebra::Matrix3;
 
 use crate::active_program::ActiveProgramNext;
-use crate::database::{CompDef, DatabaseEntryDb};
+use crate::database::{CompDef, DatabaseEntryDb, ProgramDefComp};
+use crate::nozzle::NozzleRotate;
 use crate::*;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -26,7 +27,7 @@ pub enum ActiveProgramStep {
   },
 
   ScanNozzles {
-    expected: BTreeMap<u8, uuid::Uuid>,
+    expected: BTreeMap<u8, ProgramDefComp>,
     capture_args: camera::CaptureArgs,
     side: camera::CameraSide,
   },
@@ -61,9 +62,12 @@ impl ActiveProgramStep {
         println!("original: {point:?}");
         let point = matrix_pcb.transform_point(&point);
         println!("+ matrix pcb   : {point:?}");
-        let point = point + rect_nozzle.rotation_matrix() * rect_nozzle.vector2();
+        let rot_offset = rect_nozzle.rotation_matrix() * -rect_nozzle.vector2();
+        let point = point + rot_offset;
         println!("+ matrix nozzle: {point:?}");
-        let rotation = rotation.unwrap_or(0.0) - rect_nozzle.angle_degrees;
+
+        // We rotate in the nozzle scan step. However, let's rotate back when we can.
+        let rotation = rotation.unwrap_or(0.0) - rect_nozzle.offset_angle;
 
         let (pcb_width, pcb_height) = active.board_size_transformed();
         let (x, y) = crate::position::Position::OnPcb {
@@ -76,14 +80,17 @@ impl ActiveProgramStep {
 
         pickplace::placedown(&pickplace::PlaceDown {
           nozzle_id: *nozzle_id,
+          speed_prec: Some(active.speed_prec),
           to: pickplace::PlacedownTo::Place {
             x,
             y,
             z: *z,
-            rotation: Some(rotation),
+            rotation: None,
           },
         })
         .await?;
+
+        nozzle::rotate(&NozzleRotate::zero(*nozzle_id).with_speed_prec(active.speed_prec)).await?;
 
         let comp_def = CompDef::db_get(comp_def_id)?;
         if comp_def.feeder_params.is_none()
@@ -114,6 +121,7 @@ impl ActiveProgramStep {
         };
 
         pickplace::pickup(&pickplace::Pickup {
+          speed_prec: Some(active.speed_prec),
           nozzle_id: *nozzle_id,
           from,
         })
@@ -130,11 +138,25 @@ impl ActiveProgramStep {
       } => {
         let mut retry_steps = vec![];
 
-        for (nozzle_id, comp_def_id) in expected {
-          let comp_def = CompDef::db_get(comp_def_id)?;
-          let result = scan_single_nozzle(*nozzle_id, *side, *capture_args, &comp_def).await?;
+        for (nozzle_id, program_comp) in expected {
+          let comp_def = CompDef::db_get(&program_comp.id)?;
+          let result = scan_single_nozzle(
+            *nozzle_id,
+            *side,
+            *capture_args,
+            &comp_def,
+            active.speed_prec,
+            program_comp.angle.unwrap_or(0.0),
+          )
+          .await?;
 
           if let Some(scan) = result {
+            let rotation = program_comp.angle.unwrap_or(0.0) - scan.offset_angle;
+            nozzle::rotate(
+              &NozzleRotate::new(*nozzle_id, rotation).with_speed_prec(active.speed_prec),
+            )
+            .await?;
+
             active.matrix_nozzles.insert(*nozzle_id, scan);
           } else {
             log::warn!("No component found for nozzle {nozzle_id} on side {side:?}");
@@ -179,11 +201,13 @@ async fn scan_single_nozzle(
   side: camera::CameraSide,
   args: camera::CaptureArgs,
   comp_def: &database::CompDef,
+  speed_prec: f32,
+  placement_angle: f32,
 ) -> crate::Result<Option<super::NozzleScan>> {
   use image::{DynamicImage, GrayImage, Rgba};
   use pick_and_put_lib::computer_vision::find_bounding_rect;
 
-  let gray_img: GrayImage = camera::capture_nozzle(nozzle_id, side, args)
+  let gray_img: GrayImage = camera::capture_nozzle(nozzle_id, side, args, speed_prec)
     .await?
     .try_into()?;
 
@@ -232,21 +256,34 @@ async fn scan_single_nozzle(
   }
 
   let center_comp = rect.center();
-  let angle_degrees = rect.rotation();
-  let offset_x = px_to_mm(center_comp.x - img_width / 2.0, side);
-  let offset_y = -px_to_mm(center_comp.y - img_height / 2.0, side);
 
-  format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({offset_x}, {offset_y} {angle_degrees}°)")
-    .with_image_marked(dyn_img, format!("{} degrees", rect.rotation()))
+  let (offset_x, offset_y, offset_angle) = if matches!(side, CameraSide::Front) {
+    let x = -px_to_mm(center_comp.x - img_width / 2.0, CameraSide::Front);
+    let y = px_to_mm(center_comp.y - img_height / 2.0, CameraSide::Front);
+    let angle = rect.rotation();
+    (x, y, angle)
+  } else if matches!(side, CameraSide::Back) {
+    let x = px_to_mm(center_comp.x - img_width / 2.0, CameraSide::Back);
+    let y = px_to_mm(center_comp.y - img_height / 2.0, CameraSide::Back);
+    let angle = -rect.rotation();
+    (x, y, angle)
+  } else {
+    unreachable!()
+  };
+
+  format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({offset_x}, {offset_y} {offset_angle}°)")
+    .with_image_marked(dyn_img, format!("{} degrees {}x{}", rect.rotation(), px_to_mm(rect.width(), side), px_to_mm(rect.height(), side)))
     .with_drawn(|img| {
       use imageproc::drawing::*;
       draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+      draw_cross_mut(img, Rgba([0, 255, 0, 255]), img.height() as i32 / 2, img.width() as i32 / 2);
     })
     .publish();
 
   Ok(Some(super::NozzleScan {
     offset_x,
     offset_y,
-    angle_degrees,
+    offset_angle,
+    placement_angle,
   }))
 }

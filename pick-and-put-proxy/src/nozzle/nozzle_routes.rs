@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use qubit_macros::handler;
+use qubit::handler;
 
 use crate::{
   RouteCtx,
@@ -43,7 +43,7 @@ async fn rotate(_ctx: RouteCtx, args: super::NozzleRotate) -> crate::Result<()> 
 
 /// Returns all the components that are expected to be in feeders.
 /// The key is the feeder ID, and the value is the component.
-#[qubit_macros::handler(query)]
+#[qubit::handler(query)]
 async fn getAttached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> {
   super::NozzlesAttached::get()
     .nozzles
@@ -56,7 +56,7 @@ async fn getAttached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> {
 }
 
 /// Marks the following feeder to have component with the given ID in it.
-#[qubit_macros::handler(mutation)]
+#[qubit::handler(mutation)]
 async fn setAttached(_ctx: RouteCtx, id: u8, nozzle_def_id: uuid::Uuid) -> crate::Result<()> {
   let mut nozzles = super::NozzlesAttached::get();
   nozzles.insert(id, nozzle_def_id);
@@ -66,7 +66,7 @@ async fn setAttached(_ctx: RouteCtx, id: u8, nozzle_def_id: uuid::Uuid) -> crate
 }
 
 /// Marks the following feeder to have component with the given ID in it.
-#[qubit_macros::handler(mutation)]
+#[qubit::handler(mutation)]
 async fn clearAttached(_ctx: RouteCtx, id: u8) -> crate::Result<()> {
   let mut nozzles = super::NozzlesAttached::get();
   nozzles.clear(id);

@@ -2,14 +2,32 @@
 import {
   ArrowUpOutlined,
   DeleteFilled,
+  EnterOutlined,
   ShrinkOutlined,
   VerticalAlignBottomOutlined,
 } from "@ant-design/icons";
-import { Alert, Avatar, Button, Card, Descriptions, Image, Table, Tag } from "antd";
+import {
+  Alert,
+  Avatar,
+  Button,
+  Card,
+  Descriptions,
+  Dropdown,
+  Image,
+  InputNumber,
+  Table,
+  Tag,
+} from "antd";
 import useModal from "antd/es/modal/useModal";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { ActiveProgram, ActiveProgramNext, ActiveProgramStep } from "@/bindings";
+import type {
+  ActiveProgram,
+  ActiveProgramNext,
+  ActiveProgramStep,
+  RunContinuesUntil,
+} from "@/bindings";
 import { getWebP, unwrap, useApiContext } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { quickCrosshair } from "@/lib/quick-crosshair";
@@ -20,7 +38,8 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
   const { api, active } = $.context;
   const [modal, Context] = useModal();
   const router = useRouter();
-  const [stepUntil, $stepUntil] = useState<number>();
+
+  const [speed, $speed] = useState(active?.speedPrec ?? 1);
 
   useEffect(() => {
     const next = active?.next;
@@ -33,7 +52,253 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
       api.conveyor.action.mutate("Lower").then(unwrap);
       api.conveyor.action.mutate("Unblock").then(unwrap);
     }
+
+    $speed(active.speedPrec);
   }, [active?.next]);
+
+  // TODO: Tray?
+  async function confirmPlaced(next: ActiveProgramNext & { type: "ConfirmPlacedComponent" }) {
+    const previous = active?.steps[next.placedown_step];
+    assert(
+      previous && previous.type === "PlaceDown",
+      `Expected previous step to be PlaceDown, got ${previous?.type}`,
+    );
+
+    const image = await api.activeProgram.pcbXYCapture
+      .mutate(previous.pcb_x, previous.pcb_y)
+      .then(unwrap);
+
+    await api.head.moveToWait.mutate({ align: "Center", x: 300, y: 300 }).then(unwrap);
+
+    const webp = await getWebP(api, image.id);
+    const crosshaired = await quickCrosshair(webp);
+
+    async function continueRunning() {
+      if (next.run_continues !== "none") {
+        await api.activeProgram.runContinues.mutate(next.run_continues).then(unwrap);
+      } else {
+        await api.activeProgram.stepOnce.mutate().then(unwrap);
+      }
+    }
+
+    async function confirmPlacement() {
+      const resp = await api.db.compDefs.get.query(next.comp_def_id).then(unwrap);
+
+      resp.feederParams ??= {};
+      resp.feederParams.confirmed = true;
+
+      await api.db.compDefs.put.mutate(resp).then(unwrap);
+    }
+
+    const ref = modal.confirm({
+      width: 600,
+      title: "Please confirm first placement",
+      closable: false,
+      footer: null,
+
+      content: (
+        <div className="grid gap-2">
+          <Image src={crosshaired} alt="Crosshair" style={{ maxWidth: "100%" }} />
+          <div className="my-2">Has the component been placed correctly?</div>
+          <div className="flex gap-2">
+            <Link href={`/components/${next.comp_def_id}`} target="_blank">
+              <Button type="link">Component def</Button>
+            </Link>
+
+            <div className="flex-1"></div>
+
+            <Button
+              variant="filled"
+              color="red"
+              onClick={async () => {
+                await continueRunning();
+                ref.destroy();
+              }}
+            >
+              Ignore
+            </Button>
+            <Button
+              variant="filled"
+              color="green"
+              onClick={async () => {
+                await confirmPlacement();
+                await continueRunning();
+                ref.destroy();
+              }}
+            >
+              Confirm
+            </Button>
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  async function submitSpeed() {
+    await api.activeProgram.setSpeed.mutate(speed).then(unwrap);
+  }
+
+  if (!active) {
+    return <QuickLoading message="Loading active program..." />;
+  }
+
+  return (
+    <div className="grid gap-4 max-w-6xl">
+      {Context}
+      {$.context.error && (
+        <Alert message={<pre>{JSON.stringify($.context.error, null, 2)}</pre>} type="error" />
+      )}
+      <Card>
+        <Descriptions
+          title="Compile Overview"
+          items={[
+            { label: "Program", children: active.program.name },
+            {
+              label: "Next",
+              children: <NextStep next={active.next} active={active} />,
+            },
+            { label: "Request", children: `${active.finished} / ${active.totalRequested}` },
+            {
+              label: "Board size",
+              children: `${active.program.boardSize[0]} x ${active.program.boardSize[1]}`,
+            },
+            {
+              label: "Continuous",
+              children: <Contineus until={active.runContinues} />,
+            },
+            {
+              label: "Speed",
+              children: (
+                <InputNumber
+                  value={speed * 100}
+                  onChange={(p) => $speed((p ?? 100) / 100)}
+                  onPressEnter={submitSpeed}
+                  suffix={<span>%</span>}
+                />
+              ),
+            },
+          ]}
+        />
+
+        <div className="flex mt-6 gap-2">
+          <Button
+            icon={<DeleteFilled />}
+            danger
+            type="text"
+            disabled={!$.can({ type: "remove" })}
+            onClick={() => send({ type: "remove" })}
+          >
+            Remove
+          </Button>
+          <div className="flex-1"></div>
+
+          <Actions active={active} $={$} send={send} />
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-2 gap-4">
+        <ActiveProgramSteps steps={active.steps} next={active.next} />
+
+        <ActiveProgramLogs />
+      </div>
+    </div>
+  );
+}
+
+export function ActiveProgramSteps({
+  steps,
+  next,
+}: {
+  steps: ActiveProgramStep[];
+  next?: ActiveProgramNext;
+}) {
+  const api = useApiContext();
+  function stepTo(index: number) {
+    api.activeProgram.stepTo
+      .mutate({
+        type: "Step",
+        step: index,
+      })
+      .then(unwrap);
+  }
+
+  function stepUntil(index: number) {
+    api.activeProgram.runContinues.mutate({ step: index }).then(unwrap);
+  }
+
+  return (
+    <Table
+      size="small"
+      dataSource={steps}
+      rowKey={(steo) => steps.indexOf(steo).toString()}
+      pagination={{ pageSize: 50 }}
+      columns={[
+        {
+          title: "#",
+          dataIndex: "",
+          align: "center",
+          onCell: () => ({ style: { padding: 0 } }),
+          render: (_, step: ActiveProgramStep) => (
+            <Button
+              variant="link"
+              color="primary"
+              size="small"
+              onClick={() => stepTo(steps.indexOf(step))}
+            >
+              {steps.indexOf(step)}
+            </Button>
+          ),
+        },
+        {
+          title: "Step",
+          dataIndex: "",
+          render: (_, step: ActiveProgramStep) => (
+            <ActiveProgramStepLine step={step} next={next} index={steps.indexOf(step)} />
+          ),
+        },
+        {
+          title: "",
+          dataIndex: "",
+          align: "center",
+          onCell: () => ({ style: { padding: 0 } }),
+          render: (_, step: ActiveProgramStep) => (
+            <Button
+              variant="link"
+              color="primary"
+              size="small"
+              icon={<EnterOutlined />}
+              onClick={() => stepUntil(steps.indexOf(step))}
+            />
+          ),
+        },
+      ]}
+      footer={(c) => (
+        <div className="flex gap-2">
+          <span className="text-gray-500">Total steps: {steps.length}</span>
+        </div>
+      )}
+    />
+  );
+}
+
+function Contineus({ until }: { until: RunContinuesUntil }) {
+  if (until === "completeAll") {
+    return <Tag color="green">Complete all</Tag>;
+  } else if (until === "completeOne") {
+    return <Tag color="green">Complete one</Tag>;
+  } else if (until === "none") {
+    return <Tag color="red">None</Tag>;
+  } else if ("step" in until) {
+    return <Tag color="yellow">Step {until.step}</Tag>;
+  }
+
+  return <Tag color="default">{JSON.stringify(until, null, 2)}</Tag>;
+}
+
+function Actions({ active, $, send }: { active: ActiveProgram } & ActiveProgramProps) {
+  const [modal, Context] = useModal();
+  const { api } = $.context;
+  const actions = [];
 
   async function initialize(force: boolean = false) {
     const status = await api.conveyor.status.query().then(unwrap);
@@ -72,199 +337,75 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
     }
   }
 
-  // TODO: Tray?
-  async function confirmPlaced(next: ActiveProgramNext & { type: "ConfirmPlacedComponent" }) {
-    const previous = active?.steps[next.placedown_step];
-    assert(
-      previous && previous.type === "PlaceDown",
-      `Expected previous step to be PlaceDown, got ${previous?.type}`,
+  async function runContinues(until: RunContinuesUntil) {
+    await api.activeProgram.runContinues.mutate(until).then(unwrap);
+  }
+
+  if ($.can({ type: "step.realignCurrent" })) {
+    actions.push(
+      <Button color="yellow" variant="dashed" onClick={() => send({ type: "step.realignCurrent" })}>
+        Realign current
+      </Button>,
     );
-
-    const image = await api.activeProgram.pcbXYCapture
-      .mutate(previous.pcb_x, previous.pcb_y)
-      .then(unwrap);
-
-    await api.head.moveToWait.mutate({ align: "Center", x: 300, y: 300 }).then(unwrap);
-
-    const webp = await getWebP(api, image.id);
-    const crosshaired = await quickCrosshair(webp);
-
-    modal.confirm({
-      width: 600,
-      title: "Please confirm first placement",
-      closable: false,
-
-      content: (
-        <div className="grid gap-2">
-          <Image src={crosshaired} alt="Crosshair" style={{ maxWidth: "100%" }} />
-          Has the component been placed correctly?
-        </div>
-      ),
-      onOk: async () => {
-        const resp = await api.db.compDefs.get.query(next.comp_def_id).then(unwrap);
-
-        resp.feederParams ??= {};
-        resp.feederParams.confirmed = true;
-
-        await api.db.compDefs.put.mutate(resp).then(unwrap);
-
-        if (next.run_continues) {
-          await api.activeProgram.runContinues.mutate(true).then(unwrap);
-        } else {
-          await api.activeProgram.stepOnce.mutate().then(unwrap);
-        }
-      },
-
-      cancelText: "Go to component",
-      onCancel: () => {
-        router.push(`/components/${next.comp_def_id}`);
-      },
-    });
   }
 
-  if (!active) {
-    return <QuickLoading message="Loading active program..." />;
+  if ($.can({ type: "step.to" })) {
+    actions.push(
+      <Button
+        color="red"
+        variant="dashed"
+        onClick={() => send({ type: "step.to", to: { type: "ConveyerMove" } as ActiveProgramNext })}
+      >
+        Step PCB
+      </Button>,
+    );
   }
 
-  return (
-    <div className="grid gap-4 max-w-6xl">
-      {$.context.error && (
-        <Alert message={<pre>{JSON.stringify($.context.error, null, 2)}</pre>} type="error" />
-      )}
-      <Card>
-        <Descriptions
-          title="Compile Overview"
-          items={[
-            { label: "Program", children: active.program.name },
-            {
-              label: "Next",
-              children: <NextStep next={active.next} active={active} />,
-            },
-            { label: "Request", children: `${active.finished} / ${active.totalRequested}` },
-            {
-              label: "Board size",
-              children: `${active.program.boardSize[0]} x ${active.program.boardSize[1]}`,
-            },
-          ]}
-        />
+  if ($.can({ type: "step.realignCurrent" })) {
+    actions.push(
+      <Button color="yellow" variant="dashed" onClick={() => send({ type: "step.realignCurrent" })}>
+        Realign current
+      </Button>,
+    );
+  }
 
-        <div className="flex mt-6 gap-2">
-          {Context}
-
-          <Button
-            icon={<DeleteFilled />}
-            danger
-            type="text"
-            disabled={!$.can({ type: "remove" })}
-            onClick={() => send({ type: "remove" })}
-          >
-            Remove
-          </Button>
-          <div className="flex-1"></div>
-          {$.can({ type: "step.realignCurrent" }) && (
-            <Button
-              color="yellow"
-              variant="dashed"
-              onClick={() => send({ type: "step.realignCurrent" })}
-            >
-              Realign current
-            </Button>
-          )}
-          {$.can({ type: "step.to" }) && (
-            <Button
-              color="red"
-              variant="dashed"
-              onClick={() =>
-                send({ type: "step.to", to: { type: "ConveyerMove" } as ActiveProgramNext })
-              }
-            >
-              Step PCB
-            </Button>
-          )}
-
-          {$.context.active?.next.type === "Initialize" ? (
-            <Button
-              variant="solid"
-              color="purple"
-              disabled={!$.can({ type: "step.once" })}
-              onClick={() => initialize()}
-            >
-              Initialize
-            </Button>
-          ) : (
-            <Button
-              disabled={!$.can({ type: "step.once" })}
-              onClick={() => send({ type: "step.once" })}
-            >
-              Step once
-            </Button>
-          )}
-        </div>
-      </Card>
-
-      <div className="grid grid-cols-2 gap-4">
-        <ActiveProgramSteps steps={active.steps} next={active.next} />
-
-        <ActiveProgramLogs />
-      </div>
-    </div>
-  );
-}
-
-export function ActiveProgramSteps({
-  steps,
-  next,
-}: {
-  steps: ActiveProgramStep[];
-  next?: ActiveProgramNext;
-}) {
-  const api = useApiContext();
-  function stepTo(index: number) {
-    api.activeProgram.stepTo
-      .mutate({
-        type: "Step",
-        step: index,
-      })
-      .then(unwrap);
+  if (active.next.type === "Initialize") {
+    actions.push(
+      <Button
+        variant="solid"
+        color="purple"
+        disabled={!$.can({ type: "step.once" })}
+        onClick={() => initialize()}
+      >
+        Initialize
+      </Button>,
+    );
+  } else if (active.runContinues !== "none") {
+    actions.push(
+      <Button variant="solid" color="red" onClick={() => runContinues("none")}>
+        Stop continuous
+      </Button>,
+    );
+  } else {
+    actions.push(
+      <Dropdown.Button
+        menu={{
+          items: [{ key: "until.done", label: "Run contineus" }],
+          onClick: () => runContinues("completeAll"),
+        }}
+        disabled={!$.can({ type: "step.once" })}
+        onClick={() => send({ type: "step.once" })}
+      >
+        Step once
+      </Dropdown.Button>,
+    );
   }
 
   return (
-    <Table
-      size="small"
-      dataSource={steps}
-      rowKey={(steo) => steps.indexOf(steo).toString()}
-      pagination={{ pageSize: 50 }}
-      columns={[
-        {
-          title: "#",
-          dataIndex: "",
-          align: "center",
-          onCell: () => ({ style: { padding: 0 } }),
-          render: (_, step: ActiveProgramStep) => (
-            <Button
-              variant="link"
-              color="primary"
-              size="small"
-              onClick={() => stepTo(steps.indexOf(step))}
-            >
-              {steps.indexOf(step)}
-            </Button>
-          ),
-        },
-        {
-          title: "Step",
-          dataIndex: "",
-          render: (_, step: ActiveProgramStep) => (
-            <ActiveProgramStepLine step={step} next={next} index={steps.indexOf(step)} />
-          ),
-        },
-      ]}
-      footer={(c) => (
-        <div className="flex gap-2">
-          <span className="text-gray-500">Total steps: {steps.length}</span>
-        </div>
-      )}
-    />
+    <>
+      {Context}
+      {actions}
+    </>
   );
 }
 
@@ -306,11 +447,15 @@ function ActiveProgramStepLine({
 
   const [modal, Context] = useModal();
   function pointXY(x: number, y: number) {
-    api.activeProgram.pcbXYPoint.mutate(x, y).then(unwrap);
+    assert(step.type === "PlaceDown");
+    const nzid = step.nozzle_id;
+    api.activeProgram.pcbXYPoint.mutate(x, y, nzid).then(unwrap);
   }
 
   async function captureXY(x: number, y: number) {
-    const image = await api.activeProgram.pcbXYCapture.mutate(x, y).then(unwrap);
+    assert(step.type === "PlaceDown");
+    const nzid = step.nozzle_id;
+    const image = await api.activeProgram.pcbXYCapture.mutate(x, y, nzid).then(unwrap);
     const webp = await getWebP(api, image.id);
     const url = URL.createObjectURL(webp);
     const crosshair = await quickCrosshair(url);

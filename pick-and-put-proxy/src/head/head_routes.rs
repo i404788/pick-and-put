@@ -1,5 +1,5 @@
 use futures::Stream;
-use qubit_macros::handler;
+use qubit::handler;
 
 use crate::{RouteCtx, make_router};
 

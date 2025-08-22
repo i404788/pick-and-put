@@ -4,20 +4,20 @@ use crate::{RouteCtx, make_router};
 
 use super::*;
 
-#[qubit_macros::handler(mutation)]
+#[qubit::handler(mutation)]
 async fn action(_ctx: RouteCtx, id: u8, do_action: FeederAction) -> crate::Result<()> {
   super::feeder_action(id, do_action).await
 }
 
 /// Returns all the components that are expected to be in feeders.
 /// The key is the feeder ID, and the value is the component.
-#[qubit_macros::handler(query)]
+#[qubit::handler(query)]
 async fn getAttached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, (uuid::Uuid, Option<String>)>> {
   Ok(super::FeedersAttached::get().feeders.clone())
 }
 
 /// Marks the following feeder to have component with the given ID in it.
-#[qubit_macros::handler(mutation)]
+#[qubit::handler(mutation)]
 async fn setAttached(
   _ctx: RouteCtx,
   id: u8,
@@ -32,7 +32,7 @@ async fn setAttached(
 }
 
 /// Marks the following feeder to have component with the given ID in it.
-#[qubit_macros::handler(mutation)]
+#[qubit::handler(mutation)]
 async fn clearAttached(_ctx: RouteCtx, id: u8) -> crate::Result<()> {
   let mut feeders = super::FeedersAttached::get();
   feeders.clear(id);

@@ -65,7 +65,7 @@ export default setup({
     }),
   },
 }).createMachine({
-  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAVgDMlWwEZLAFgAc6gOwBObwDZLS28AGhAAT0RnT2tKP28gt2tPFxdLR28AXwzQwSw8QmJyKho6RhY2DkpZfkpc4QKxYskymQYeBWMGHVVHXSQQZAMjFQZTCwRXeydXDx9-QJDwxG87Shc-P3d1N29bNz91TOyBjDyRQvE5USLKOQALdAMwZg4zRR1TQcNOscQ-a3UlGsjms1jcyU8jjc4MsoQiCBBqzclgOM0s0LBLiyOVO9Wul3xTToAFoIGAAGaMYbsWCsdicNp8AS4-KE25skoQUkUqmdWCtdpKEbdLSfIY-frjDzeSieHbqGw7FJePxwyK2VyUSxOOV+KF2AJubEnISsi5UK7myjoLhgVBcEhgADuzEtjQ+-S+1NGksiLmiDnR6kcnkOoZssKWCOs3kclAxbkc6Tse0cfmNdTNjXZVptdodzuYsDAikoDHQAC8KxQPfpviNfgjLD5Yn5bLs9YkUds1Qj3FMXCs0yt4rsscdM+ds26bnn7Y6XdhYIYoAwc4MOAx3qLPeKG76m4PKP5tgDgSlIb3HHtPA5-LZ1AF1O4fBmWVObjPxHOCy6SKv0FQKgAFcGCXFcOAgWsBj3EwD2cENKEOWw4k8A40w1K8gjjFIHxWFwAXWdY31ND8CStL8wGJSc6UqapmVIhpPzZSjqPfAV5CFNQtGgr0JVAcYbCmZwtjmAIgivEFbxSII0MsLwdhREiziY8jp0JNjSOYO0MFQWoyCUclANwWp31Ui0WI0ycOI6YUeJ3OtvUbKF4mPXxoRSZF-CvdYZTbTFdmsNsNksZS8QoyzzWJHTAOYAAjbA5F4XjYJ9ASrHUBU3N8OUuxcdJI3hRx8pla8Y3yuxvAIgiwqzZirU5YklEURK7kgWiGR4GpJ3M9cbka5rWsgGyuK6ey+kc-jzEQdRe3UWqyIshrJCaxQWvudqKk6plTMYyLswGtahogEbOh6bQHJg+s4PShBZqjeaJzMtlEuUW1NLOIsS0oV6SFtFLrrS6aEXUVYNUTIL9l8dRbGsXtEyBTLMtSWNQTidMnr2q1fveydrVtedC1gRQwGQa0GDkMAAacg9okBUMnHbPVbHbJxe3WONR0hLwkmsCMFt6nGqLxn8F2YIDcDzampvGOnZRh69-GvVnHF7WMXGPR98pKqr-gxnEsezIWPuEfH8zF4nScoIDsDIf8GHwYDUCArdpf3W65YZxXmZVq9QbcBwY02FwFX+cGBZeuQ3uF98zcJl1LbJxR0Ddm7gc9hWmeV3ZVajQ01kfWwfFBR9PCCCPsajv6Y9IyhE46qpGW657K+jk28DrknkFOuyLomq6aduqJ6YV8F8r8DxXF7ZIZVHCfvE8OUL1sCujar3HY-rmK9OQAzFCM1ATJ6yO27xxOe+4vuxUB5zm0sJDfI2DyJ8X3snFnuxit8QIUL8TxV5uMbPGEs8wN3ortFSJ9q7txMiA20F8xpX13DfA8kwHAiVmL4cS3kowhmfA4RIconD7G1HsAB4ggGby7sSG2dtVyO2dmALcYCm4MUga3aBZ9qG0Ptgwl2igEEin7nxd26ddiUEcMhTwRdkhtmDGrf4Bc2yBGDG2ReK9MbsLXqfKhpNiTJxYV1Nh4VtGcN0cgfR6BBHjWvoPYGw95bEOSGmSeLhewBFnoXbU8QgyBCyMccsZJ4Cehbo0WxMtEDEhwfCYkIYNa+BytsbwwYbApHIUSKQUBwmiPGKkSSqQ3IPj5gqQuyR0l9QoNktO4xiTuF7MScEawEm-xBBqIO5TKK3AeE8KpQNxjWBcPYdECFtjtjLgqK8SRbyg2bGhdY0QgihU0SY+qB0VpkkpAwb0wTJo5MQImOMaR9jImcCzZwiwiqgnsKCFEzhoRpjiI4DpbJRbOl6bffYSE5SqPWMGOGuDMQOAVGXRe15QxGmWXVNSqyigwPefBDYcZbCDM2P4Nw7h-SqgBRPeMiQqrQkXs2fwzyIpRW3vC26aRgxagOfsJIPMQw+WKgQsE7kUixg0QbLRMLxCHXWm1CAFL7GPhiBPPmMYoSopBD5UMspgToqCpCeSARymUNIkK-pzY1hFwBD4dIvgBmTJlARJw-pBzXhfEsrlKyKHrxrmcOOv4NWIF5tqumeqEmGtwc+e+AyQXgn+EmYMqq7UwM7qTZ1fYjwHCqgvO+KFX5RhjDEWGbZnAbG8IkJwIadG1zgWASNkjYZNMCBauwz5PDw1jJrfyClYY2CeZCxaP1Q1cL0Tw+hTt+GFpKfGZJYdoQrHbH7NIx5BnFRcjsPY+sTTcttbmh1idLE9qCrKKEi8FRVR8PIvOoMlFOGZv6DU44shAA */
+  /** @xstate-layout N4IgpgJg5mDOIC5QAcBOB7KqCGBbAwursgJYA2YAdGethCQHZQDEE6DVjAbugNZVpMOAkVIVqtekwTd0AY2wAXEuwDaABgC6GzYhTpYJZez0gAHogBMAVgDMlWwEYb69ZccA2dR9u2A7AA0IACeiI4AnJYALJQRtuq2ABzuno6JAL7pQYJYeITE5FQ0dIwsbByUsvyUOcL5YkWSpTIMPArGDDqqjrpIIMgGRioMphYI0fZOLm6e3r6BIYjhdpRRHj7xUbaWXtGZ2Ri5IgXicqKFlHIAFugGYMwcZoo6pgOGHaOIHtbqlNaO1m+20cfki-yCoXGCUclD81ksiUSzkcIOsUX2-UOdXOpxxjToAFoIGAAGaMIbsWCsdicVp8ARYvJ4y7M4oQImk8kdWAtNpKYZdLSvQYfPpjRzqeGURJ+KLhWWSvygvy2CFWBL2GyWSLhRIeNa6vwY2pMk5UM5myjoLhgVBcEhgADuzAtDRefTeFJGYrC1lBDnCkvCnjs6mWC0hjiS1ko4Si2oliSisqia2NjOODRZluttvtTuYsGwNvd+new0+CE8HkSf3C-mDccDtiiiTVVY8utW8eW2psfpB6aEpqzrouubtDudsDAimzDQAgqgoLBS-0RRWfVWkTDLDtrHZLOpHFE3G3Fh31DEnM4kq25X4ZUOjvULmPxBP886SFAGOhUFQACuDDYLAhi-pAa6eqKoDikqvynh4lgqnuR5RPC7YAuota2NYiRngeESROiWSYsOmZvsy75gASJq4NSFRVAy5GvrilrUbRGa8vI-JqFoUEbiYW42JMzg-DMXgbJhAJ+N2fb-Kme4ns+2LsVReKceRzC2hgqA1GQSgkv+uA1BmrHmupZqaUc3HtAK-FCh6gnerBYSSpY0qyvKp5+sqqoXgCnixGGHiPjYiLIUapF0eZ84XEWNrWcIDG0jw1QxZZWYJTRdG2bxnQOb0ZZepWEpSjKD4+Uq8r+ZGyS-J22rrNEOx+PqKkjpRlrZUleDaagun6YZxmmSxmXxcWOVcbIdl8dojnFTB5hueVXkKr5NWYYC9heOE3zxhEJ7YR1FFsaOGk6f+zAAEbYHIvACeWQmuVW8IxE1iTBv4iQtrVvrxpQnbxAkiQHuhJ2xdREiEkoih3VckApZUdLpWZ43iGyBKw-DkB5R0gpFeuT0uctVbITEgZIUh3g+B4IKYfW4Sxlsbh08GSpptFaNqZamPY9ciPlKl9KjS+6P4uy-MIxAeMCj0j0lVuALRJQH1fY+v3tkeUrrHtCRolserWBDzJ3coiV0YWs6UGbJAlgtROKy9ZWTAiJ41rKfrIe2SJ-K4rjeQmCQm5atsWxmVo2pOBawIoYDIFaDByGACtLWMcK-H40LwvC6hZ9h7ZrDCOpwuhin4d4IdZmHU3kZHeZTswAG4Lmqebi9GewtnWp56456QsGFPeJYthAjWjNVxcNe9SZn6N7H8eUAB2BkD+DD4IBA1gAwzwO9B7ek53WdODnR75-3K04dYyzrKP+FtVFBxjaHcjm7XRz19H05xwnijoG3z1D4-C7ifHu592xIVrIheIu09yj0sJPcQ086KUAXsgJGTFRaqWrq-O279hCoJ-rLOaACSbimQpnBI0Q0h7XwtqdsXlYzajantHYuFcKIKoMgiOaD+qDWQAZRQRlUAmQyi-N+M9CHx2IQVeahN96APIX4DyV5OxuASPWCIF8EBOCZssJwSFohU2wrYThNtcHhzrs3XMGCUbMTFuIvBkjrE2hkQTYUxNKwTAcGJVw7hJLzC1kRAMdN8KfU7OEcIZjuF1zQQSZeq9fwby3jvWxaV7HYKnhY-BeApHIHiWAFea9kkAR3m4wqHinaH3rMFOMzhvBxgPBGJY3xVhzDDPheIe0PDROyZIuJf80kizETgiRKCBnoHKXIypacwgUJAdQ8JdDwgQO1LGOYaQ2p5wlAgjEf5iTwA9NzBoMyD5jAJB4dsBIYyRMiZ7fccp4ymK5s-LMbJSinMUYgeM0kAaRL7N8eEyikJmOop8sh3zliqyRCPeEYJ9RRkwtqKBPZ9zVVBqCqiNw7jgsrGiTUMLcLyQRVrSUFNQTwkCqeGUxsXkOPOrzSQHIyQMC9IcxaZzEBIg8A4I8CIjxXiPJci8R4nCrApW4Pad8ESYpzFHL8uKlY-SZrYSmSFliRLRJhLOMYdipnvCCPatKn70q6gyhoM9FUvXwjy9wMpHyGy2HTTCaxay6gNCeEEUZHyyqypNS1TlPFbmSDGR8yJ4xgzlI4bVKo-ihTjC2EMAISImsyWdM1hQCSXVQFa0mzg4yqyjP8QMiJ6naKwjyxqcZZT4TRNfX1Fw+aKDhgLCAubyF01iICHYCIIpRhWSKhIslwlRlLYiPwKJeljIzO2xAQLVj+DlMkFs1885bSZuhJwyYs6dgPFOpxKC55OlnQgP0MYtheWXehQMzSqyCr+MmEGn1tg-B6XStNXC+njJ-iek8cpAZhmvd4CdkR2zXxjLhHwOxES+E+imsipqkFfoji4sAv79arEiCPFsyR9Sgh9sGdZkDNX4scPuyxH84kJOKZvUpih0NHmlJTUG6w2qdMwjMZm2o8ITp+JEN9qbOpIenbEn+BI-7ocBLCTZn0Txwm+Norw565iwrYW4Z5mQgA */
   id: "programCompile",
   initial: "loading",
 
@@ -135,11 +135,11 @@ export default setup({
           on: {
             compile: {
               target: "compile-program",
-              guard: ({ context }) =>
-                !!context.compileArgs &&
-                Object.values(context.compileArgs.nozzles).length > 0 &&
-                context.compileArgs.components.length >
-                  uniqueBy(context.definition!.components, (c) => c.id + c.value).length,
+              // guard: ({ context }) =>
+              //   !!context.compileArgs &&
+              //   Object.values(context.compileArgs.nozzles).length > 0 &&
+              //   context.compileArgs.components.length >
+              //     uniqueBy(context.definition!.components, (c) => c.id + c.value).length,
             },
 
             save: {
@@ -350,7 +350,6 @@ export default setup({
               actions: assign({
                 active: () => undefined,
                 definition: () => undefined,
-                amount: () => undefined,
                 inFeeders: () => undefined,
                 assigned: () => undefined,
                 nozzles: () => undefined,

@@ -76,7 +76,7 @@ impl DatabaseEntry for CompDef {
   }
 }
 
-#[qubit_macros::handler(query)]
+#[qubit::handler(query)]
 pub fn findByFootprintIds(
   _ctx: crate::RouteCtx,
   footprint_ids: Vec<String>,

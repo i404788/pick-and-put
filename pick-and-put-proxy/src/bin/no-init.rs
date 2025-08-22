@@ -42,7 +42,7 @@ async fn main() {
   fs::create_dir_all("uploads/images/").unwrap();
 
   // Create service and handle
-  let (qubit_service, qubit_handle) = get_router().to_service(RouteCtx {});
+  let (qubit_service, qubit_handle) = get_router().as_rpc(RouteCtx {}).into_service();
 
   let cors = CorsLayer::new()
     .allow_methods(tower_http::cors::Any)

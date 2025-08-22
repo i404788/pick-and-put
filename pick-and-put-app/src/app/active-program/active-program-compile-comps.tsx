@@ -61,6 +61,7 @@ export function ActiveProgramCompileComps({ $, send }: ActiveProgramProps) {
     }
 
     updateCompile({ components: current });
+    $selected([]);
   }
 
   if (!componentDefs) return null;

@@ -39,12 +39,30 @@ pub struct NozzleRotate {
 }
 
 impl NozzleRotate {
+  pub const BASE_SPEED: u32 = 500;
+  pub const BASE_ACCEL: u32 = 1500;
+
   pub fn new(id: u8, degrees: f32) -> Self {
     Self {
       id,
       degrees,
       ..Default::default()
     }
+  }
+  pub fn zero(id: u8) -> Self {
+    Self {
+      id,
+      degrees: 0.0,
+      ..Default::default()
+    }
+  }
+
+  pub fn with_speed_prec(mut self, prec: f32) -> Self {
+    let prec = prec.clamp(0.0, 3.0);
+    self.speed = Some((Self::BASE_SPEED as f32 * prec) as u32);
+    self.acceleration = Some((Self::BASE_ACCEL as f32 * prec) as u32);
+
+    self
   }
 }
 
@@ -183,9 +201,10 @@ pub async fn rotate(args: &NozzleRotate) -> crate::Result<NozzleStatus> {
     let id = (8 + args.id) as u64;
     out.extend(&id.to_le_bytes());
 
-    // WHAT are these?
-    out.extend(&203u64.to_le_bytes());
-    out.extend(&14u64.to_le_bytes());
+    // Speed
+    out.extend(&(args.speed.unwrap_or(NozzleRotate::BASE_SPEED) as u64).to_le_bytes());
+    // Acceleration
+    out.extend(&(args.acceleration.unwrap_or(NozzleRotate::BASE_ACCEL) as u64).to_le_bytes());
     // Padding maybe?
     out.push(0x0);
 

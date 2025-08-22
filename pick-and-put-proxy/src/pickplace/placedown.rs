@@ -26,6 +26,8 @@ pub struct PlaceDown {
 
   #[serde(flatten)]
   pub to: PlacedownTo,
+
+  pub speed_prec: Option<f32>,
 }
 
 impl PlacedownTo {
@@ -60,20 +62,19 @@ impl PlacedownTo {
 pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   let nzid = args.nozzle_id;
   let loc = args.to.coords()?;
+  let speed_prec = args.speed_prec.unwrap_or(1.0);
 
-  head::move_and_wait(&head::HeadMoveTo::new(
-    loc.x,
-    loc.y,
-    head::Align::Nozzle(nzid),
-  ))
+  head::move_and_wait(
+    &head::HeadMoveTo::new(loc.x, loc.y, head::Align::Nozzle(nzid)).with_speed_prec(speed_prec),
+  )
   .await?;
 
   if matches!(args.to, PlacedownTo::Waste) {
     nozzle::action(nzid, &nozzle::NozzleAction::Blow).await?;
   } else {
     if loc.rotation != 0.0 {
-      nozzle::rotate(&nozzle::NozzleRotate::new(nzid, loc.rotation)).await?;
-      sleep(Duration::from_millis((loc.rotation * 10.0).abs() as u64)).await;
+      nozzle::rotate(&nozzle::NozzleRotate::new(nzid, loc.rotation).with_speed_prec(3.0)).await?;
+      sleep(Duration::from_millis((loc.rotation * 2.0).abs() as u64)).await;
     }
 
     nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, loc.z)).await?;
@@ -82,8 +83,8 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
     nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;
 
     if loc.rotation != 0.0 {
-      nozzle::rotate(&nozzle::NozzleRotate::new(nzid, 0.0)).await?;
-      sleep(Duration::from_millis((loc.rotation * 10.0).abs() as u64)).await;
+      nozzle::rotate(&nozzle::NozzleRotate::new(nzid, 0.0).with_speed_prec(3.0)).await?;
+      sleep(Duration::from_millis((loc.rotation * 2.0).abs() as u64)).await;
     }
   }
 

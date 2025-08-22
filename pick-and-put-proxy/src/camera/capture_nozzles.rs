@@ -13,6 +13,7 @@ pub async fn capture_nozzle(
   nozzle_id: u8,
   side: CameraSide,
   args: CaptureArgs,
+  speed_prec: f32,
 ) -> crate::Result<CapturedImage> {
   let (cam_x, cam_y) = match side {
     CameraSide::Back => Position::CameraBack.into_xy()?,
@@ -25,7 +26,10 @@ pub async fn capture_nozzle(
     }
   };
 
-  head::move_and_wait(&head::HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle_id)).await?;
+  head::move_and_wait(
+    &head::HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle_id).with_speed_prec(speed_prec),
+  )
+  .await?;
 
   // Do not await the image result just yet. Always down and up the nozzle!
   nozzle::move_to(&nozzle::NozzleMoveTo::to(nozzle_id, 800)).await?;

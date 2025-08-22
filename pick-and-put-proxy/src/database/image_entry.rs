@@ -93,8 +93,8 @@ impl<T: Into<DynamicImage>> From<T> for ImageEntry {
   }
 }
 
-#[qubit_macros::handler(query)]
-pub fn getWebP(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<Vec<u8>> {
+#[qubit::handler(query, name = "getWebP")]
+pub fn get_webp(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<Vec<u8>> {
   let mut bytes: Vec<u8> = Vec::new();
   let mut cursor = std::io::Cursor::new(&mut bytes);
 
@@ -111,27 +111,27 @@ pub fn getWebP(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<Vec<u8>> {
   Ok(bytes)
 }
 
-#[qubit_macros::handler(query)]
-pub fn getUrl(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<String> {
+#[qubit::handler(query, name = "getUrl")]
+pub fn get_url(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<String> {
   let image = ImageEntry::db_get(&uuid)?;
   Ok(image.path().replace("uploads/", "/files/"))
 }
 
 use crate::database::DatabaseEntryDb;
 
-#[qubit_macros::handler(query)]
+#[qubit::handler(query)]
 fn get(_ctx: crate::RouteCtx, uuid: uuid::Uuid) -> crate::Result<ImageEntry> {
   ImageEntry::db_get(&uuid)
 }
 
-#[qubit_macros::handler(query)]
+#[qubit::handler(query)]
 async fn ids(_ctx: crate::RouteCtx) -> crate::Result<Vec<uuid::Uuid>> {
   ImageEntry::db_list_ids()
 }
 
-#[qubit_macros::handler(mutation)]
+#[qubit::handler(mutation)]
 async fn remove(_ctx: crate::RouteCtx, uuid: uuid::Uuid) -> crate::Result<()> {
   ImageEntry::db_remove(&uuid)
 }
 
-crate::make_router!(get, ids, remove, getUrl, getWebP);
+crate::make_router!(get, ids, remove, get_url, get_webp);

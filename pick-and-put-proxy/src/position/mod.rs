@@ -1,6 +1,6 @@
 use crate::head::is_head_xy_ok;
 
-#[qubit_macros::ts]
+#[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum Position {
   Feeder(u8),
@@ -95,8 +95,8 @@ impl Position {
 }
 
 pub mod routes {
-  #[qubit_macros::handler(query)]
-  pub fn positionOf(_ctx: crate::RouteCtx, pos: super::Position) -> crate::Result<(f32, f32)> {
+  #[qubit::handler(query, name = "positionOf")]
+  pub fn position_of(_ctx: crate::RouteCtx, pos: super::Position) -> crate::Result<(f32, f32)> {
     pos.into_xy()
   }
 }

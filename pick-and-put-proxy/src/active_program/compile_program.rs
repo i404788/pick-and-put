@@ -135,7 +135,7 @@ impl NozzleMemory {
       expected: self
         .occupied
         .iter()
-        .map(|(id, comp)| (*id, comp.id))
+        .map(|(id, comp)| (*id, comp.clone()))
         .collect(),
       capture_args: Default::default(),
       side,
@@ -237,6 +237,8 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
     };
   }
 
+  nozzle_mem.placedown_nozzles(&mut steps, best_scan_cam);
+
   let mut feeders_attached = FeedersAttached::get();
   for comp in &args.components {
     if let CompileCompIn::Feeder { feeder_id } = comp.found_in {
@@ -264,5 +266,6 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
     matrix_nozzles: BTreeMap::new(),
     matrix_pcb: None,
     rotate_90: args.rotate_90,
+    speed_prec: 3.0,
   })
 }

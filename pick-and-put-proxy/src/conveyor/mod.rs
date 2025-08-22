@@ -84,7 +84,7 @@ pub async fn conveyor_action(action: &ConveyorAction) -> crate::Result<ConveyorS
   let resp = socket.send_recv(ADDR, &cmd).await?;
 
   if matches!(action, ConveyorAction::TrackZero) {
-    sleep(Duration::from_millis(100)).await; // Wait for the command to be processed
+    sleep(Duration::from_secs(5)).await; // Wait for the command to be processed
     return wait_until_idle().await;
   }
 

@@ -23,7 +23,11 @@ pub async fn get_program() -> crate::Result<super::ActiveProgram> {
 }
 
 #[inline(always)]
-pub async fn active_program_align(pcb_x: f32, pcb_y: f32) -> crate::Result<Point2<f32>> {
+pub async fn active_program_align(
+  pcb_x: f32,
+  pcb_y: f32,
+  nozzle_id: Option<u8>,
+) -> crate::Result<Point2<f32>> {
   let active = get_program().await?;
   let (pcb_width, pcb_height) = active.program.board_size;
 
@@ -33,6 +37,18 @@ pub async fn active_program_align(pcb_x: f32, pcb_y: f32) -> crate::Result<Point
   } else {
     log::warn!("No matrix PCB found, using raw point {point:?} without transformation");
   };
+
+  if let Some(scan) = nozzle_id.and_then(|id| active.matrix_nozzles.get(&id)) {
+    let point = point + scan.rotation_matrix() * -scan.vector2();
+
+    return Position::OnPcb {
+      x: point.x,
+      y: point.y,
+      pcb_width,
+      pcb_height,
+    }
+    .into_point();
+  }
 
   Position::OnPcb {
     x: point.x,
@@ -44,24 +60,24 @@ pub async fn active_program_align(pcb_x: f32, pcb_y: f32) -> crate::Result<Point
 }
 
 #[warn(missing_docs)]
-#[qubit_macros::handler(query)]
+#[qubit::handler(query)]
 async fn get(_ctx: RouteCtx) -> crate::Result<Option<super::ActiveProgram>> {
   Ok(super::ACTIVE_PROGRAM.cloned().await.clone())
 }
 
-#[qubit_macros::handler(subscription)]
+#[qubit::handler(subscription)]
 async fn sub(_ctx: RouteCtx) -> impl Stream<Item = Option<ActiveProgram>> {
   super::ACTIVE_PROGRAM.subscribe().await
 }
 
 #[warn(missing_docs)]
-#[qubit_macros::handler(mutation)]
+#[qubit::handler(mutation)]
 async fn remove(_ctx: RouteCtx) -> crate::Result<()> {
   super::ACTIVE_PROGRAM.set(None).await;
   Ok(())
 }
 
-#[qubit_macros::handler(mutation)]
+#[qubit::handler(mutation)]
 async fn compile(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<ActiveProgram> {
   let program = super::compile_program::compile_program_steps(args)?;
   super::ACTIVE_PROGRAM.set(Some(program.clone())).await;
@@ -69,20 +85,34 @@ async fn compile(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<Acti
   Ok(program)
 }
 
-#[qubit_macros::handler(mutation)]
-async fn saveArgs(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<()> {
+#[qubit::handler(mutation, name = "setSpeed")]
+async fn set_speed(_ctx: RouteCtx, speed: f32) -> crate::Result<()> {
+  super::ACTIVE_PROGRAM
+    .modify(|p| {
+      if let Some(p) = p {
+        p.speed_prec = speed;
+      }
+    })
+    .await
+    .unwrap();
+
+  Ok(())
+}
+
+#[qubit::handler(mutation, name = "saveArgs")]
+async fn save_args(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<()> {
   super::compile_program::save_compile_args(args)?;
   Ok(())
 }
 
-#[qubit_macros::handler(mutation)]
-async fn stepOnce(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
+#[qubit::handler(mutation, name = "stepOnce")]
+async fn step_once(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
   super::active_program_step_once().await?;
   get_program().await
 }
 
-#[qubit_macros::handler(mutation)]
-async fn stepTo(_ctx: RouteCtx, next: ActiveProgramNext) -> crate::Result<()> {
+#[qubit::handler(mutation, name = "stepTo")]
+async fn step_to(_ctx: RouteCtx, next: ActiveProgramNext) -> crate::Result<()> {
   let mut active = get_program().await?;
 
   active.next = next;
@@ -91,9 +121,14 @@ async fn stepTo(_ctx: RouteCtx, next: ActiveProgramNext) -> crate::Result<()> {
   Ok(())
 }
 
-#[qubit_macros::handler(mutation)]
-async fn pcbXYCapture(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<ImageEntry> {
-  let point = active_program_align(x, y).await?;
+#[qubit::handler(mutation, name = "pcbXYCapture")]
+async fn pcb_xy_capture(
+  _ctx: RouteCtx,
+  x: f32,
+  y: f32,
+  nozzle_id: Option<u8>,
+) -> crate::Result<ImageEntry> {
+  let point = active_program_align(x, y, nozzle_id).await?;
   head::move_and_wait(&head::HeadMoveTo {
     x: point.x,
     y: point.y,
@@ -116,19 +151,19 @@ async fn pcbXYCapture(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<ImageEntr
   Ok(raw.into())
 }
 
-#[qubit_macros::handler(mutation)]
-async fn pcbXYPoint(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<()> {
-  let point = active_program_align(x, y).await?;
+#[qubit::handler(mutation, name = "pcbXYPoint")]
+async fn pcb_xy_point(_ctx: RouteCtx, x: f32, y: f32, nozzle_id: u8) -> crate::Result<()> {
+  let point = active_program_align(x, y, Some(nozzle_id)).await?;
   head::move_and_wait(&head::HeadMoveTo {
     x: point.x,
     y: point.y,
-    align: head::Align::Nozzle(1),
+    align: head::Align::Nozzle(nozzle_id),
     ..Default::default()
   })
   .await?;
 
   nozzle::move_to_wait(&nozzle::NozzleMoveTo {
-    id: 1,
+    id: nozzle_id,
     position: 150,
     speed: Some(50),
   })
@@ -140,8 +175,8 @@ async fn pcbXYPoint(_ctx: RouteCtx, x: f32, y: f32) -> crate::Result<()> {
 /// Re uses the current PCB that is on the conveyor belt.
 /// It also realigns the PCB by moving it back and forth once so its tightly aligned with the blocker.
 ///
-#[qubit_macros::handler(mutation)]
-async fn realignCurrent(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
+#[qubit::handler(mutation, name = "realignCurrent")]
+async fn realign_current(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
   use super::ActiveProgramNext;
 
   let program = get_program().await?;
@@ -165,8 +200,8 @@ async fn realignCurrent(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
   get_program().await
 }
 
-#[qubit_macros::handler(mutation)]
-async fn runContinues(_ctx: RouteCtx, to: RunContinuesUntil) -> crate::Result<ActiveProgram> {
+#[qubit::handler(mutation, name = "runContinues")]
+async fn run_continues(_ctx: RouteCtx, to: RunContinuesUntil) -> crate::Result<ActiveProgram> {
   if super::ACTIVE_PROGRAM.cloned().await.is_none() {
     return Err(crate::PnpError::NoActiveProgram);
   }
@@ -208,11 +243,12 @@ make_router!(
   sub,
   remove,
   compile,
-  saveArgs,
-  stepTo,
-  stepOnce,
-  realignCurrent,
-  runContinues,
-  pcbXYCapture,
-  pcbXYPoint
+  save_args,
+  step_to,
+  step_once,
+  realign_current,
+  run_continues,
+  pcb_xy_capture,
+  pcb_xy_point,
+  set_speed
 );

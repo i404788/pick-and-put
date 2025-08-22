@@ -23,7 +23,6 @@ export default function NozzlesPage() {
   return (
     <div className="grid max-w-6xl mx-auto">
       {ConsumeContext}
-      {JSON.stringify(nozzles)}
 
       <DatabaseTable
         title="Nozzles"

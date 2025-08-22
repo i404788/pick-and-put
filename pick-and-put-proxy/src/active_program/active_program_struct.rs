@@ -34,6 +34,10 @@ pub struct ActiveProgram {
   /// Wether we rotated the board 90 degrees.
   pub rotate_90: bool,
 
+  /// What speed precision to multiply with.
+  /// 100% (1) is normal speed
+  pub speed_prec: f32,
+
   /// The offsets matrix for each nozzle that was scanned.
   #[serde(skip)]
   pub matrix_nozzles: BTreeMap<u8, NozzleScan>,
@@ -60,16 +64,19 @@ impl ActiveProgram {
 pub struct NozzleScan {
   pub offset_x: f32,
   pub offset_y: f32,
-  pub angle_degrees: f32,
+  pub offset_angle: f32,
+
+  /// The placement angle
+  pub placement_angle: f32,
 }
 
 impl NozzleScan {
   pub fn vector2(&self) -> nalgebra::Vector2<f32> {
-    nalgebra::Vector2::new(-self.offset_x, self.offset_y)
+    nalgebra::Vector2::new(self.offset_x, self.offset_y)
   }
 
   pub fn rotation_matrix(&self) -> nalgebra::Matrix2<f32> {
-    let angle_rad = self.angle_degrees.to_radians();
+    let angle_rad = (self.offset_angle - self.placement_angle).to_radians();
     let cos = angle_rad.cos();
     let sin = angle_rad.sin();
 

@@ -5,8 +5,11 @@ async fn main() {
   // Create service and handle
   let router = get_router();
 
-  let path = "../pick-and-put-app/src/bindings";
-  router.write_bindings_to_dir(path);
+  let path = "../pick-and-put-app/src/bindings.ts";
+  router
+    .as_codegen()
+    .write_type(path, qubit::TypeScript::new())
+    .unwrap();
 
   log::info!("Successfully write server type to `{path}`");
 }

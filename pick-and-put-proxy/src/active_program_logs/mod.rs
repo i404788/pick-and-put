@@ -82,12 +82,12 @@ macro_rules! format_aplog {
     }
 }
 
-#[qubit_macros::handler(query)]
-pub async fn getActiveProgramLogs(_ctx: crate::RouteCtx) -> Vec<APLog> {
+#[qubit::handler(query, name = "getActiveProgramLogs")]
+pub async fn get_active_program_logs(_ctx: crate::RouteCtx) -> Vec<APLog> {
   ACTIVE_PROGRAM_LOGS.cloned().await
 }
 
-#[qubit_macros::handler(subscription)]
-pub async fn subActiveProgramLogs(_ctx: crate::RouteCtx) -> impl Stream<Item = Vec<APLog>> {
+#[qubit::handler(subscription, name = "subActiveProgramLogs")]
+pub async fn sub_active_program_logs(_ctx: crate::RouteCtx) -> impl Stream<Item = Vec<APLog>> {
   ACTIVE_PROGRAM_LOGS.subscribe().await
 }

@@ -30,9 +30,16 @@ export function ActiveProgramCompileNozzles({ $, send }: ActiveProgramProps) {
 
   function onChange(nr: number, id: string | null) {
     assert(compileArgs, "Compile arguments are not set");
+
+    const nozzles = { ...compileArgs.nozzles, [nr]: id };
+
+    if (id === null) {
+      delete nozzles[nr];
+    }
+
     send({
       type: "set.compileArgs",
-      nozzles: { ...compileArgs.nozzles, [nr]: id },
+      nozzles,
     });
   }
 

@@ -64,6 +64,10 @@ impl<T: Clone> SubscribableValue<T> {
     self.value.read().await.clone()
   }
 
+  pub async fn lock(&self) -> tokio::sync::RwLockWriteGuard<'_, T> {
+    self.value.write().await
+  }
+
   pub async fn set(&self, value: T) {
     *self.value.write().await = value.clone();
     self.notifier.send(&value).await;

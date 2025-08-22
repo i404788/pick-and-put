@@ -232,10 +232,10 @@ fn get_move_cmd(id: u8, x: f32, y: f32, speed: Option<f32>, acceleration: Option
   out.extend(&x.clamp(0.0, 600.0).to_le_bytes());
   out.extend(&y.clamp(0.0, 615.0).to_le_bytes());
 
-  out.extend(&speed.unwrap_or(400.0).to_le_bytes()); // Speed x
-  out.extend(&speed.unwrap_or(400.0).to_le_bytes()); // Speed y
-  out.extend(&acceleration.unwrap_or(1500.0).to_le_bytes()); // Acceleration x
-  out.extend(&acceleration.unwrap_or(1500.0).to_le_bytes()); // Acceleration y
+  out.extend(&speed.unwrap_or(HeadMoveTo::BASE_SPEED).to_le_bytes()); // Speed x
+  out.extend(&speed.unwrap_or(HeadMoveTo::BASE_SPEED).to_le_bytes()); // Speed y
+  out.extend(&acceleration.unwrap_or(HeadMoveTo::BASE_ACCEL).to_le_bytes()); // Acceleration x
+  out.extend(&acceleration.unwrap_or(HeadMoveTo::BASE_ACCEL).to_le_bytes()); // Acceleration y
 
   out.build()
 }

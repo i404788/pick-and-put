@@ -19,6 +19,9 @@ pub struct HeadMoveTo {
 }
 
 impl HeadMoveTo {
+  pub const BASE_SPEED: f32 = 400.0;
+  pub const BASE_ACCEL: f32 = 1500.0;
+
   pub fn new(x: f32, y: f32, align: Align) -> Self {
     Self {
       x,
@@ -35,6 +38,15 @@ impl HeadMoveTo {
       align: Align::Center,
       ..Default::default()
     }
+  }
+
+  pub fn with_speed_prec(mut self, prec: f32) -> Self {
+    let prec = prec.clamp(0.0, 3.0);
+
+    self.speed = Some(Self::BASE_SPEED * prec);
+    self.acceleration = Some(Self::BASE_ACCEL * prec);
+
+    self
   }
 
   pub fn new_nozzle(x: f32, y: f32, nozzle: u8) -> Self {

@@ -90,10 +90,14 @@ pub struct Pickup {
 
   #[serde(flatten)]
   pub from: PickUpFrom,
+
+  pub speed_prec: Option<f32>,
 }
 
 pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   let nzid = args.nozzle_id;
+  let speed_prec = args.speed_prec.unwrap_or(1.0);
+
   let NozzlePosition { x, y, z, rotation } = args.from.coords()?;
 
   if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
@@ -102,7 +106,10 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   }
 
   nozzle::rotate(&nozzle::NozzleRotate::new(nzid, rotation)).await?;
-  head::move_and_wait(&head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid))).await?;
+  head::move_and_wait(
+    &head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid)).with_speed_prec(speed_prec),
+  )
+  .await?;
 
   nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, z)).await?;
   nozzle::action(nzid, &nozzle::NozzleAction::SuckStart).await?;
