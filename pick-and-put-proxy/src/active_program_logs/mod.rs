@@ -84,7 +84,7 @@ macro_rules! format_aplog {
 
 #[qubit_macros::handler(query)]
 pub async fn getActiveProgramLogs(_ctx: crate::RouteCtx) -> Vec<APLog> {
-  ACTIVE_PROGRAM_LOGS.get().await
+  ACTIVE_PROGRAM_LOGS.cloned().await
 }
 
 #[qubit_macros::handler(subscription)]

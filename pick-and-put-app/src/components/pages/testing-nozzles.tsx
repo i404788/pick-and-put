@@ -5,7 +5,7 @@ import { funnel } from "remeda";
 import { type Api, unwrap } from "@/lib/api";
 
 export function TestingNozzles({ api }: { api: Api }) {
-  const [id, setNozzleId] = useState(1);
+  const [id, setNozzleId] = useState(0);
   const [position, $position] = useState(2000);
 
   async function suckStart() {
@@ -37,11 +37,11 @@ export function TestingNozzles({ api }: { api: Api }) {
     await api.nozzle.rotate.query({ id, degrees }).then(unwrap);
   }
 
-  const { call: rotateFn } = funnel(rotate, { triggerAt: "end", minQuietPeriodMs: 300 });
-  useEffect(() => rotateFn(), [degrees]);
+  // const { call: rotateFn } = funnel(rotate, { triggerAt: "end", minQuietPeriodMs: 300 });
+  // useEffect(() => rotateFn(), [degrees]);
 
-  const { call: moveToFn } = funnel(moveTo, { triggerAt: "end", minQuietPeriodMs: 300 });
-  useEffect(() => moveToFn(), [position]);
+  // const { call: moveToFn } = funnel(moveTo, { triggerAt: "end", minQuietPeriodMs: 300 });
+  // useEffect(() => moveToFn(), [position]);
 
   return (
     <Card title="Nozzles">
@@ -79,9 +79,16 @@ export function TestingNozzles({ api }: { api: Api }) {
           </Button>
         </div>
 
-        <Slider max={360} min={0} value={degrees} onChange={$degrees} />
+        <InputNumber value={degrees} step={10} onChange={$degrees} onPressEnter={() => rotate()} />
 
-        <InputNumber value={position} step={10} min={-100} max={26000} onChange={$position} />
+        <InputNumber
+          value={position}
+          step={10}
+          min={-100}
+          max={26000}
+          onChange={$position}
+          onPressEnter={() => moveTo()}
+        />
       </div>
     </Card>
   );

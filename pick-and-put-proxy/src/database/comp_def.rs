@@ -48,6 +48,18 @@ pub struct PickupParams {
   pub confirmed: Option<bool>,
 }
 
+impl PickupParams {
+  pub fn into_reverse(self) -> Self {
+    Self {
+      angle: self.angle,
+      offset_z: self.offset_z,
+      offset_x: self.offset_x.map(|o| -o),
+      offset_y: self.offset_y.map(|o| -o),
+      confirmed: self.confirmed,
+    }
+  }
+}
+
 impl DatabaseEntry for CompDef {
   const PARTITION: &'static str = "components_def";
 

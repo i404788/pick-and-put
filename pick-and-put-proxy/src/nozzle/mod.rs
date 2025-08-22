@@ -65,7 +65,7 @@ pub struct NozzleMoveTo {
   pub id: u8,
   pub position: i16,
 
-  pub speed: Option<u8>,
+  pub speed: Option<u16>,
 }
 
 impl NozzleMoveTo {
@@ -171,7 +171,7 @@ pub async fn rotate(args: &NozzleRotate) -> crate::Result<NozzleStatus> {
 
   ensure!(
     ARG,
-    args.degrees >= -360.0 && args.degrees <= 360.0,
+    args.degrees >= -270.0 && args.degrees <= 270.0,
     "Degrees must be between -360 and 360"
   );
 
@@ -299,7 +299,7 @@ fn get_nozzle_to_cmd(args: &NozzleMoveTo) -> [u8; 35] {
   out.push(0x06);
   out.extend(&(args.id as u64).to_le_bytes());
 
-  out.extend(&(args.speed.unwrap_or(100).clamp(0, 100) as u64).to_le_bytes());
+  out.extend(&(args.speed.unwrap_or(300).clamp(0, 300) as u64).to_le_bytes());
   // Possibly speed?
   out.extend(&0u64.to_le_bytes());
   // Padding maybe?

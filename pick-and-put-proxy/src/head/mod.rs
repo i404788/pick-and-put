@@ -186,6 +186,11 @@ fn get_aligned_xy(x: f32, y: f32, align: &Align) -> crate::Result<(f32, f32)> {
   }
 }
 
+pub fn is_head_xy_ok(x: f32, y: f32, align: &Align) -> crate::Result<bool> {
+  let (x, y) = get_aligned_xy(x, y, align)?;
+  Ok(y >= 0.0 && y <= 600.0 && x >= 0.0 && x <= 615.0)
+}
+
 fn parse_move_resp(bytes: &[u8]) -> crate::Result<HeadPosition> {
   if bytes[0] != 0x0 {
     log::warn!("Invalid response header: {}", bytes[0]);

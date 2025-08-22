@@ -4,7 +4,7 @@ use nalgebra::Point2;
 use crate::{
   RouteCtx,
   active_program::{
-    ACTIVE_PROGRAM, ActiveProgram, ActiveProgramNext, RUNNING_PROGRAM,
+    ACTIVE_PROGRAM, ActiveProgram, ActiveProgramNext, RUNNING_PROGRAM, RunContinuesUntil,
     compile_program::CompileProgramArgs,
   },
   camera,
@@ -16,7 +16,7 @@ use crate::{
 #[inline(always)]
 pub async fn get_program() -> crate::Result<super::ActiveProgram> {
   super::ACTIVE_PROGRAM
-    .get()
+    .cloned()
     .await
     .clone()
     .ok_or(crate::PnpError::NoActiveProgram)
@@ -46,7 +46,7 @@ pub async fn active_program_align(pcb_x: f32, pcb_y: f32) -> crate::Result<Point
 #[warn(missing_docs)]
 #[qubit_macros::handler(query)]
 async fn get(_ctx: RouteCtx) -> crate::Result<Option<super::ActiveProgram>> {
-  Ok(super::ACTIVE_PROGRAM.get().await.clone())
+  Ok(super::ACTIVE_PROGRAM.cloned().await.clone())
 }
 
 #[qubit_macros::handler(subscription)]
@@ -67,6 +67,12 @@ async fn compile(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<Acti
   super::ACTIVE_PROGRAM.set(Some(program.clone())).await;
 
   Ok(program)
+}
+
+#[qubit_macros::handler(mutation)]
+async fn saveArgs(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<()> {
+  super::compile_program::save_compile_args(args)?;
+  Ok(())
 }
 
 #[qubit_macros::handler(mutation)]
@@ -145,7 +151,7 @@ async fn realignCurrent(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
     ));
   }
 
-  if program.run_continues {
+  if !matches!(program.run_continues, RunContinuesUntil::None) {
     return Err(crate::PnpError::UnexpectedError(
       "Cannot realign current PCB when run continues is active".to_string(),
     ));
@@ -160,8 +166,8 @@ async fn realignCurrent(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
 }
 
 #[qubit_macros::handler(mutation)]
-async fn runContinues(_ctx: RouteCtx, to: bool) -> crate::Result<ActiveProgram> {
-  if super::ACTIVE_PROGRAM.get().await.is_none() {
+async fn runContinues(_ctx: RouteCtx, to: RunContinuesUntil) -> crate::Result<ActiveProgram> {
+  if super::ACTIVE_PROGRAM.cloned().await.is_none() {
     return Err(crate::PnpError::NoActiveProgram);
   }
 
@@ -180,7 +186,7 @@ async fn runContinues(_ctx: RouteCtx, to: bool) -> crate::Result<ActiveProgram> 
   use crate::active_program::active_program_run_contiues::run_continues;
   let mut running = RUNNING_PROGRAM.lock().unwrap();
 
-  if result.run_continues {
+  if !result.run_continues.is_none() {
     if let Some(handle) = running.as_ref() {
       log::error!("Run continues is already running, aborting previous run");
       handle.abort();
@@ -189,7 +195,7 @@ async fn runContinues(_ctx: RouteCtx, to: bool) -> crate::Result<ActiveProgram> 
     running.replace(tokio::spawn(run_continues()));
   }
 
-  if !result.run_continues && running.is_some() {
+  if result.run_continues.is_none() && running.is_some() {
     running.take();
   }
 
@@ -202,6 +208,7 @@ make_router!(
   sub,
   remove,
   compile,
+  saveArgs,
   stepTo,
   stepOnce,
   realignCurrent,

@@ -8,7 +8,7 @@ use super::ActiveProgramNext;
 
 pub async fn active_program_step_once() -> crate::Result<()> {
   let mut active = super::ACTIVE_PROGRAM
-    .get()
+    .cloned()
     .await
     .ok_or(crate::PnpError::NoActiveProgram)?;
 
@@ -145,6 +145,13 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     nalgebra::Matrix3::identity()
   };
 
+  let capture_args = crate::camera::CaptureArgs {
+    brightness_prec: Some(0.2),
+    flash_inner: Some(false),
+    flash_middle: Some(true),
+    flash_outer: Some(false),
+  };
+
   for fiducial in &active.program.fiducials {
     use nalgebra::{Point2, Vector2};
     dataset_a.push(Vector2::new(fiducial.x, fiducial.y));
@@ -172,17 +179,9 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     })
     .await?;
 
-    let image: GrayImage = crate::camera::capture(
-      crate::CameraSide::Right,
-      &crate::camera::CaptureArgs {
-        brightness_prec: Some(0.3),
-        flash_middle: Some(false),
-        flash_inner: Some(false),
-        flash_outer: Some(true),
-      },
-    )
-    .await?
-    .try_into()?;
+    let image: GrayImage = crate::camera::capture(crate::CameraSide::Right, &capture_args)
+      .await?
+      .try_into()?;
 
     let image_size = image.width() as f32;
     let on_image_xy =
@@ -258,17 +257,9 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     })
     .await?;
 
-    let image: GrayImage = crate::camera::capture(
-      crate::CameraSide::Right,
-      &crate::camera::CaptureArgs {
-        brightness_prec: Some(0.2),
-        flash_middle: Some(false),
-        flash_inner: Some(false),
-        flash_outer: Some(true),
-      },
-    )
-    .await?
-    .try_into()?;
+    let image: GrayImage = crate::camera::capture(crate::CameraSide::Right, &capture_args)
+      .await?
+      .try_into()?;
 
     let image_size = image.width() as f32;
     let on_image_xy =

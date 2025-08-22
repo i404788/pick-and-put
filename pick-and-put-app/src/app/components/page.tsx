@@ -1,25 +1,12 @@
 "use client";
 
-import {
-  CameraOutlined,
-  DeleteOutlined,
-  EllipsisOutlined,
-  PlusOutlined,
-  SlidersOutlined,
-  TagOutlined,
-} from "@ant-design/icons";
-import { Button, Dropdown, Form, Input, List, Modal, Space, Tag } from "antd";
-import FormItem from "antd/es/form/FormItem";
-import type { ItemType } from "antd/es/menu/interface";
-import type { MessageInstance } from "antd/es/message/interface";
+import { Tag } from "antd";
 import useMessage from "antd/es/message/useMessage";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useContext, useState } from "react";
-import type { Component } from "@/bindings";
+import React, { useContext } from "react";
 import { DatabaseTable } from "@/components/db-table";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { type Api, unwrap } from "@/lib/api";
+import { unwrap } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
 export default function ComponentsPage() {
@@ -65,9 +52,9 @@ export default function ComponentsPage() {
             dataIndex: "feederParamsId",
             align: "center",
             render: (_, comp) => (
-              <div className="flex gap-1 flex-wrap">
-                {comp.feederParamsId && <Tag className="m-0! text-xs!">Feeder Params</Tag>}
-                {comp.trayParamsId && <Tag className="m-0! text-xs!">Tray Params</Tag>}
+              <div className="flex gap-1 flex-wrap justify-center">
+                {comp.feederParams && <Tag className="m-0! text-xs!">Feeder</Tag>}
+                {comp.trayParams && <Tag className="m-0! text-xs!">Tray</Tag>}
               </div>
             ),
           },

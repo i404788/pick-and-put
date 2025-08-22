@@ -4,6 +4,7 @@ import type { PickupParamsPageProps } from "./page";
 
 export function ParamsOffsetXY({ $, send }: PickupParamsPageProps) {
   const { value, imageRef } = $.context;
+  const reversed = $.context.feederId! > 33;
 
   return (
     <div className="grid gap-4 grid-cols-[auto_1fr] items-start">
@@ -12,8 +13,8 @@ export function ParamsOffsetXY({ $, send }: PickupParamsPageProps) {
         onXY={(x, y) =>
           send({
             type: "set.offsetXY",
-            offsetX: (value.offsetX ?? 0) + x,
-            offsetY: (value.offsetY ?? 0) + y,
+            offsetX: (value.offsetX ?? 0) + (reversed ? -x : x),
+            offsetY: (value.offsetY ?? 0) + (reversed ? -y : y),
           })
         }
         args={{

@@ -32,8 +32,8 @@ impl AngledRect {
   }
 
   pub fn center(&self) -> Point<f32> {
-    let x = (self.0[0].x + self.0[2].x) / 2.0;
-    let y = (self.0[0].y + self.0[2].y) / 2.0;
+    let x = self.0.iter().map(|p| p.x).sum::<f32>() / 4.0;
+    let y = self.0.iter().map(|p| p.y).sum::<f32>() / 4.0;
     Point { x, y }
   }
 

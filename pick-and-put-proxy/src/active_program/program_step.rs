@@ -52,22 +52,18 @@ impl ActiveProgramStep {
           Matrix3::identity()
         });
 
-        let rect_nozzle = active
-          .matrix_nozzles
-          .get(nozzle_id)
-          .cloned()
-          .unwrap_or_else(|| {
-            log::warn!("No nozzle matrix set, using identity matrix");
-            active_program::NozzleScan::default()
-          });
+        let rect_nozzle = active.matrix_nozzles.remove(nozzle_id).unwrap_or_else(|| {
+          log::warn!("No nozzle matrix set, using identity matrix");
+          active_program::NozzleScan::default()
+        });
 
         let point = nalgebra::Point2::new(*pcb_x, *pcb_y);
         println!("original: {point:?}");
         let point = matrix_pcb.transform_point(&point);
         println!("+ matrix pcb   : {point:?}");
-        let point = point + rect_nozzle.vector2();
+        let point = point + rect_nozzle.rotation_matrix() * rect_nozzle.vector2();
         println!("+ matrix nozzle: {point:?}");
-        let rotation = rotation.unwrap_or(0.0) + rect_nozzle.angle_degrees;
+        let rotation = rotation.unwrap_or(0.0) - rect_nozzle.angle_degrees;
 
         let (pcb_width, pcb_height) = active.board_size_transformed();
         let (x, y) = crate::position::Position::OnPcb {
@@ -94,7 +90,7 @@ impl ActiveProgramStep {
           || comp_def.feeder_params.unwrap().confirmed != Some(true)
         {
           let was_running_continues = active.run_continues;
-          active.run_continues = false;
+          active.run_continues = super::RunContinuesUntil::None;
 
           return Ok(Some(ActiveProgramNext::ConfirmPlacedComponent {
             placedown_step: current_index,
@@ -172,6 +168,7 @@ async fn find_pickup_step(
     .rev()
     // TODO: Or Tray
     .position(|s| matches!(s, ActiveProgramStep::PickUpFeeder { nozzle_id: nzid, .. } if nzid == &nozzle_id))
+    .map(|pos| current_index - pos - 1) // We reversed this iter so we need to apply that to the result.
     .ok_or(PnpError::UnexpectedError(format!(
       "No pickup step for nozzle {nozzle_id} after align"
     )))
@@ -206,8 +203,8 @@ async fn scan_single_nozzle(
     let width = px_to_mm(rect.width(), CameraSide::Back);
     let height = px_to_mm(rect.height(), CameraSide::Back);
 
-    if (width - comp_def.size_x.unwrap()).abs() > 2.0
-      || (height - comp_def.size_y.unwrap()).abs() > 2.0
+    if (width - comp_def.size_x.unwrap()).abs() > 0.5
+      || (height - comp_def.size_y.unwrap()).abs() > 0.5
     {
       format_aplog!(
       "Scanned nozzle {nozzle_id} on {side:?} but component size mismatch\n  {} x {} vs expected {} x {}",
@@ -223,11 +220,12 @@ async fn scan_single_nozzle(
     })
     .publish();
 
-      pickplace::placedown(&pickplace::PlaceDown {
-        nozzle_id,
-        to: pickplace::PlacedownTo::Waste,
-      })
-      .await?;
+      nozzle::action(nozzle_id, &nozzle::NozzleAction::Blow).await?;
+      // pickplace::placedown(&pickplace::PlaceDown {
+      //   nozzle_id,
+      //   to: pickplace::PlacedownTo::Waste,
+      // })
+      // .await?;
 
       return Ok(None);
     }
@@ -236,7 +234,7 @@ async fn scan_single_nozzle(
   let center_comp = rect.center();
   let angle_degrees = rect.rotation();
   let offset_x = px_to_mm(center_comp.x - img_width / 2.0, side);
-  let offset_y = px_to_mm(center_comp.y - img_height / 2.0, side);
+  let offset_y = -px_to_mm(center_comp.y - img_height / 2.0, side);
 
   format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({offset_x}, {offset_y} {angle_degrees}°)")
     .with_image_marked(dyn_img, format!("{} degrees", rect.rotation()))

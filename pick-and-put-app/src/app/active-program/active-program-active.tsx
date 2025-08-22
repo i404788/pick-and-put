@@ -7,9 +7,8 @@ import {
 } from "@ant-design/icons";
 import { Alert, Avatar, Button, Card, Descriptions, Image, Table, Tag } from "antd";
 import useModal from "antd/es/modal/useModal";
-import { Stats } from "fs";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { ActiveProgram, ActiveProgramNext, ActiveProgramStep } from "@/bindings";
 import { getWebP, unwrap, useApiContext } from "@/lib/api";
 import { assert } from "@/lib/assert";
@@ -21,6 +20,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
   const { api, active } = $.context;
   const [modal, Context] = useModal();
   const router = useRouter();
+  const [stepUntil, $stepUntil] = useState<number>();
 
   useEffect(() => {
     const next = active?.next;
@@ -106,6 +106,8 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
         resp.feederParams ??= {};
         resp.feederParams.confirmed = true;
 
+        await api.db.compDefs.put.mutate(resp).then(unwrap);
+
         if (next.run_continues) {
           await api.activeProgram.runContinues.mutate(true).then(unwrap);
         } else {
@@ -125,7 +127,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
   }
 
   return (
-    <div className="grid gap-4 max-w-2xl">
+    <div className="grid gap-4 max-w-6xl">
       {$.context.error && (
         <Alert message={<pre>{JSON.stringify($.context.error, null, 2)}</pre>} type="error" />
       )}
@@ -185,7 +187,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
               variant="solid"
               color="purple"
               disabled={!$.can({ type: "step.once" })}
-              onClick={initialize}
+              onClick={() => initialize()}
             >
               Initialize
             </Button>
@@ -200,24 +202,61 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
         </div>
       </Card>
 
-      <ActiveProgramSteps steps={active.steps} />
+      <div className="grid grid-cols-2 gap-4">
+        <ActiveProgramSteps steps={active.steps} next={active.next} />
 
-      <ActiveProgramLogs />
+        <ActiveProgramLogs />
+      </div>
     </div>
   );
 }
 
-export function ActiveProgramSteps({ steps }: { steps: ActiveProgramStep[] }) {
+export function ActiveProgramSteps({
+  steps,
+  next,
+}: {
+  steps: ActiveProgramStep[];
+  next?: ActiveProgramNext;
+}) {
+  const api = useApiContext();
+  function stepTo(index: number) {
+    api.activeProgram.stepTo
+      .mutate({
+        type: "Step",
+        step: index,
+      })
+      .then(unwrap);
+  }
+
   return (
     <Table
       size="small"
       dataSource={steps}
       rowKey={(steo) => steps.indexOf(steo).toString()}
+      pagination={{ pageSize: 50 }}
       columns={[
+        {
+          title: "#",
+          dataIndex: "",
+          align: "center",
+          onCell: () => ({ style: { padding: 0 } }),
+          render: (_, step: ActiveProgramStep) => (
+            <Button
+              variant="link"
+              color="primary"
+              size="small"
+              onClick={() => stepTo(steps.indexOf(step))}
+            >
+              {steps.indexOf(step)}
+            </Button>
+          ),
+        },
         {
           title: "Step",
           dataIndex: "",
-          render: (_, step: ActiveProgramStep) => <ActiveProgramStepLine step={step} />,
+          render: (_, step: ActiveProgramStep) => (
+            <ActiveProgramStepLine step={step} next={next} index={steps.indexOf(step)} />
+          ),
         },
       ]}
       footer={(c) => (
@@ -252,13 +291,24 @@ function NextStep({ next, active }: { next: ActiveProgramNext; active: ActivePro
 
   return <Tag color="default">{JSON.stringify(next, null, 2)}</Tag>;
 }
-function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
+
+function ActiveProgramStepLine({
+  step,
+  next,
+  index,
+}: {
+  index: number;
+  step: ActiveProgramStep;
+  next?: ActiveProgramNext;
+}) {
   const api = useApiContext();
+  const done = next?.type !== "Step" || next.step > index;
 
   const [modal, Context] = useModal();
   function pointXY(x: number, y: number) {
     api.activeProgram.pcbXYPoint.mutate(x, y).then(unwrap);
   }
+
   async function captureXY(x: number, y: number) {
     const image = await api.activeProgram.pcbXYCapture.mutate(x, y).then(unwrap);
     const webp = await getWebP(api, image.id);
@@ -272,11 +322,15 @@ function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
     });
   }
 
+  const style = done ? { opacity: 0.3 } : {};
+
   if (step.type === "PickUpFeeder") {
     return (
       <div className="flex gap-2 items-center">
         <Avatar className="bg-blue-300!" size="small" icon={<ArrowUpOutlined />} />
-        Nozzle {step.nozzle_id} from Feeder {step.feeder_id}
+        <div style={style}>
+          Nozzle {step.nozzle_id} from Feeder {step.feeder_id}
+        </div>
       </div>
     );
   }
@@ -285,7 +339,8 @@ function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
     return (
       <div className="flex gap-2 items-center">
         <Avatar className="bg-amber-300!" size="small" icon={<ShrinkOutlined />} />
-        Scan nozzles: {Object.keys(step.expected).join(", ")}
+        <div style={style}>Scan nozzles: {Object.keys(step.expected).join(", ")}</div>
+        <div className="flex-1"></div>
       </div>
     );
   }
@@ -295,7 +350,9 @@ function ActiveProgramStepLine({ step }: { step: ActiveProgramStep }) {
       <div className="flex gap-2 items-center">
         {Context}
         <Avatar className="bg-red-300!" size="small" icon={<VerticalAlignBottomOutlined />} />
-        Place nozzle {step.nozzle_id}: {step.pcb_x};{step.pcb_y} {step.rotation}°
+        <div style={style}>
+          Place nozzle {step.nozzle_id}: {step.pcb_x};{step.pcb_y} {step.rotation}°
+        </div>
         <div className="flex-1"></div>
         <Button onClick={() => pointXY(step.pcb_x, step.pcb_y)} type="link" size="small">
           Point out

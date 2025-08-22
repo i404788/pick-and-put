@@ -13,6 +13,19 @@ import { fromPxToMm } from "@/lib/from-px-to-mm";
 import { makeActors } from "@/lib/state-machines/make-actors";
 import { type AngledRect, findBoundingRect, ImageWasm } from "@/pnp-lib/pick_and_put_lib";
 
+function getOffset(
+  initial: { x: number; y: number; z: number },
+  params: PickupParams,
+  feederId: number,
+) {
+  const reverse = feederId > 33;
+  return {
+    x: initial.x + (params.offsetX ?? 0) * (reverse ? -1 : 1),
+    y: initial.y + (params.offsetY ?? 0) * (reverse ? -1 : 1),
+    z: initial.z + (params.offsetZ ?? 0),
+  };
+}
+
 export default setup({
   types: {
     tags: {} as "loading",
@@ -52,7 +65,7 @@ export default setup({
   actors: makeActors({
     async getInitials(api: Api, feeder: number) {
       const [x, y] = await api.positionOf.query({ Feeder: feeder }).then(unwrap);
-      return { x, y, z: 0 };
+      return { x, y, z: -50 };
     },
 
     async getCompDef(api: Api, compDefId: string) {
@@ -75,7 +88,14 @@ export default setup({
     },
 
     async feederAction(api: Api, feederId: number, action: FeederAction) {
-      return api.feeder.action.mutate(feederId, action).then(unwrap);
+      await api.feeder.action.mutate(feederId, action).then(unwrap);
+      await new Promise((r) => setTimeout(r, 333));
+    },
+
+    async refreshFeeder(api: Api, feederId: number, nozzleId: number) {
+      await api.nozzle.moveTo.mutate({ position: 2000, id: nozzleId }).then(unwrap);
+      await api.feeder.action.mutate(feederId, "Close").then(unwrap);
+      await new Promise((r) => setTimeout(r, 333));
     },
 
     async nozzleAction(api: Api, nozzleId: number, action: NozzleAction) {
@@ -168,7 +188,7 @@ export default setup({
       side: "Left",
       brightness_prec: 0.5,
       flash_inner: true,
-      flash_middle: true,
+      flash_middle: false,
       flash_outer: true,
     },
   }),
@@ -229,13 +249,10 @@ export default setup({
         capturing: {
           invoke: {
             src: "moveCaptureFeeder",
-            input: ({ context }) => [
-              context.api,
-              context.captureArgs,
-              context.feederId!,
-              context.initial!.x + (context.value?.offsetX ?? 0),
-              context.initial!.y + (context.value?.offsetY ?? 0),
-            ],
+            input: ({ context }) => {
+              const coords = getOffset(context.initial!, context.value, context.feederId!);
+              return [context.api, context.captureArgs, context.feederId!, coords.x, coords.y];
+            },
             onDone: {
               target: "edit",
               actions: assign({
@@ -299,12 +316,10 @@ export default setup({
           invoke: {
             src: "headMove",
             onDone: "lowerNozzle",
-            input: ({ context }) => [
-              context.api,
-              context.initial!.x + (context.value?.offsetX ?? 0),
-              context.initial!.y + (context.value?.offsetY ?? 0),
-              { Nozzle: context.nozzleId! },
-            ],
+            input: ({ context }) => {
+              const coords = getOffset(context.initial!, context.value, context.feederId!);
+              return [context.api, coords.x, coords.y, { Nozzle: context.nozzleId! }];
+            },
           },
         },
 
@@ -312,7 +327,11 @@ export default setup({
           invoke: {
             src: "nozzleTo",
             onDone: "edit",
-            input: ({ context }) => [context.api, context.nozzleId!, context.value.offsetZ ?? 0],
+            input: ({ context }) => [
+              context.api,
+              context.nozzleId!,
+              getOffset(context.initial!, context.value, context.feederId!).z,
+            ],
           },
         },
 
@@ -349,7 +368,7 @@ export default setup({
           on: {
             move: "lowerNozzle",
             capture: "pickupAndCapture",
-            "refresh.feeder": "closeFeeder",
+            "refresh.feeder": "refreshFeeder",
             finish: "reset",
           },
         },
@@ -368,6 +387,14 @@ export default setup({
               reenter: true,
             },
             input: ({ context }) => [context.api, context.feederId],
+          },
+        },
+
+        refreshFeeder: {
+          invoke: {
+            src: "refreshFeeder",
+            onDone: "openFeeder",
+            input: ({ context }) => [context.api, context.feederId!, context.nozzleId!],
           },
         },
 

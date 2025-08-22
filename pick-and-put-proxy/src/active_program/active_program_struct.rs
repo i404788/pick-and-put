@@ -26,7 +26,7 @@ pub struct ActiveProgram {
   pub steps: Vec<ActiveProgramStep>,
 
   /// If true, the program will continue to run after the current board is finished.
-  pub run_continues: bool,
+  pub run_continues: RunContinuesUntil,
 
   /// If a continuous run cycle has errored, this will contain the error message.
   pub run_error: Option<String>,
@@ -67,6 +67,30 @@ impl NozzleScan {
   pub fn vector2(&self) -> nalgebra::Vector2<f32> {
     nalgebra::Vector2::new(-self.offset_x, self.offset_y)
   }
+
+  pub fn rotation_matrix(&self) -> nalgebra::Matrix2<f32> {
+    let angle_rad = self.angle_degrees.to_radians();
+    let cos = angle_rad.cos();
+    let sin = angle_rad.sin();
+
+    nalgebra::Matrix2::new(cos, -sin, sin, cos)
+  }
+}
+
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[qubit::ts]
+pub enum RunContinuesUntil {
+  CompleteAll,
+  CompleteOne,
+  Step(usize),
+  None,
+}
+
+impl RunContinuesUntil {
+  pub fn is_none(&self) -> bool {
+    matches!(self, RunContinuesUntil::None)
+  }
 }
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -93,7 +117,7 @@ pub enum ActiveProgramNext {
     /// Which step it was that placed the component.
     placedown_step: usize,
     /// Wether this step was interrupting a continuous run.
-    run_continues: bool,
+    run_continues: RunContinuesUntil,
   },
 
   /// Retries a slice of the steps.

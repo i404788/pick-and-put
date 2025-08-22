@@ -1,11 +1,12 @@
-import { Image } from "antd";
+import { Image, type ImageProps } from "antd";
 import { useWebP } from "@/lib/api";
 
-export function ImageEntryComp(props: { id?: string | null; className?: string }) {
-  const { src } = useWebP(props.id ?? undefined);
-  if (!props.id) {
+export function ImageEntryComp(props: { entryId?: string | null } & ImageProps) {
+  const { entryId, ...rest } = props;
+  const { src } = useWebP(entryId ?? undefined);
+  if (!entryId) {
     return null;
   }
 
-  return <Image key={props.id} src={src} alt="Image" className={props.className} />;
+  return <Image key={entryId} src={src} alt="Image Entry" {...rest} />;
 }

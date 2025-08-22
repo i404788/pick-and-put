@@ -6,8 +6,7 @@ use tokio::time::sleep;
 
 use crate::{
   database::{self, DatabaseEntryDb, PickupParams},
-  feeder, head,
-  nozzle::{self, NozzleMoveTo},
+  feeder, head, nozzle,
   position::Position,
 };
 
@@ -37,19 +36,26 @@ pub enum PickUpFrom {
   },
 }
 
+const PICKUP_Z: i16 = -50;
+
 impl PickUpFrom {
   fn coords(&self) -> crate::Result<NozzlePosition> {
-    let def_z = NozzleMoveTo::DOWN_POS;
     let result: NozzlePosition = match self {
       PickUpFrom::Feeder { feeder_id, params } => {
         let params = params.unwrap_or_default();
         let (x, y) = Position::Feeder(*feeder_id).into_xy()?;
 
-        NozzlePosition::new(x, y, def_z).with_params(params)
+        NozzlePosition::new(x, y, PICKUP_Z + params.offset_z.unwrap_or(0)).with_params(
+          if feeder_id > &33 {
+            params.into_reverse()
+          } else {
+            params
+          },
+        )
       }
 
       PickUpFrom::Place { x, y, z, rotation } => {
-        let z = z.unwrap_or(def_z);
+        let z = z.unwrap_or(z.unwrap_or(PICKUP_Z));
         NozzlePosition::new(*x, *y, z).with_rotation(rotation.unwrap_or(0.0))
       }
 
@@ -61,14 +67,14 @@ impl PickUpFrom {
         params,
       } => {
         let params = params.unwrap_or_default();
-        let tray = database::tray::Tray::db_get(&trayId)?;
+        let tray = database::tray::Tray::db_get(trayId)?;
 
         let slotY = slotNr % tray.slot_count_y;
         let slotX = (slotNr - slotY) / tray.slot_count_y;
 
         let x = startX + slotX as f32 * tray.slot_delta_x;
         let y = startY + slotY as f32 * tray.slot_delta_y;
-        let z = def_z + tray.offset_z.unwrap_or(0);
+        let z = PICKUP_Z + tray.offset_z.unwrap_or(0);
         NozzlePosition::new(x, y, z).with_params(params)
       }
     };
@@ -78,7 +84,7 @@ impl PickUpFrom {
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[qubit::ts(rename_all = "camelCase")]
+#[qubit::ts(rename_all = "camelCase", optional_fields)]
 pub struct Pickup {
   pub nozzle_id: u8,
 

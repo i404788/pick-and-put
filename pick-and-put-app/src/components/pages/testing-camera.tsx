@@ -1,5 +1,5 @@
 "use client";
-import { Button, Card, Checkbox, Radio } from "antd";
+import { Button, Card, Checkbox, Radio, Slider } from "antd";
 import { useEffect, useState } from "react";
 import type { CameraSide, CaptureArgs } from "@/bindings";
 import { type Api, getWebP, unwrap } from "@/lib/api";
@@ -19,6 +19,7 @@ export function TestingCamera({ api }: { api: Api }) {
 
   const [side, $side] = useState<CameraSide>("Left");
   const [args, $args] = useState<CaptureArgs>({
+    brightness_prec: 0.1,
     flash_inner: true,
     flash_middle: true,
     flash_outer: true,
@@ -90,6 +91,11 @@ export function TestingCamera({ api }: { api: Api }) {
           onChange={(event) => $side(event.target.value as CameraSide)}
           options={sides}
           disabled={loading}
+        />
+
+        <Slider
+          value={args.brightness_prec! * 100}
+          onChange={(value) => $args({ ...args, brightness_prec: value / 100 })}
         />
 
         <Checkbox

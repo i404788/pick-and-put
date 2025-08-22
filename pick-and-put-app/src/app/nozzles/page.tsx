@@ -1,68 +1,46 @@
 "use client";
 
-import { EllipsisOutlined, PlusOutlined } from "@ant-design/icons";
-import { Avatar, Button, Dropdown, List } from "antd";
-import type { ItemType } from "antd/es/menu/interface";
-import type { MessageInstance } from "antd/es/message/interface";
+import { Avatar } from "antd";
 import useMessage from "antd/es/message/useMessage";
+import { useRouter } from "next/dist/client/components/navigation";
 import React, { useContext } from "react";
+import { DatabaseTable } from "@/components/db-table";
+import { ImageEntryComp } from "@/components/image-ref-image";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { type Api, useWebP } from "@/lib/api";
+import { unwrap } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-function NozzleItem(props: { nozzleId: string; msg: MessageInstance; api: Api }): React.ReactNode {
-  const { data: nozzle } = useApi(props.api.db.nozzleDefs.get, props.nozzleId);
-  const { src: imageSrc } = useWebP(nozzle?.image);
-  const actions: React.ReactNode[] = [];
-
-  const items: ItemType[] = [];
-
-  actions.push(
-    <Dropdown menu={{ items }}>
-      {/** biome-ignore lint/a11y/useValidAnchor: No we don't */}
-      <a className="flex content-center gap-2" href="#">
-        Actions
-        <EllipsisOutlined className="mt-1" />
-      </a>
-    </Dropdown>,
-  );
-
-  if (!nozzle) {
-    return "loading";
-  }
-
-  return (
-    <List.Item key={nozzle.id} actions={actions}>
-      <List.Item.Meta
-        avatar={<Avatar size="large" src={imageSrc} />}
-        title={nozzle.id}
-        description={nozzle.name}
-      />
-    </List.Item>
-  );
-}
-
 export default function NozzlesPage() {
+  const router = useRouter();
+
   const [msg, ConsumeContext] = useMessage();
   const api = useContext(ApiContext);
-  const { data: ids } = useApi(api.db.nozzleDefs.ids);
+  const { data: nozzles, reload } = useApi(async () => {
+    const ids = await api.db.nozzleDefs.ids.query().then(unwrap);
+    return Promise.all(ids.map((id) => api.db.nozzleDefs.get.query(id).then(unwrap)));
+  });
 
   return (
     <div className="grid max-w-6xl mx-auto">
       {ConsumeContext}
+      {JSON.stringify(nozzles)}
 
-      <div className="flex justify-end">
-        <Button type="primary" href="/nozzles/create" icon={<PlusOutlined />}>
-          Create
-        </Button>
-      </div>
-
-      <List
-        dataSource={ids}
-        pagination={false}
-        size="large"
-        itemLayout="vertical"
-        renderItem={(id) => <NozzleItem nozzleId={id} api={api} msg={msg} />}
+      <DatabaseTable
+        title="Nozzles"
+        data={nozzles}
+        className="w-4xl"
+        onEdit={(id) => router.push(`/nozzles/${id}`)}
+        columns={[
+          {
+            title: "",
+            dataIndex: "image",
+            render: (image) => <Avatar src={<ImageEntryComp entryId={image} />} />,
+          },
+          {
+            title: "Name",
+            dataIndex: "name",
+          },
+        ]}
       />
     </div>
   );

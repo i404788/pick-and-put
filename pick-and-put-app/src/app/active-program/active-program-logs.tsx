@@ -26,7 +26,7 @@ export function ActiveProgramLogs() {
           title: "",
           dataIndex: "image",
           onCell: () => ({ style: { padding: 0 } }),
-          render: (_, data: APLog) => <ImageEntryComp className="w-16!" id={data.image} />,
+          render: (_, data: APLog) => <ImageEntryComp className="w-16!" entryId={data.image} />,
         },
         {
           title: "Message",

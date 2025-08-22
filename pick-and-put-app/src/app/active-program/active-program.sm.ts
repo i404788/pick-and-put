@@ -1,16 +1,8 @@
 import { uniqueBy } from "remeda";
 import { assign, fromCallback, setup, spawnChild, stopChild } from "xstate";
-import type {
-  ActiveProgram,
-  ActiveProgramNext,
-  CompDef,
-  CompileProgramArgs,
-  ComponentFoundIn,
-  ProgramDef,
-} from "@/bindings";
+import type { ActiveProgram, ActiveProgramNext, CompileProgramArgs, ProgramDef } from "@/bindings";
 import { type Api, unwrap } from "@/lib/api";
 import { assert } from "@/lib/assert";
-import { matches } from "@/lib/matches";
 import { makeActors } from "@/lib/state-machines/make-actors";
 
 export default setup({
@@ -20,19 +12,10 @@ export default setup({
       api: Api;
       active?: ActiveProgram;
       definition?: ProgramDef;
-      amount?: number;
-      rotate90?: boolean;
 
       error?: any;
 
-      // Component id -> feeder id
-      inFeeders?: Record<number, CompDef>;
-
-      // Component id -> where to find it
-      assigned?: Record<string, ComponentFoundIn>;
-
-      // Nozzle nr -> Nozzle definition id
-      nozzles?: Record<number, string>;
+      compileArgs?: CompileProgramArgs;
     },
     input: {} as {
       api: Api;
@@ -60,6 +43,9 @@ export default setup({
       },
       async compileProgram(api: Api, args: CompileProgramArgs) {
         return api.activeProgram.compile.mutate(args).then(unwrap);
+      },
+      async saveProgram(api: Api, args: CompileProgramArgs) {
+        return api.activeProgram.saveArgs.mutate(args).then(unwrap);
       },
       async stepOnce(api: Api) {
         return api.activeProgram.stepOnce.mutate().then(unwrap);
@@ -118,8 +104,13 @@ export default setup({
               target: "load-definitions",
               guard: ({ event }) => !!event.id && event.amount > 0,
               actions: assign({
-                amount: ({ event }) => event.amount,
-                rotate90: ({ event }) => event.rotate90,
+                compileArgs: ({ event }) => ({
+                  nozzles: {},
+                  components: [],
+                  programId: event.id,
+                  requestAmount: event.amount,
+                  rotate90: event.rotate90 ?? false,
+                }),
               }),
             },
           },
@@ -135,8 +126,6 @@ export default setup({
               target: "load-attached",
               actions: assign({
                 definition: ({ event }) => event.output,
-                nozzles: () => ({}),
-                inFeeders: () => ({}),
               }),
             },
           },
@@ -147,58 +136,53 @@ export default setup({
             compile: {
               target: "compile-program",
               guard: ({ context }) =>
-                Object.keys(context.nozzles!).length > 0 &&
-                Object.keys(context.assigned!).length ===
-                  uniqueBy(context.definition!.components, (c) => c.id).length,
+                !!context.compileArgs &&
+                Object.values(context.compileArgs.nozzles).length > 0 &&
+                context.compileArgs.components.length >
+                  uniqueBy(context.definition!.components, (c) => c.id + c.value).length,
             },
-            "set.nozzle": {
+
+            save: {
+              target: "save-program",
+            },
+
+            "set.compileArgs": {
               reenter: true,
               target: "overview",
               actions: assign({
-                nozzles: ({ context, event }) => ({
-                  ...context.nozzles,
-                  [event.nr]: event.nozzleDefId,
+                compileArgs: ({ context, event }) => ({
+                  ...context.compileArgs!,
+                  ...event,
                 }),
               }),
             },
-            "assign.component": {
-              reenter: true,
-              target: "overview",
-              actions: assign({
-                assigned: ({ context, event }) => ({
-                  ...context.assigned,
-                  [event.id]: event.placed,
-                }),
-              }),
-            },
-            "unassign.component": {
-              reenter: true,
-              target: "overview",
-              actions: assign({
-                assigned: ({ context, event }) => {
-                  const assigned = { ...context.assigned };
-                  delete assigned[event.id];
-                  return assigned;
-                },
-              }),
-            },
+
             "ignore.unassigned": {
               guard: ({ context }) =>
-                Object.keys(context.assigned!).length !==
+                Object.keys(context.compileArgs?.components!).length !==
                 uniqueBy(context.definition!.components, (c) => c.id).length,
 
               reenter: true,
               target: "overview",
               actions: assign({
-                assigned: ({ context }) => {
-                  const assigned = context.assigned ?? {};
-                  for (const comp of context.definition!.components) {
-                    if (!assigned[comp.id]) {
-                      assigned[comp.id] = { in: "Ignore" };
+                compileArgs: ({ context }) => {
+                  const components = context.compileArgs?.components ?? [];
+                  for (const comp of uniqueBy(
+                    context.definition!.components,
+                    (c) => c.id + c.value,
+                  )) {
+                    if (
+                      !components.some((v) => v.compDefId === comp.id && v.value === comp.value)
+                    ) {
+                      components.push({
+                        in: "Ignore",
+                        compDefId: comp.id,
+                        value: comp.value ?? null,
+                      });
                     }
                   }
 
-                  return assigned;
+                  return { ...context.compileArgs!, components };
                 },
               }),
             },
@@ -210,21 +194,25 @@ export default setup({
 
           invoke: {
             src: "compileProgram",
-
-            input: ({ context }) => {
-              const args: CompileProgramArgs = {
-                nozzles: context.nozzles ?? {},
-                components: context.assigned ?? {},
-                programId: context.definition!.id,
-                requestAmount: context.amount ?? 10,
-                rotate90: context.rotate90 ?? false,
-              };
-
-              return [context.api, args];
-            },
+            input: ({ context }) => [context.api, context.compileArgs!],
 
             onDone: {
               target: "#programCompile.loading",
+              reenter: true,
+            },
+            onError: "compile-error",
+          },
+        },
+
+        "save-program": {
+          tags: ["loading"],
+
+          invoke: {
+            src: "saveProgram",
+            input: ({ context }) => [context.api, context.compileArgs!],
+
+            onDone: {
+              target: "overview",
               reenter: true,
             },
             onError: "compile-error",
@@ -250,13 +238,13 @@ export default setup({
               input: ({ context }) => [context.api],
               onDone: {
                 actions: assign({
-                  nozzles: ({ event }) =>
-                    Object.fromEntries(
-                      Object.entries(event.output).map(([nozzleId, nozzleDef]) => [
-                        +nozzleId,
-                        nozzleDef!.id,
-                      ]),
-                    ),
+                  compileArgs: ({ context, event }) => {
+                    context.compileArgs!.nozzles = Object.fromEntries(
+                      Object.entries(event.output).map(([nr, nozzleDef]) => [+nr, nozzleDef!.id]),
+                    );
+
+                    return context.compileArgs;
+                  },
                 }),
               },
             },
@@ -266,20 +254,26 @@ export default setup({
               onDone: {
                 target: "overview",
                 actions: assign({
-                  assigned: ({ context, event }) => {
-                    const assigned = { ...context.assigned };
+                  compileArgs: ({ context, event }) => {
                     for (const [feederId, compDef] of Object.entries(event.output)) {
                       assert(compDef);
+                      const [compId, value] = compDef;
 
-                      if (context.definition?.components.find((c) => c.id === compDef.id)) {
-                        assigned[compDef.id] = {
+                      if (
+                        context.definition?.components.find(
+                          (c) => c.id === compId && (!c.value || c.value === value),
+                        )
+                      ) {
+                        context.compileArgs?.components.push({
                           in: "Feeder",
                           feeder_id: +feederId,
-                        };
+                          compDefId: compId,
+                          value,
+                        });
                       }
                     }
 
-                    return assigned;
+                    return context.compileArgs;
                   },
                 }),
               },

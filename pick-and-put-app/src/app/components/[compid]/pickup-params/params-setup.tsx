@@ -1,9 +1,21 @@
 import { Button, Card, Cascader, Form, Select } from "antd";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NOZZLE_OPTIONS, repeat } from "@/lib/nozzles";
+import { useApi } from "@/lib/use-api";
 import type { PickupParamsPageProps } from "./page";
 
 export function ParamsSetup({ $, send }: PickupParamsPageProps) {
+  const { api } = $.context;
+  const { data } = useApi(() => api.feeder.getAttached.query());
+  useEffect(() => {
+    if (!data) return;
+    for (const [feederId, value] of Object.entries(data)) {
+      if (!value) continue;
+      if (value[0] !== $.context.compDefId) continue;
+      send({ type: "set.setup", feederId: +feederId });
+    }
+  }, [data]);
+
   return (
     <div className="grid gap-4">
       <Card title="Setup">
@@ -41,7 +53,7 @@ export function ParamsSetup({ $, send }: PickupParamsPageProps) {
               ]}
             />
           </Form.Item>
-
+          Found in: {$.context.feederId}
           <div className="flex justify-end">
             <Button
               type="primary"

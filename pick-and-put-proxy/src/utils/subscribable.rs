@@ -60,7 +60,7 @@ impl<T: Clone> SubscribableValue<T> {
     }
   }
 
-  pub async fn get(&self) -> T {
+  pub async fn cloned(&self) -> T {
     self.value.read().await.clone()
   }
 
