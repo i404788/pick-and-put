@@ -1,0 +1,312 @@
+use super::{NeodenCommand, SeqUdp};
+use deku::prelude::*;
+use std::time::Duration;
+use tokio::{task::yield_now, time::sleep};
+
+#[derive(Debug, PartialEq, DekuRead, DekuWrite)]
+#[repr(u32)]
+#[deku(id_type = "u32")]
+pub enum BlockState {
+    Block = 0x01,
+    Unblock = 0xff,
+}
+
+impl NeodenCommand for NeodenConveyorCommand {
+    fn port() -> u16 {
+        8035
+    }
+}
+
+#[derive(Debug, PartialEq, DekuRead, DekuWrite)]
+#[deku(id_type = "u8")]
+pub enum NeodenConveyorCommand {
+    #[deku(id = 0x01)]
+    Status,
+
+    #[deku(id = 0x02)]
+    SetBlock { state: BlockState },
+
+    #[deku(id = 0x03)]
+    HomeZero,
+
+    #[deku(id = 0x04)]
+    SetTrackSize {
+        #[deku(magic = b"\x25\x00\x00")]
+        raw_track_size: f32,
+        speed: f32,
+        max_size: f32, // Maybe
+    },
+
+    #[deku(id = 0x05)]
+    SetClamp {
+        #[deku(magic = b"\x50\x30\x00")]
+        /// Float interpreted as bool (>1 is on)
+        pressure: f32,
+        // unknown1: f32, // Seemingly unused, don't care
+        // unknown2: f32, // Seemingly unused, don't care
+    },
+
+    #[deku(id = 0x06)]
+    Move {
+        tack_id: u8,
+        /// Typical range >10
+        torque: i16,
+        /// Each step is ~0.725mm
+        steps: f32,
+        // NOTE: negative values for speed/accel are treated as max clamp
+        speed: f32,
+        accel: f32,
+    },
+}
+
+#[derive(Debug, PartialEq, DekuRead, DekuWrite)]
+pub struct ConveyorStatusResponse {
+    #[deku(magic = b"\x00", bits = 8)]
+    pub sensor_entrance: bool,
+    pub width_zero: u16,
+    #[deku(bits = 8)]
+    pub sensor_raise: bool,
+    #[deku(bits = 8)]
+    pub sensor_blocker: bool,
+    #[deku(bits = 8)]
+    pub sensor_exit: bool,
+    pub unknown: [u8; 5],
+    pub width_moving: u16,
+    #[deku(bits = 8)]
+    pub track_1_moving: bool,
+    #[deku(bits = 8)]
+    pub track_2_moving: bool,
+    #[deku(bits = 8)]
+    pub track_3_moving: bool,
+    pub unknown2: u8,
+    #[deku(bits = 16)]
+    pub width_initialized: bool,
+}
+
+pub struct ConveyorMan {
+    socket: SeqUdp,
+}
+
+impl ConveyorMan {
+    pub async fn new() -> Self {
+        let socket = tokio::net::UdpSocket::bind(("0.0.0.0", NeodenConveyorCommand::port()))
+            .await
+            .unwrap();
+        socket
+            .connect(("192.168.1.35", NeodenConveyorCommand::port()))
+            .await
+            .unwrap();
+
+        let client = SeqUdp {
+            socket,
+            seq: 0.into(),
+        };
+
+        ConveyorMan { socket: client }
+    }
+
+    pub async fn load_pcb(&mut self, pcb_length: f32) -> Result<(), &'static str> {
+        self.socket
+            .conveyor_cmd(NeodenConveyorCommand::SetClamp { pressure: 0. })
+            .await;
+
+        let status = self
+            .socket
+            .conveyor_cmd(NeodenConveyorCommand::Move {
+                tack_id: 0,
+                torque: 100,
+                steps: (pcb_length + 360.) / 0.725,
+                speed: 500.,
+                accel: 1500.,
+            })
+            .await;
+
+        let mut pcb_detected = false;
+        loop {
+            sleep(Duration::from_millis(50)).await;
+            let status = self
+                .socket
+                .conveyor_cmd(NeodenConveyorCommand::Status)
+                .await;
+
+            println!("{status:?}");
+            pcb_detected |= status.sensor_raise;
+
+            if status.track_1_moving
+                || status.track_2_moving
+                || status.track_3_moving
+                || status.width_moving != 0
+            {
+                continue;
+            }
+
+            break;
+        }
+
+        if !pcb_detected {
+            println!("{status:?}");
+            Err("No PCB detected")?;
+        }
+
+        self.socket
+            .conveyor_cmd(NeodenConveyorCommand::Move {
+                tack_id: 0,
+                torque: 100,
+                steps: (pcb_length + 360.) / 0.725,
+                speed: 500.,
+                accel: 1500.,
+            })
+            .await;
+
+        self.socket
+            .conveyor_cmd(NeodenConveyorCommand::SetBlock {
+                state: BlockState::Block,
+            })
+            .await;
+
+        self.socket
+            .conveyor_cmd(NeodenConveyorCommand::Move {
+                tack_id: 1,
+                torque: 100,
+                steps: 500. / 0.725,
+                speed: 500.,
+                accel: 1500.,
+            })
+            .await;
+
+        self.wait_until_idle().await;
+
+        self.socket
+            .conveyor_cmd(NeodenConveyorCommand::SetClamp { pressure: 1. })
+            .await;
+
+        self.socket
+            .conveyor_cmd(NeodenConveyorCommand::SetBlock {
+                state: BlockState::Unblock,
+            })
+            .await;
+
+        Ok(())
+    }
+
+    pub async fn clear_pcb(&mut self, pcb_length: f32) -> Result<(), &'static str> {
+        // TODO: if pcb_length >= distance between block & sensor, special handling
+        let status = self
+            .socket
+            .conveyor_cmd(NeodenConveyorCommand::SetBlock {
+                state: BlockState::Unblock,
+            })
+            .await;
+
+        if status.sensor_exit {
+            Err("Exit blocked")?;
+        }
+
+        self.socket
+            .conveyor_cmd(NeodenConveyorCommand::SetClamp { pressure: 0. })
+            .await;
+
+        if status.sensor_blocker {
+            self.socket
+                .conveyor_cmd(NeodenConveyorCommand::Move {
+                    tack_id: 1,
+                    torque: 100,
+                    steps: (pcb_length + 100.) / 0.725,
+                    speed: 500.,
+                    accel: 1500.,
+                })
+                .await;
+
+            self.wait_until_idle().await;
+
+            self.socket
+                .conveyor_cmd(NeodenConveyorCommand::Move {
+                    tack_id: 2,
+                    torque: 100,
+                    steps: (300. - pcb_length) / 0.725,
+                    speed: 500.,
+                    accel: 1500.,
+                })
+                .await;
+        }
+
+        Ok(())
+    }
+
+    pub async fn forward_pcb(&mut self) {
+        loop {
+            sleep(Duration::from_millis(50)).await;
+            let status = self
+                .socket
+                .conveyor_cmd(NeodenConveyorCommand::Status)
+                .await;
+
+            if status.sensor_entrance {
+                yield_now().await;
+                continue;
+            }
+
+            break;
+        }
+    }
+
+    pub async fn wait_until_idle(&mut self) {
+        loop {
+            sleep(Duration::from_millis(50)).await;
+            let status = self
+                .socket
+                .conveyor_cmd(NeodenConveyorCommand::Status)
+                .await;
+
+            if status.track_1_moving
+                || status.track_2_moving
+                || status.track_3_moving
+                || status.width_moving != 0
+            {
+                yield_now().await;
+                continue;
+            }
+
+            break;
+        }
+    }
+
+    pub async fn command(&mut self, cmd: NeodenConveyorCommand) -> ConveyorStatusResponse {
+        match cmd {
+            NeodenConveyorCommand::HomeZero => {
+                let status = self
+                    .socket
+                    .conveyor_cmd(NeodenConveyorCommand::Status)
+                    .await;
+                if status.sensor_entrance
+                    || status.sensor_raise
+                    || status.sensor_blocker
+                    || status.sensor_exit
+                {
+                    todo!("Error")
+                } else {
+                    self.socket.conveyor_cmd(cmd).await
+                }
+            }
+            cmd @ NeodenConveyorCommand::SetTrackSize { .. } => {
+                let status = self
+                    .socket
+                    .conveyor_cmd(NeodenConveyorCommand::Status)
+                    .await;
+                if status.sensor_entrance
+                    || status.sensor_raise
+                    || status.sensor_blocker
+                    || status.sensor_exit
+                {
+                    todo!("Error")
+                } else {
+                    self.socket.conveyor_cmd(cmd).await
+                }
+            }
+            NeodenConveyorCommand::Status
+            | NeodenConveyorCommand::SetBlock { .. }
+            | NeodenConveyorCommand::SetClamp { .. }
+            | NeodenConveyorCommand::Move { .. } => self.socket.conveyor_cmd(cmd).await,
+        }
+    }
+}
