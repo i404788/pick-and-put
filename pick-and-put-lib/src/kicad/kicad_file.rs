@@ -1,4 +1,4 @@
-use kicad_parser_rs::{common::GetBoundingBox, pcb_file::PcbFile};
+use kicad_parser::{common::GetBoundingBox, pcb_file::PcbFile};
 use wasm_bindgen::prelude::*;
 
 use crate::kicad::pcb_file_components::KicadFileComponent;
@@ -12,18 +12,26 @@ pub struct KicadPcbFile {
 
   #[serde(skip)]
   pcb_file: PcbFile,
+
+  pcb_file_hash: u128,
 }
 
 #[wasm_bindgen]
 impl KicadPcbFile {
   #[wasm_bindgen(constructor)]
   pub fn new(name: String, bytes: &[u8]) -> Result<Self, String> {
+    let file_hash = xxhash_rust::xxh3::xxh3_128(bytes);
+
     let content = String::from_utf8_lossy(bytes);
 
-    let pcb_file = kicad_parser_rs::pcb_file::parse_pcb_file(&content)
+    let pcb_file = kicad_parser::pcb_file::parse_pcb_file(&content)
       .map_err(|e| format!("Failed to parse PCB file: {e:?}"))?;
 
-    Ok(Self { name, pcb_file })
+    Ok(Self {
+      name,
+      pcb_file,
+      pcb_file_hash: file_hash,
+    })
   }
 
   #[wasm_bindgen(js_name = "boardWidth", getter)]
@@ -46,7 +54,7 @@ impl KicadPcbFile {
     let offset_x = bounding.min_x as f32;
     let offset_y = bounding.min_y as f32;
 
-    use kicad_parser_rs::common::FootprintType;
+    use kicad_parser::common::FootprintType;
     let mut out: Vec<KicadFileComponent> = Vec::new();
 
     for footprint in self.pcb_file.footprints.iter() {
@@ -142,6 +150,11 @@ impl KicadPcbFile {
     ])
   }
 
+  #[wasm_bindgen(js_name = "getHash")]
+  pub fn as_hash(&self) -> String {
+    format!("{:16X}", self.pcb_file_hash)
+  }
+
   #[wasm_bindgen(js_name = "getBackupFiducials")]
   pub fn get_backup_fiducials(&self) -> Result<Vec<FiducialPoint>, String> {
     // The pcb is never positioned on 0;0.
@@ -150,7 +163,7 @@ impl KicadPcbFile {
     let offset_x = bounding.min_x;
     let offset_y = bounding.min_y;
 
-    use kicad_parser_rs::common::*;
+    use kicad_parser::common::*;
     let mut out: Vec<FiducialPoint> = Vec::new();
 
     for footprint in self.pcb_file.footprints.iter() {

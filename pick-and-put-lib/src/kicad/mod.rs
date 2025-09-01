@@ -1,3 +1,5 @@
+pub use kicad_parser;
+
 mod kicad_file;
 mod pcb_file_components;
 mod wasm_point;

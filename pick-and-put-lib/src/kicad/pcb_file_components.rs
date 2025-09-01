@@ -1,4 +1,4 @@
-use kicad_parser_rs::common::Footprint;
+use kicad_parser::common::Footprint;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 #[wasm_bindgen(getter_with_clone, inspectable)]
