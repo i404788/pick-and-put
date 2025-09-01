@@ -1,4 +1,6 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fs};
+
+use pick_and_put_lib::kicad::KicadPcbFile;
 
 use super::ActiveProgramStep;
 use crate::{
@@ -253,12 +255,19 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
   }
   nozzles_attached.save();
 
+  let kicad_file = fs::read(&program.kicad_file_path)
+    .map_err(|e| crate::PnpError::UnexpectedError(e.to_string()))?;
+
+  let kicad_file = KicadPcbFile::new(program.name.clone(), &kicad_file)
+    .map_err(crate::PnpError::UnexpectedError)?;
+
   Ok(ActiveProgram {
     program,
     finished: 0,
     total_requested: args.request_amount,
     next: super::ActiveProgramNext::Initialize,
     steps,
+    kicad_file,
 
     run_continues: super::RunContinuesUntil::None,
     run_error: None,
