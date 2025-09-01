@@ -237,6 +237,26 @@ async fn run_continues(_ctx: RouteCtx, to: RunContinuesUntil) -> crate::Result<A
   Ok(result)
 }
 
+#[qubit::handler(query, name = "getMatrix")]
+pub async fn get_matrix(_ctx: RouteCtx, nozzle_id: Option<u8>) -> crate::Result<String> {
+  // Get the current active program
+  let program = get_program().await?;
+
+  let mut result = nalgebra::Matrix3::<f32>::identity();
+  if let Some(ref matrix_pcb) = program.matrix_pcb {
+    result = result * matrix_pcb;
+  }
+
+  if let Some(matrix_nozzle) = nozzle_id
+    .and_then(|id| program.matrix_nozzles.get(&id))
+    .map(|n| n.homogeneous_matrix())
+  {
+    result = result * matrix_nozzle;
+  }
+
+  Ok(result.to_string())
+}
+
 make_router!(
   //
   get,
@@ -250,5 +270,6 @@ make_router!(
   run_continues,
   pcb_xy_capture,
   pcb_xy_point,
+  get_matrix,
   set_speed
 );

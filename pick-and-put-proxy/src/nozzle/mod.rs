@@ -271,7 +271,6 @@ async fn get_nozzle_buf(id: u8, action: &NozzleAction) -> crate::Result<Vec<u8>>
       out.push(0x00);
       out.push(0x05);
     }
-
     NozzleAction::Blow => {
       out.push(0x03);
       out.push(id - 1);

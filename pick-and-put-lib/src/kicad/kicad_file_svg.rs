@@ -1,18 +1,17 @@
-use pick_and_put_lib::kicad::kicad_parser::{self, common::GetBoundingBox};
-use std::fmt::Debug;
+use super::KicadPcbFile;
+use kicad_parser::common::GetBoundingBox;
+use wasm_bindgen::prelude::*;
 
-/// PCB source file e.g. kicad_pcb, IPC-2581, gerber
-pub trait PcbSource: Debug {
-  fn outline_svg(&self, layer: &str) -> Vec<u8>;
-}
-
-impl PcbSource for kicad_parser::pcb_file::PcbFile {
-  fn outline_svg(&self, layer: &str) -> Vec<u8> {
+#[wasm_bindgen]
+impl KicadPcbFile {
+  #[wasm_bindgen(js_name = "getSvg")]
+  pub fn get_svg(&self, layer: &str) -> Vec<u8> {
     use svg::node::element::Path;
     use svg::node::element::path::Data;
     use svg::{Document, Node};
 
-    let bounding = self.bounding_box();
+    let pcb_file = self.get_pcb();
+    let bounding = pcb_file.bounding_box();
     let mut doc = Document::new().set(
       "viewBox",
       (
@@ -24,7 +23,7 @@ impl PcbSource for kicad_parser::pcb_file::PcbFile {
     );
 
     let layer = kicad_parser::common::Layer(layer.to_string());
-    for footprint in self.footprints.iter() {
+    for footprint in pcb_file.footprints.iter() {
       let anchor = footprint
         .position
         .clone()

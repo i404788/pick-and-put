@@ -199,7 +199,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
       <div className="grid grid-cols-2 gap-4">
         <ActiveProgramSteps steps={active.steps} next={active.next} />
 
-        <ActiveProgramLogs />
+        <ActiveProgramLogs active={active} />
       </div>
     </div>
   );

@@ -86,6 +86,19 @@ impl NozzleScan {
 
     nalgebra::Matrix2::new(cos, -sin, sin, cos)
   }
+
+  #[rustfmt::skip]
+  pub fn homogeneous_matrix(&self) -> nalgebra::Matrix3<f32> {
+    let angle_rad = (self.offset_angle - self.placement_angle).to_radians();
+    let cos = angle_rad.cos();
+    let sin = angle_rad.sin();
+
+    nalgebra::Matrix3::new(
+      cos, -sin, self.offset_x,
+      sin, cos, self.offset_y,
+      0.0, 0.0, 1.0
+    )
+  }
 }
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]

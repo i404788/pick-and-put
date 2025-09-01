@@ -1,10 +1,11 @@
 import { Table } from "antd";
 import { useEffect, useState } from "react";
-import type { APLog } from "@/bindings";
+import type { ActiveProgram, APLog } from "@/bindings";
 import { ImageEntryComp } from "@/components/image-ref-image";
+import { OverlayPcb } from "@/components/overlay-pcb";
 import { unwrap, useApiContext } from "@/lib/api";
 
-export function ActiveProgramLogs() {
+export function ActiveProgramLogs(props: { active: ActiveProgram }) {
   const api = useApiContext();
   const [logs, $logs] = useState<APLog[]>([]);
 
@@ -26,7 +27,10 @@ export function ActiveProgramLogs() {
           title: "",
           dataIndex: "image",
           onCell: () => ({ style: { padding: 0 } }),
-          render: (_, data: APLog) => <ImageEntryComp className="w-16!" entryId={data.image} />,
+          // render: (_, data: APLog) => <ImageEntryComp className="w-16!" entryId={data.image} />,
+          render: (_, data: APLog) => (
+            <OverlayPcb entryId={data.image} activeProgram={props.active} />
+          ),
         },
         {
           title: "Message",
