@@ -105,6 +105,32 @@ impl ConveyorMan {
         ConveyorMan { socket: client }
     }
 
+    pub async fn set_track_width(&mut self, width: f32, force: bool) -> Result<(), &'static str> {
+        let status = self
+            .socket
+            .conveyor_cmd(NeodenConveyorCommand::Status)
+            .await;
+
+        println!("{status:?}");
+        if !force
+            && (status.sensor_raise
+                || status.sensor_entrance
+                || status.sensor_blocker
+                || status.sensor_exit)
+        {
+            return Err("PCB still on track");
+        }
+
+        self.command(NeodenConveyorCommand::SetTrackSize {
+            raw_track_size: width - 49.,
+            speed: 50.0,
+            max_size: 200.,
+        })
+        .await;
+
+        Ok(())
+    }
+
     pub async fn load_pcb(&mut self, pcb_length: f32) -> Result<(), &'static str> {
         self.socket
             .conveyor_cmd(NeodenConveyorCommand::SetClamp { pressure: 0. })
@@ -231,23 +257,6 @@ impl ConveyorMan {
         }
 
         Ok(())
-    }
-
-    pub async fn forward_pcb(&mut self) {
-        loop {
-            sleep(Duration::from_millis(50)).await;
-            let status = self
-                .socket
-                .conveyor_cmd(NeodenConveyorCommand::Status)
-                .await;
-
-            if status.sensor_entrance {
-                yield_now().await;
-                continue;
-            }
-
-            break;
-        }
     }
 
     pub async fn wait_until_idle(&mut self) {

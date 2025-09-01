@@ -1,63 +1,175 @@
+use clap::Arg;
 use deku::prelude::*;
+use pnp_protocol::neoden_k1830::camera::*;
 use pnp_protocol::neoden_k1830::conveyor::*;
+use pnp_protocol::neoden_k1830::move_nozzle::AirMode;
+use pnp_protocol::neoden_k1830::move_nozzle::NozzleMan;
+use pnp_protocol::neoden_k1830::move_xy::MoveMan;
+use std::f32::consts::PI;
+use std::io::BufWriter;
+use std::io::Write;
 use std::{sync::atomic::AtomicU8, time::Duration};
+use tokio::time::Instant;
 use tokio::{sync::Mutex, task::yield_now, time::sleep};
+
+use clap::{ArgAction, Command, arg, command, value_parser};
+
+fn png_encoder(
+    writer: BufWriter<impl Write>,
+    width: u32,
+    height: u32,
+) -> png::Encoder<'static, BufWriter<impl Write>> {
+    let mut encoder = png::Encoder::new(writer, width, height); // Width is 2 pixels and height is 1.
+    encoder.set_color(png::ColorType::Grayscale);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_source_gamma(png::ScaledFloat::from_scaled(45455)); // 1.0 / 2.2, scaled by 100000
+    encoder.set_source_gamma(png::ScaledFloat::new(1.0 / 2.2)); // 1.0 / 2.2, unscaled, but rounded
+    let source_chromaticities = png::SourceChromaticities::new(
+        // Using unscaled instantiation here
+        (0.31270, 0.32900),
+        (0.64000, 0.33000),
+        (0.30000, 0.60000),
+        (0.15000, 0.06000),
+    );
+    encoder.set_source_chromaticities(source_chromaticities);
+    encoder
+}
 
 #[tokio::main]
 async fn main() {
-    let mut client = ConveyorMan::new().await;
+    let matches = Command::new("neoden_k1830")
+        .version("1.0")
+        .author("Ferris <ferris@devdroplets.com>")
+        .about("Test functionality of the k1830 rust api")
+        .subcommand(
+            Command::new("conveyor")
+                .about("control conveyor")
+                .version("1.0"), // .arg_from_usage("-v --verbose 'Print test information verbosely'"),
+        )
+        .subcommand(
+            Command::new("camera")
+                .about("control camera")
+                .version("1.0")
+                .arg(Arg::new("index").short('i').long("index"))
+                .arg(
+                    Arg::new("skip-bench")
+                        .short('q')
+                        .long("skip-bench")
+                        .action(ArgAction::SetTrue),
+                ),
+        )
+        .subcommand(
+            Command::new("nozzle")
+                .about("control nozzles")
+                .version("1.0")
+                .arg(Arg::new("index").short('i').long("index")),
+        )
+        .subcommand(
+            Command::new("move")
+                .about("control head movement")
+                .version("1.0"),
+        )
+        .get_matches();
 
-    // client
-    //     .command(NeodenConveyorCommand::SetTrackSize {
-    //         raw_track_size: 139. - 49.,
-    //         speed: 50.0,
-    //         max_size: 200.,
-    //     })
-    //     .await;
+    if let Some(_submatches) = matches.subcommand_matches("conveyor") {
+        let mut client = ConveyorMan::new().await;
+        client.command(NeodenConveyorCommand::HomeZero).await;
+        client.wait_until_idle().await;
+        client.set_track_width(139., false).await.unwrap();
+        client.wait_until_idle().await;
 
-    client.wait_until_idle().await;
+        let status = client.load_pcb(120.).await.unwrap();
+        sleep(Duration::from_millis(500)).await;
+        let status = client.clear_pcb(120.).await;
+        println!("{status:?}");
+    }
 
-    let status = client.load_pcb(120.).await.unwrap();
-    sleep(Duration::from_millis(500)).await;
-    let status = client.clear_pcb(120.).await;
-    println!("{status:?}");
+    if let Some(submatches) = matches.subcommand_matches("camera") {
+        let index = submatches
+            .get_one::<String>("index")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        let mut camera = CameraMan::new(index).await;
 
-    // let status = client.command(NeodenConveyorCommand::Status).await;
-    // println!("{status:?}");
+        // Capture/encode test
+        let path = std::path::Path::new(r"./camera.png");
+        let file = std::fs::File::create(path).unwrap();
+        let w = BufWriter::new(file);
+        let encoder = png_encoder(w, camera.size() as u32, camera.size() as u32);
 
-    // let status = client
-    //     .command(NeodenConveyorCommand::SetBlock {
-    //         state: BlockState::Block,
-    //     })
-    //     .await;
-    // println!("{status:?}");
+        if let Ok(frame) = camera.capture(0.6, true, true, true).await {
+            let mut writer = encoder.write_header().unwrap();
+            writer.write_image_data(&frame.0).unwrap();
+        }
 
-    // // 10 steps = ~7.25mm;
-    // let status = client
-    //     .command(NeodenConveyorCommand::Move {
-    //         tack_id: 1,
-    //         torque: 100,
-    //         steps: 100.,
-    //         speed: 500.,
-    //         accel: 1500.,
-    //     })
-    //     .await;
+        if !submatches.get_one::<bool>("skip-bench").unwrap_or(&false) {
+            // Bench
+            const SAMPLES: u32 = 50;
+            let start = Instant::now();
+            for _ in 0..SAMPLES {
+                let frame = camera.capture(0.6, true, true, true).await.unwrap();
+                // sleep(Duration::from_millis(50)).await;
+            }
 
-    // client.wait_until_idle().await;
+            let status = camera.status().await;
+            println!("{status:02X?} {:?}pf", start.elapsed() / SAMPLES);
 
-    // println!("{status:?}");
+            // let resp = camera.poll_resp().await;
+        }
+    }
 
-    // // SetClamp
-    // let status = client
-    //     .command(NeodenConveyorCommand::SetClamp { pressure: 1. })
-    //     .await;
-    // println!("{status:?}");
+    if let Some(submatches) = matches.subcommand_matches("nozzle") {
+        let index = submatches.get_one::<u8>("index");
+        let nozzleman = NozzleMan::new().await;
 
-    // let status = client.conveyor_cmd(NeodenConveyorCommand::HomeZero);
+        nozzleman.zero_nozzles().await;
 
-    // let status = client.conveyor_cmd(NeodenConveyorCommand::SetTrackSize {
-    //     raw_track_size: 51.,
-    //     speed: 50.0,
-    //     max_size: 200.,
-    // });
+        if let Some(index) = index.cloned() {
+            nozzleman.set_air_control(index, AirMode::Suck).await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            nozzleman.set_air_control(index, AirMode::Stop).await;
+
+            // println!("rotating");
+            // TODO: rotational consistency calibration/validation using this
+            nozzleman.rotate_nozzle(index, -180.).await;
+            nozzleman.wait_for_idle().await;
+            // tokio::time::sleep(Duration::from_millis(500)).await;
+            nozzleman.rotate_nozzle(index, 180.).await;
+            // nozzleman.rotate_nozzle(2, 10.).await;
+            nozzleman.wait_for_idle().await;
+
+            // println!("moving");
+            nozzleman.move_nozzle(index, 35.).await;
+            nozzleman.wait_for_idle().await;
+            // tokio::time::sleep(Duration::from_millis(500)).await;
+            nozzleman.move_nozzle(index, 20.).await;
+        } else {
+            for i in 0..8 {
+                nozzleman.rotate_nozzle(i, -180.).await;
+            }
+            nozzleman.wait_for_idle().await;
+            for i in 0..8 {
+                nozzleman.rotate_nozzle(i, 180.).await;
+            }
+            nozzleman.wait_for_idle().await;
+            for i in 0..8 {
+                nozzleman.move_nozzle(i, 35.).await;
+            }
+            nozzleman.wait_for_idle().await;
+            for i in 0..8 {
+                nozzleman.move_nozzle(i, 20.).await;
+            }
+        }
+    }
+
+    if let Some(submatches) = matches.subcommand_matches("move") {
+        let moveman = MoveMan::new().await;
+
+        let status = moveman.home().await;
+        println!("{status:?}");
+
+        todo!("Check initialization & home sequence");
+        todo!("Find a way to check if head is moving")i;
+        todo!("Canceling/updating target?");
+    }
 }
