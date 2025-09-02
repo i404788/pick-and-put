@@ -24,6 +24,7 @@ tarpc = "0.36.0"
 nalgebra = "0.34.0"
 
 xxhash-rust = { version = "0.8.15", features = ["xxh3"] }
+svg = "0.18.0"
 
 
 [features]

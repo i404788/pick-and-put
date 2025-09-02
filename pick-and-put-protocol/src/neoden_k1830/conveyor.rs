@@ -3,6 +3,7 @@ use deku::prelude::*;
 use std::time::Duration;
 use tokio::{task::yield_now, time::sleep};
 
+// TODO: there are 3 block connections, maybe just shifted?
 #[derive(Debug, PartialEq, DekuRead, DekuWrite)]
 #[repr(u32)]
 #[deku(id_type = "u32")]

@@ -5,6 +5,7 @@ use pnp_protocol::neoden_k1830::conveyor::*;
 use pnp_protocol::neoden_k1830::move_nozzle::AirMode;
 use pnp_protocol::neoden_k1830::move_nozzle::NozzleMan;
 use pnp_protocol::neoden_k1830::move_xy::MoveMan;
+use pnp_protocol::neoden_k1830::move_xy::Waypoint;
 use std::f32::consts::PI;
 use std::io::BufWriter;
 use std::io::Write;
@@ -59,6 +60,12 @@ async fn main() {
                 ),
         )
         .subcommand(
+            Command::new("camera-move")
+                .about("Synchronized movement & control")
+                .version("1.0")
+                .arg(Arg::new("index").short('i').long("index")),
+        )
+        .subcommand(
             Command::new("nozzle")
                 .about("control nozzles")
                 .version("1.0")
@@ -84,6 +91,53 @@ async fn main() {
         println!("{status:?}");
     }
 
+    if let Some(submatches) = matches.subcommand_matches("camera-move") {
+        let index = submatches
+            .get_one::<String>("index")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+
+        let mut camera = CameraMan::new(index).await;
+        let moveman = MoveMan::new().await;
+
+        // Camera may crash after a few unknowns
+        // let resp = camera.unknown().await;
+        // println!("unk {resp:?}");
+        // sleep(Duration::from_millis(100)).await;
+
+        moveman.home().await;
+        moveman.wait_for_idle().await;
+        moveman.move_xy(Waypoint::new(100., 100.)).await;
+        moveman.wait_for_idle().await;
+
+        // FIXME: only last trigger seems to actually capture
+        moveman
+            .set_trigger_x([220., 240., 260., 280., 300., 320., 340., 360.])
+            .await;
+
+        // NOTE: concurrent
+        moveman.move_xy(Waypoint::new(400., 400.)).await;
+        let mut frames = Vec::<RawImage>::new();
+        for trigger in 0..8 {
+            let frame = camera
+                .capture_on_position_trigger(0.4, true, true, true, Some(240))
+                .await
+                .unwrap();
+
+            frames.push(frame);
+            let status = moveman.status().await;
+            println!("Capture at Move {status:?}");
+        }
+
+        // let path = std::path::Path::new(r"./camera.png");
+        // let file = std::fs::File::create(path).unwrap();
+        // let w = BufWriter::new(file);
+
+        // let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
+        // let mut writer = encoder.write_header().unwrap();
+        // writer.write_image_data(&frame.0).unwrap();
+    }
+
     if let Some(submatches) = matches.subcommand_matches("camera") {
         let index = submatches
             .get_one::<String>("index")
@@ -95,12 +149,11 @@ async fn main() {
         let path = std::path::Path::new(r"./camera.png");
         let file = std::fs::File::create(path).unwrap();
         let w = BufWriter::new(file);
-        let encoder = png_encoder(w, camera.size() as u32, camera.size() as u32);
 
-        if let Ok(frame) = camera.capture(0.6, true, true, true).await {
-            let mut writer = encoder.write_header().unwrap();
-            writer.write_image_data(&frame.0).unwrap();
-        }
+        let frame = camera.capture(0.6, true, true, true).await.unwrap();
+        let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&frame.0).unwrap();
 
         if !submatches.get_one::<bool>("skip-bench").unwrap_or(&false) {
             // Bench
@@ -163,13 +216,40 @@ async fn main() {
     }
 
     if let Some(submatches) = matches.subcommand_matches("move") {
+        // Ensure nozzles in safe positions
+        // let nozzleman = NozzleMan::new().await;
+        // nozzleman.zero_nozzles().await;
+
+        // Get that move on
         let moveman = MoveMan::new().await;
 
+        let status = moveman.status().await;
+        println!("{status:02X?}");
+
         let status = moveman.home().await;
-        println!("{status:?}");
+        println!("run: {status:02X?}");
+
+        moveman.wait_for_idle().await;
+
+        let status = moveman
+            .move_xy(Waypoint {
+                position: (34., 518.),
+                speed: (400., 400.),
+                acceleration: (1500., 1500.),
+            })
+            .await;
+        println!("run: {status:02X?}");
+
+        moveman.wait_for_idle().await;
+
+        moveman.move_circle().await;
+
+        moveman.wait_for_idle().await;
+
+        // let status = moveman.home().await;
+        // println!("{status:?}");
 
         todo!("Check initialization & home sequence");
-        todo!("Find a way to check if head is moving")i;
         todo!("Canceling/updating target?");
     }
 }
