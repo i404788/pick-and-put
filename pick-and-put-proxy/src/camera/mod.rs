@@ -5,6 +5,7 @@ mod captured_image;
 mod px_conversion;
 
 pub use camera_routes::router;
+use image::GrayImage;
 
 use std::sync::OnceLock;
 
@@ -22,7 +23,7 @@ static BACK: OnceLock<CameraMan> = OnceLock::new();
 static RIGHT: OnceLock<CameraMan> = OnceLock::new();
 static LEFT: OnceLock<CameraMan> = OnceLock::new();
 
-pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<CapturedImage> {
+pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<GrayImage> {
   let lock = match side {
     CameraSide::Front => &FRONT,
     CameraSide::Back => &BACK,
@@ -61,9 +62,10 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
     )
     .await?;
 
-  Ok(CapturedImage {
-    size: image.1,
-    rows: image.0,
-    side,
-  })
+  let size = image.1 as u32;
+  let gray_image = GrayImage::from_vec(size, size, image.0).ok_or(
+    crate::PnpError::ImageConversion("Could not deserialize image".to_string()),
+  )?;
+
+  Ok(gray_image)
 }

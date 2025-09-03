@@ -283,14 +283,13 @@ impl CameraMan {
                         if ready != 0 {
                             // Not expecting any more frames
                             println!(
-                                "Stopped capture with finish recv={} cap={}, rdy={}",
-                                receiving, capturing, ready
+                                "Stopped capture with finish recv={receiving} cap={capturing}, rdy={ready}"
                             );
                             break;
                         }
                     }
                     CameraResp::FrameLine {
-                        page,
+                        page: _page,
                         line_nr,
                         line_data,
                     } => {
@@ -319,8 +318,7 @@ impl CameraMan {
             rows_expected.insert(row as u16);
         }
 
-        let mut image = Vec::<u8>::with_capacity(size * size);
-        image.resize(size * size, 0);
+        let mut image = vec![0; size * size];
 
         self.socket
             .deku_cmd::<CameraResp>(NeodenCameraCommand::ReqLine(ReqLineCmd {
@@ -333,7 +331,7 @@ impl CameraMan {
 
         self.fill_lines(&mut image, &mut rows_expected, size).await;
 
-        println!("Missing lines {:?}", rows_expected);
+        println!("Missing lines {rows_expected:?}");
 
         // TODO: max-retry count
         while !rows_expected.is_empty() {
@@ -376,9 +374,6 @@ impl CameraMan {
             rows_expected.insert(row as u16);
         }
 
-        let mut image = Vec::<u8>::with_capacity(size * size);
-        image.resize(size * size, 0);
-
         // TODO: add timeout
 
         let cmd = NeodenCameraCommand::Capture {
@@ -397,8 +392,8 @@ impl CameraMan {
         println!("Trigger Start {pollresp:?}");
         match pollresp {
             CameraResp::Status {
-                receiving,
-                capturing,
+                receiving: _receiving,
+                capturing: _capturing,
                 ready,
                 ..
             } => {
@@ -421,8 +416,8 @@ impl CameraMan {
             println!("status update {pollresp:?}");
             match pollresp {
                 CameraResp::Status {
+                    capturing: _capturing,
                     receiving,
-                    capturing,
                     ready,
                     ..
                 } => {
@@ -439,7 +434,7 @@ impl CameraMan {
     }
 
     pub async fn capture(
-        & self,
+        &self,
         brightness: f32,
         outer: bool,
         middle: bool,
@@ -456,8 +451,7 @@ impl CameraMan {
             rows_expected.insert(row as u16);
         }
 
-        let mut image = Vec::<u8>::with_capacity(size * size);
-        image.resize(size * size, 0);
+        let mut image = vec![0; size * size];
 
         let cmd = NeodenCameraCommand::Capture {
             unknown3: [0u8; 3],
@@ -481,10 +475,7 @@ impl CameraMan {
                 ..
             } => {
                 if ready != 0 {
-                    println!(
-                        "Bad resp recv={} cap={} rdy={}",
-                        receiving, capturing, ready
-                    );
+                    println!("Bad resp recv={receiving} cap={capturing} rdy={ready}");
                     return Err(PnpCommunicationError::StateError("Camera didn't start"));
                 }
             }
@@ -501,8 +492,8 @@ impl CameraMan {
                 .1;
             match pollresp {
                 CameraResp::Status {
+                    capturing: _capturing,
                     receiving,
-                    capturing,
                     ready,
                     ..
                 } => {
@@ -511,9 +502,9 @@ impl CameraMan {
                     }
                 }
                 CameraResp::FrameLine {
-                    page,
-                    line_nr,
-                    line_data,
+                    page: _page,
+                    line_nr: _line_nr,
+                    line_data: _line_data,
                 } => {}
             }
         }
@@ -530,7 +521,7 @@ impl CameraMan {
 
         self.fill_lines(&mut image, &mut rows_expected, size).await;
 
-        println!("Missing lines {:?}", rows_expected);
+        println!("Missing lines {rows_expected:?}");
 
         // TODO: max-retry count
         while !rows_expected.is_empty() {

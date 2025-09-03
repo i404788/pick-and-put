@@ -180,9 +180,7 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     )
     .await?;
 
-    let image: GrayImage = crate::camera::capture(crate::CameraSide::Right, &capture_args)
-      .await?
-      .try_into()?;
+    let image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
 
     let image_size = image.width() as f32;
     let on_image_xy =
@@ -261,9 +259,7 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     )
     .await?;
 
-    let image: GrayImage = crate::camera::capture(crate::CameraSide::Right, &capture_args)
-      .await?
-      .try_into()?;
+    let image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
 
     let image_size = image.width() as f32;
     let on_image_xy =

@@ -44,9 +44,7 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
     super::move_and_wait(&HeadMoveTo::new_center(expected_x, expected_y)).await?;
 
     debug!("Capturing at {expected_x}; {expected_y}");
-    let image: GrayImage = capture(CameraSide::Left, &CaptureArgs::flash())
-      .await?
-      .try_into()?;
+    let image = capture(CameraSide::Left, &CaptureArgs::flash()).await?;
 
     debug!("Finding at {expected_x}; {expected_y}");
     let resp = find_fiducial_zero(image.clone())?;

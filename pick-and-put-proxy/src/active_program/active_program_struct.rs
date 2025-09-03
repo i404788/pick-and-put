@@ -63,9 +63,12 @@ impl ActiveProgram {
 #[qubit::ts]
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct NozzleScan {
-  pub offset_x: f32,
-  pub offset_y: f32,
-  pub offset_angle: f32,
+  /// How much the component is offset x
+  pub scanned_x: f32,
+  /// How much the component is offset y
+  pub scanned_y: f32,
+  /// How much the component is angled
+  pub scanned_angle: f32,
 
   /// The placement angle
   pub placement_angle: f32,
@@ -73,11 +76,11 @@ pub struct NozzleScan {
 
 impl NozzleScan {
   pub fn vector2(&self) -> nalgebra::Vector2<f32> {
-    nalgebra::Vector2::new(self.offset_x, self.offset_y)
+    nalgebra::Vector2::new(self.scanned_x, self.scanned_y)
   }
 
   pub fn rotation_matrix(&self) -> nalgebra::Matrix2<f32> {
-    let angle_rad = (self.offset_angle - self.placement_angle).to_radians();
+    let angle_rad = (self.scanned_angle - self.placement_angle).to_radians();
     let cos = angle_rad.cos();
     let sin = angle_rad.sin();
 
@@ -86,13 +89,13 @@ impl NozzleScan {
 
   #[rustfmt::skip]
   pub fn homogeneous_matrix(&self) -> nalgebra::Matrix3<f32> {
-    let angle_rad = (self.offset_angle - self.placement_angle).to_radians();
+    let angle_rad = (self.scanned_angle - self.placement_angle).to_radians();
     let cos = angle_rad.cos();
     let sin = angle_rad.sin();
 
     nalgebra::Matrix3::new(
-      cos, -sin, self.offset_x,
-      sin, cos, self.offset_y,
+      cos, -sin, self.scanned_x,
+      sin, cos, self.scanned_y,
       0.0, 0.0, 1.0
     )
   }

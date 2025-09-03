@@ -14,8 +14,6 @@ use tokio::sync::OnceCell;
 pub use nozzle_status::*;
 pub use nozzles_memory::NozzleMemory;
 
-const PORT: u16 = 8031;
-const ADDR: &str = "192.168.1.31:8031";
 const NOZZLE_COUNT: u8 = 8;
 
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -114,10 +112,6 @@ impl NozzleMoveTo {
     }
   }
 }
-
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[qubit::ts]
-pub struct NozzleGetStatus {}
 
 static NOZZLEMAN: tokio::sync::OnceCell<NozzleMan> = OnceCell::const_new();
 

@@ -5,7 +5,7 @@ use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_program::ActiveProgramNext;
 use crate::database::{CompDef, DatabaseEntryDb, ProgramDefComp};
-use crate::nozzle::{NozzleRotate, get_nozzleman};
+use crate::nozzle::get_nozzleman;
 use crate::*;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -70,7 +70,7 @@ impl ActiveProgramStep {
         println!("+ matrix nozzle: {point:?}");
 
         // We rotate in the nozzle scan step. However, let's rotate back when we can.
-        let rotation = rotation.unwrap_or(0.0) - rect_nozzle.offset_angle;
+        let rotation = rotation.unwrap_or(0.0) - rect_nozzle.scanned_angle;
 
         let (pcb_width, pcb_height) = active.board_size_transformed();
         let (x, y) = crate::position::Position::OnPcb {
@@ -161,7 +161,7 @@ impl ActiveProgramStep {
           .await?;
 
           if let Some(scan) = result {
-            let rotation = program_comp.angle.unwrap_or(0.0) - scan.offset_angle;
+            let rotation = program_comp.angle.unwrap_or(0.0) - scan.scanned_angle;
             nozzleman
               .rotate_nozzle(
                 *nozzle_id,
@@ -218,12 +218,10 @@ async fn scan_single_nozzle(
   speed_prec: f32,
   placement_angle: f32,
 ) -> crate::Result<Option<super::NozzleScan>> {
-  use image::{DynamicImage, GrayImage, Rgba};
+  use image::{DynamicImage, Rgba};
   use pick_and_put_lib::computer_vision::find_bounding_rect;
 
-  let gray_img: GrayImage = camera::capture_nozzle(nozzle_id, side, args, speed_prec)
-    .await?
-    .try_into()?;
+  let gray_img = camera::capture_nozzle(nozzle_id, side, args, speed_prec).await?;
 
   let img_width = gray_img.width() as f32;
   let img_height = gray_img.height() as f32;
@@ -258,8 +256,10 @@ async fn scan_single_nozzle(
     })
     .publish();
 
-      let nozzleman = get_nozzleman().await;
-      nozzleman.set_air_control(nozzle_id, Blow).await?;
+      get_nozzleman()
+        .await
+        .set_air_control(nozzle_id, Blow)
+        .await?;
 
       // pickplace::placedown(&pickplace::PlaceDown {
       //   nozzle_id,
@@ -271,13 +271,12 @@ async fn scan_single_nozzle(
     }
   }
 
-  let center_comp = rect.center();
+  let center = rect.center();
+  let scanned_x = px_to_mm(center.x - img_width / 2.0, CameraSide::Back);
+  let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
+  let scanned_angle = rect.rotation();
 
-  let offset_x = px_to_mm(center_comp.x - img_width / 2.0, CameraSide::Back);
-  let offset_y = px_to_mm(center_comp.y - img_height / 2.0, CameraSide::Back);
-  let offset_angle = -rect.rotation();
-
-  format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({offset_x}, {offset_y} {offset_angle}°)")
+  format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x}, {scanned_y} {scanned_angle}°)")
     .with_image_marked(dyn_img, format!("{} degrees {}x{}", rect.rotation(), px_to_mm(rect.width(), side), px_to_mm(rect.height(), side)))
     .with_drawn(|img| {
       use imageproc::drawing::*;
@@ -287,9 +286,9 @@ async fn scan_single_nozzle(
     .publish();
 
   Ok(Some(super::NozzleScan {
-    offset_x,
-    offset_y,
-    offset_angle,
+    scanned_x,
+    scanned_y,
+    scanned_angle,
     placement_angle,
   }))
 }

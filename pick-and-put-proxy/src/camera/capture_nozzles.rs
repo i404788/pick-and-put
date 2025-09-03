@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use image::GrayImage;
 use tokio::time::sleep;
 
 use crate::PnpError;
@@ -8,14 +9,14 @@ use crate::nozzle::get_nozzleman;
 use crate::position::Position;
 
 use super::super::{camera, head};
-use super::{CameraSide, CaptureArgs, CapturedImage};
+use super::{CameraSide, CaptureArgs};
 
 pub async fn capture_nozzle(
   nozzle_id: u8,
   side: CameraSide,
   args: CaptureArgs,
   speed_prec: f32,
-) -> crate::Result<CapturedImage> {
+) -> crate::Result<GrayImage> {
   let (cam_x, cam_y) = match side {
     CameraSide::Back => Position::CameraBack.into_xy()?,
     CameraSide::Front => Position::CameraFront.into_xy()?,
@@ -45,7 +46,7 @@ pub async fn capture_nozzle(
 pub async fn capture_all_nozzles(
   side: CameraSide,
   args: CaptureArgs,
-) -> crate::Result<BTreeMap<u8, CapturedImage>> {
+) -> crate::Result<BTreeMap<u8, GrayImage>> {
   let (cam_x, cam_y) = match side {
     CameraSide::Back => Position::CameraBack.into_xy()?,
     CameraSide::Front => Position::CameraFront.into_xy()?,
@@ -67,7 +68,7 @@ pub async fn capture_all_nozzles(
 
   // TODO: handle this with triggered capture
   let nozzleman = get_nozzleman().await;
-  let mut images: [Result<CapturedImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
+  let mut images: [Result<GrayImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
   for i in 0..=7 {
     let id = i + 1;
 
