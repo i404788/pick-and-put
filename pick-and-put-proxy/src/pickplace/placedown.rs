@@ -78,6 +78,8 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
     }
 
     nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, loc.z)).await?;
+    sleep(Duration::from_millis(3000)).await;
+
     nozzle::action(nzid, &nozzle::NozzleAction::Blow).await?;
     sleep(Duration::from_millis(100)).await;
     nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;

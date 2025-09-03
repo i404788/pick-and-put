@@ -84,7 +84,6 @@ export function TestingNozzles({ api }: { api: Api }) {
         <InputNumber
           value={position}
           step={10}
-          min={-100}
           max={26000}
           onChange={$position}
           onPressEnter={() => moveTo()}

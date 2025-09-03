@@ -1,12 +1,19 @@
 {
-  "folders": [{
-    "name": "App",
-    "path": "./pick-and-put-app"
-  }, {
-    "name": "Lib",
-    "path": "./pick-and-put-lib"
-  }, {
-    "name": "Proxy",
-    "path": "./pick-and-put-proxy"
-  }],
+  "folders": [
+    {
+      "name": "App",
+      "path": "./pick-and-put-app"
+    },
+    {
+      "name": "Lib",
+      "path": "./pick-and-put-lib"
+    },
+    {
+      "name": "Proxy",
+      "path": "./pick-and-put-proxy"
+    },
+    {
+      "path": "."
+    }
+  ],
 }

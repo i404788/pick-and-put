@@ -46,9 +46,6 @@ pub struct ActiveProgram {
   /// The offsets matrix that has been calculated for the current board.
   #[serde(skip)]
   pub matrix_pcb: Option<Matrix3<f32>>,
-
-  #[serde(skip)]
-  pub kicad_file: KicadPcbFile,
 }
 
 impl ActiveProgram {

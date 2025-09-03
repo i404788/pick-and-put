@@ -27,10 +27,10 @@ export function ActiveProgramLogs(props: { active: ActiveProgram }) {
           title: "",
           dataIndex: "image",
           onCell: () => ({ style: { padding: 0 } }),
-          // render: (_, data: APLog) => <ImageEntryComp className="w-16!" entryId={data.image} />,
-          render: (_, data: APLog) => (
-            <OverlayPcb entryId={data.image} activeProgram={props.active} />
-          ),
+          render: (_, data: APLog) => <ImageEntryComp className="w-16!" entryId={data.image} />,
+          // render: (_, data: APLog) => (
+          //   <OverlayPcb nozzleId={1} entryId={data.image} activeProgram={props.active} />
+          // ),
         },
         {
           title: "Message",

@@ -200,6 +200,7 @@ async fn __capture(
   Ok(CapturedImage {
     size: image_size,
     rows: image_raw,
+    side,
   })
 }
 

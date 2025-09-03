@@ -1,6 +1,7 @@
 /** biome-ignore-all lint/performance/noImgElement: <explanation> */
 import { useEffect, useState } from "react";
 import type { ActiveProgram } from "@/bindings";
+import { getFileSrc } from "@/lib/upload-file";
 import { KicadPcbFile } from "@/pnp-lib/pick_and_put_lib";
 import { unwrap, useApiContext, useWebP } from "../lib/api";
 
@@ -15,11 +16,22 @@ export function OverlayPcb(props: {
   const api = useApiContext();
 
   useEffect(() => {
-    fetch(`/files/${props.activeProgram.program.kicadFilePath}`)
-      .then((resp) => resp.blob())
-      .then((blob) => blob.bytes())
-      .then((bytes) => new KicadPcbFile("name", bytes).getSvg("F.Cu"))
-      .then((svg) => new Blob([svg.buffer], { type: "image/svg+xml" }))
+    window.BLOB_CACHE ??= new Map<string, Promise<Blob>>();
+    const CACHE: Map<string, Promise<Blob>> = window.BLOB_CACHE;
+
+    const kicadPath = props.activeProgram.program.kicadFilePath;
+    if (!CACHE.has(kicadPath)) {
+      const url = getFileSrc(kicadPath);
+      const promise = fetch(url)
+        .then((resp) => resp.blob())
+        .then((blob) => blob.arrayBuffer())
+        .then((bytes) => new KicadPcbFile("name", new Uint8Array(bytes)).getSvg("F.Cu"))
+        .then((svg) => new Blob([svg], { type: "image/svg+xml" }));
+
+      CACHE.set(kicadPath, promise);
+    }
+
+    CACHE.get(kicadPath)!
       .then((blob) => URL.createObjectURL(blob))
       .then(setSvgSrc);
   }, [props.activeProgram.program.kicadFilePath]);

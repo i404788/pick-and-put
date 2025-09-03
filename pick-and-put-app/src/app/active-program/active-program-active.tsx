@@ -28,6 +28,7 @@ import type {
   ActiveProgramStep,
   RunContinuesUntil,
 } from "@/bindings";
+import { OverlayPcb } from "@/components/overlay-pcb";
 import { getWebP, unwrap, useApiContext } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { quickCrosshair } from "@/lib/quick-crosshair";
@@ -197,7 +198,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
       </Card>
 
       <div className="grid grid-cols-2 gap-4">
-        <ActiveProgramSteps steps={active.steps} next={active.next} />
+        <ActiveProgramSteps active={active} steps={active.steps} next={active.next} />
 
         <ActiveProgramLogs active={active} />
       </div>
@@ -208,9 +209,11 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
 export function ActiveProgramSteps({
   steps,
   next,
+  active,
 }: {
   steps: ActiveProgramStep[];
   next?: ActiveProgramNext;
+  active: ActiveProgram;
 }) {
   const api = useApiContext();
   function stepTo(index: number) {
@@ -253,7 +256,12 @@ export function ActiveProgramSteps({
           title: "Step",
           dataIndex: "",
           render: (_, step: ActiveProgramStep) => (
-            <ActiveProgramStepLine step={step} next={next} index={steps.indexOf(step)} />
+            <ActiveProgramStepLine
+              step={step}
+              next={next}
+              active={active}
+              index={steps.indexOf(step)}
+            />
           ),
         },
         {
@@ -437,10 +445,12 @@ function ActiveProgramStepLine({
   step,
   next,
   index,
+  active,
 }: {
   index: number;
   step: ActiveProgramStep;
   next?: ActiveProgramNext;
+  active: ActiveProgram;
 }) {
   const api = useApiContext();
   const done = next?.type !== "Step" || next.step > index;
@@ -456,12 +466,9 @@ function ActiveProgramStepLine({
     assert(step.type === "PlaceDown");
     const nzid = step.nozzle_id;
     const image = await api.activeProgram.pcbXYCapture.mutate(x, y, nzid).then(unwrap);
-    const webp = await getWebP(api, image.id);
-    const url = URL.createObjectURL(webp);
-    const crosshair = await quickCrosshair(url);
 
     modal.info({
-      content: <img src={crosshair} alt="Crosshair" style={{ maxWidth: "100%" }} />,
+      content: <OverlayPcb entryId={image.id} nozzleId={nzid} activeProgram={active} />,
       title: "Crosshair",
       width: 600,
     });

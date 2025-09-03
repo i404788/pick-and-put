@@ -258,8 +258,8 @@ async fn scan_single_nozzle(
   let center_comp = rect.center();
 
   let (offset_x, offset_y, offset_angle) = if matches!(side, CameraSide::Front) {
-    let x = -px_to_mm(center_comp.x - img_width / 2.0, CameraSide::Front);
-    let y = px_to_mm(center_comp.y - img_height / 2.0, CameraSide::Front);
+    let x = px_to_mm(center_comp.x - img_width / 2.0, CameraSide::Front);
+    let y = -px_to_mm(center_comp.y - img_height / 2.0, CameraSide::Front) * 10.0;
     let angle = rect.rotation();
     (x, y, angle)
   } else if matches!(side, CameraSide::Back) {
