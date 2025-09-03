@@ -256,6 +256,7 @@ async fn scan_single_nozzle(
   }
 
   let center_comp = rect.center();
+
   let offset_x = px_to_mm(center_comp.x - img_width / 2.0, CameraSide::Back);
   let offset_y = px_to_mm(center_comp.y - img_height / 2.0, CameraSide::Back);
   let offset_angle = -rect.rotation();

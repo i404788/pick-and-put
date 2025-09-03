@@ -29,10 +29,11 @@ pub enum FeederState {
 #[deku(id_type = "u8")]
 pub enum NeodenFeederCommand {
     #[deku(id = 0x01)]
-    Actuate { feeders: [FeederState; 33] },
+    Actuate { feeders: [FeederState; 34] },
 }
 
 pub struct FeederMan {
+    state: [FeederState; 68],
     front: SeqUdp,
     back: SeqUdp,
 }
@@ -58,7 +59,7 @@ impl FeederMan {
             .await
             .unwrap();
         socket
-            .connect((ip, NeodenFeederCommand::port()))
+            .connect((ip, NeodenFeederCommand::port() + 1))
             .await
             .unwrap();
 
@@ -67,39 +68,63 @@ impl FeederMan {
             seq: 0.into(),
         };
 
-        FeederMan { front, back }
+        FeederMan {
+            front,
+            back,
+            state: [FeederState::Close; 68],
+        }
     }
 
-    pub async fn close_all(&self) -> Result<(), PnpCommunicationError> {
-        let state = [FeederState::Close; 33];
-        let data = NeodenFeederCommand::Actuate { feeders: state }.to_bytes()?;
+    pub async fn assert_state(&self) -> Result<(), PnpCommunicationError> {
+        let data = NeodenFeederCommand::Actuate {
+            feeders: self.state[0..34].try_into().unwrap(),
+        }
+        .to_bytes()?;
         self.front.send_seq(&data).await;
+
+        let data = NeodenFeederCommand::Actuate {
+            feeders: self.state[34..68].try_into().unwrap(),
+        }
+        .to_bytes()?;
         self.back.send_seq(&data).await;
 
-        // self.back
-        //     .deku_cmd::<FeederResp>(NeodenFeederCommand::Actuate { feeders: state })
+        // let resp = self
+        //     .front
+        //     .deku_cmd::<NeodenFeederCommand>(NeodenFeederCommand::Actuate {
+        //         feeders: self.state[0..33].try_into().unwrap(),
+        //     })
         //     .await?;
 
+        // let resp = self
+        //             .back
+        //             .deku_cmd::<NeodenFeederCommand>(NeodenFeederCommand::Actuate {
+        //                 feeders: self.state[34..66].try_into().unwrap(),
+        //             })
+        //             .await?;
+        // TODO: update state using resp
         Ok(())
     }
 
-    pub async fn open_one(&self, id: usize) -> Result<(), PnpCommunicationError> {
+    pub async fn close_all(&mut self) -> Result<(), PnpCommunicationError> {
+        self.state.fill(FeederState::Close);
+        // let data = NeodenFeederCommand::Actuate { feeders: state }.to_bytes()?;
+        // self.front.send_seq(&data).await;
+        // self.back.send_seq(&data).await;
+
+        self.assert_state().await
+    }
+
+    pub async fn open_one(&mut self, id: usize) -> Result<(), PnpCommunicationError> {
         match id {
             1..=33 => {
-                let mut state = [FeederState::Close; 33];
-                state[id - 1] = FeederState::Open;
-                let data = NeodenFeederCommand::Actuate { feeders: state }.to_bytes()?;
-                self.front.send_seq(&data).await;
+                self.state[id - 1] = FeederState::Open;
             }
             34..=66 => {
-                let mut state = [FeederState::Close; 33];
-                // FIXME: off-by-one?
-                state[67 - id] = FeederState::Open;
-                let data = NeodenFeederCommand::Actuate { feeders: state }.to_bytes()?;
-                self.back.send_seq(&data).await;
+                self.state[67 - (id - 34)] = FeederState::Open;
             }
             _ => panic!("Invalid feeder id {}", id),
         }
-        Ok(())
+
+        self.assert_state().await
     }
 }
