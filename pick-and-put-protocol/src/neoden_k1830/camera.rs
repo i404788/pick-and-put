@@ -142,8 +142,8 @@ impl Camera {
 
     pub fn brightness_factor(&self) -> f32 {
         match self {
-            Camera::Left | Camera::Right => 850.,
-            Camera::Front | Camera::Back => 15.,
+            Camera::Left | Camera::Right => 15.,
+            Camera::Front | Camera::Back => 850.,
         }
     }
 }
