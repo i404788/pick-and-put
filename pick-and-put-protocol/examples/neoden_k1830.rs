@@ -211,12 +211,16 @@ async fn main() {
     }
 
     if let Some(submatches) = matches.subcommand_matches("nozzle") {
-        let index = submatches.get_one::<u8>("index");
+        let index = submatches
+            .get_one::<String>("index")
+            .and_then(|v| v.parse::<u8>().ok());
+
         let nozzleman = NozzleMan::new().await;
 
-        nozzleman.zero_nozzles().await.unwrap();
+        nozzleman.reset().await.unwrap();
+        nozzleman.wait_for_idle().await.unwrap();
 
-        if let Some(index) = index.cloned() {
+        if let Some(index) = index {
             nozzleman
                 .set_air_control(index, AirMode::Suck)
                 .await
