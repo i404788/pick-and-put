@@ -33,7 +33,8 @@ async fn main() {
   let _ = UDP_SOCKETS.set(map);
 
   info!("Initializing nozzles");
-  pick_and_put_proxy::nozzle_initialize().await.unwrap();
+  let nozzleman = pick_and_put_proxy::nozzle::get_nozzleman().await;
+  nozzleman.zero_nozzles().await.unwrap();
 
   info!("Initializing head");
   let force = args().any(|a| a.contains("--init"));

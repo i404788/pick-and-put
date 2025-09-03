@@ -17,17 +17,17 @@ pub use px_conversion::*;
 
 use protocol::neoden_k1830::camera::*;
 
-const FRONT: OnceLock<CameraMan> = OnceLock::new();
-const BACK: OnceLock<CameraMan> = OnceLock::new();
-const RIGHT: OnceLock<CameraMan> = OnceLock::new();
-const LEFT: OnceLock<CameraMan> = OnceLock::new();
+static FRONT: OnceLock<CameraMan> = OnceLock::new();
+static BACK: OnceLock<CameraMan> = OnceLock::new();
+static RIGHT: OnceLock<CameraMan> = OnceLock::new();
+static LEFT: OnceLock<CameraMan> = OnceLock::new();
 
 pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<CapturedImage> {
   let lock = match side {
-    CameraSide::Front => FRONT,
-    CameraSide::Back => BACK,
-    CameraSide::Right => RIGHT,
-    CameraSide::Left => LEFT,
+    CameraSide::Front => &FRONT,
+    CameraSide::Back => &BACK,
+    CameraSide::Right => &RIGHT,
+    CameraSide::Left => &LEFT,
   };
 
   let camera = match lock.get() {

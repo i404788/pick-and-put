@@ -14,7 +14,7 @@ use std::{fmt::Display, time::Duration};
 use log::{debug, warn};
 use tokio::time::sleep;
 
-use crate::{Notifier, PacketBuilder, ensure, seq, udp::get_udp_socket};
+use crate::{Notifier, PacketBuilder, ensure, nozzle::get_nozzleman, seq, udp::get_udp_socket};
 
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -96,7 +96,9 @@ pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
   }
 
   head_memory::set_memory(x, y);
-  assert_nozzles_up().await?;
+  let nozzleman = get_nozzleman().await;
+  // TODO: check if zero also rotates to 0
+  nozzleman.zero_nozzles().await?;
 
   let cmd = get_move_cmd(seq(), x, y, speed, acceleration);
 
@@ -108,26 +110,6 @@ pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
 
   let pos = parse_move_resp(&buff[..size])?;
   send_forget!(&pos);
-
-  Ok(())
-}
-
-async fn assert_nozzles_up() -> crate::Result<()> {
-  use super::nozzle::{NozzleMemory, NozzleMoveTo, move_to};
-
-  let nozzles = NozzleMemory::get_nozzles_down().await;
-  if !nozzles.is_empty() {
-    warn!("!! Nozzles down {nozzles:#?} !!");
-  }
-
-  // if !nozzles.is_empty() {
-  for nz_id in 1..=8 {
-    // warn!("Moving {nz_id} up before moving");
-    move_to(&NozzleMoveTo::up(nz_id)).await?;
-  }
-
-  sleep(Duration::from_millis(50)).await;
-  // }
 
   Ok(())
 }

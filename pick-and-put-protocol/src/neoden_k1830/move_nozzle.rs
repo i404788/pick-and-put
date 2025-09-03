@@ -58,9 +58,9 @@ pub struct NozzleStatusResp {
     unknown5: u16,
     unknown4: u32,
 
-    target_pos: [i16; 8],
+    pub target_pos: [i16; 8],
     actual_rotation: [i16; 8], // Maybe
-    actual_pos: [i16; 8],
+    pub actual_pos: [i16; 8],
     unknown3: [i16; 10],
 }
 
@@ -82,7 +82,6 @@ pub struct NozzleMan {
     socket: SeqUdp,
 }
 
-// FIXME: remove unwraps
 impl NozzleMan {
     pub async fn new() -> Self {
         let socket = tokio::net::UdpSocket::bind(("0.0.0.0", NeodenNozzleCommand::port()))
@@ -108,6 +107,7 @@ impl NozzleMan {
             .socket
             .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::Status)
             .await?;
+
         Ok(resp)
     }
 
@@ -126,7 +126,7 @@ impl NozzleMan {
         Ok(())
     }
 
-    /// Actuall goes to Z=20.
+    /// Move all nozzles to Z=20.
     pub async fn zero_nozzles(&self) -> Result<NozzleStatusResp, PnpCommunicationError> {
         let resp = self
             .socket
@@ -140,18 +140,21 @@ impl NozzleMan {
         &self,
         nozzle_id: u8,
         mm: f32,
+        speed: Option<u8>,
+        accel: Option<u8>,
     ) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        assert!((1..=8).contains(&nozzle_id), "Nozzle id range 1..=8");
         assert!(mm <= 35. && mm > -8., "mm out of bounds");
         let deg = (mm * 100.).round() as i64;
 
         let resp = self
             .socket
             .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::MoveNozzle {
-                nozzle_id: (nozzle_id + 1) as u64,
+                nozzle_id: nozzle_id as u64,
                 // Range [0-100]
-                speed: 50,
+                speed: speed.unwrap_or(50) as u64,
                 // Range [1-100]
-                acceleration: 4,
+                acceleration: accel.unwrap_or(4) as u64,
                 position: deg,
             })
             .await?;
@@ -163,17 +166,20 @@ impl NozzleMan {
         &self,
         nozzle_id: u8,
         degrees: f32,
+        speed: Option<u16>,
+        accel: Option<u16>,
     ) -> Result<NozzleStatusResp, PnpCommunicationError> {
-        // assert!(degrees < 270. && degrees > -270., "degrees out of range");
+        assert!((1..=8).contains(&nozzle_id), "Nozzle id range 1..=8");
+        assert!(degrees < 270. && degrees > -270., "degrees out of range");
 
         // NOTE: the returned value is 1000x rather than 100x
         let deg = (degrees * 100.).round() as i64;
         let resp = self
             .socket
             .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::MoveNozzle {
-                nozzle_id: (nozzle_id + 9) as u64,
-                speed: 500,
-                acceleration: 1500,
+                nozzle_id: (nozzle_id + 8) as u64,
+                speed: speed.unwrap_or(500) as u64,
+                acceleration: accel.unwrap_or(1500) as u64,
                 position: deg,
             })
             .await?;
@@ -186,6 +192,7 @@ impl NozzleMan {
         nozzle_id: u8,
         mode: AirMode,
     ) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        assert!((1..=8).contains(&nozzle_id), "Nozzle id range 1..=8");
         let resp = self
             .socket
             .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::AirControl {

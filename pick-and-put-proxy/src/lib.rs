@@ -21,7 +21,7 @@ pub(crate) mod conveyor;
 pub(crate) mod database;
 pub(crate) mod feeder;
 pub(crate) mod head;
-pub(crate) mod nozzle;
+pub mod nozzle;
 pub(crate) mod pickplace;
 pub(crate) mod position;
 

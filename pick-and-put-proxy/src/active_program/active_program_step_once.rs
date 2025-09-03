@@ -2,7 +2,7 @@ use image::Rgba;
 use imageproc::image::GrayImage;
 use pick_and_put_lib::computer_vision::find_fiducial;
 
-use crate::{PnpError, format_aplog, position::Position, px_to_mm};
+use crate::{PnpError, format_aplog, nozzle::get_nozzleman, position::Position, px_to_mm};
 
 use super::ActiveProgramNext;
 
@@ -19,7 +19,10 @@ pub async fn active_program_step_once() -> crate::Result<()> {
 
       crate::conveyor::conveyor_set_track_size(pcb_height + 0.5).await?;
 
-      crate::nozzle::reset().await?;
+      let nozzleman = get_nozzleman().await;
+      // TODO: check if zero also rotates to 0.
+      nozzleman.zero_nozzles().await?;
+
       crate::head::initialize(false).await?;
 
       active.next = ActiveProgramNext::ConveyerMove;

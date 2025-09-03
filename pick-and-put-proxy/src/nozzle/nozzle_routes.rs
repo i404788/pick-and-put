@@ -1,27 +1,44 @@
 use std::collections::BTreeMap;
 
+use protocol::neoden_k1830::move_nozzle::AirMode::Stop;
 use qubit::handler;
 
 use crate::{
   RouteCtx,
   database::{DatabaseEntryDb, NozzleDef},
   make_router,
+  nozzle::get_nozzleman,
 };
 
 #[handler(mutation)]
 async fn moveTo(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()> {
-  super::move_to_wait(&args).await?;
+  let nozzleman = get_nozzleman().await;
+
+  nozzleman
+    .move_nozzle(args.id, args.position as f32 / 100., args.speed, args.accel)
+    .await?;
+  nozzleman.wait_for_idle().await?;
+
   Ok(())
 }
 
 #[handler(mutation)]
 async fn initialize(_ctx: RouteCtx) -> crate::Result<()> {
-  super::initialize().await
+  let nozzleman = get_nozzleman().await;
+  for i in 0..8 {
+    nozzleman.set_air_control(i, Stop).await?;
+  }
+  nozzleman.zero_nozzles().await?;
+  Ok(())
 }
 
 #[handler(mutation)]
 async fn reset(_ctx: RouteCtx) -> crate::Result<()> {
-  super::reset().await
+  let nozzleman = get_nozzleman().await;
+  // TODO: check if zero also rotates to 0
+  nozzleman.zero_nozzles().await?;
+
+  Ok(())
 }
 
 #[handler(mutation)]
@@ -30,13 +47,20 @@ async fn action(
   nozzle_id: u8,
   do_action: super::NozzleAction,
 ) -> crate::Result<()> {
-  super::action(nozzle_id, &do_action).await?;
+  let nozzleman = get_nozzleman().await;
+  nozzleman
+    .set_air_control(nozzle_id, do_action.into())
+    .await?;
+
   Ok(())
 }
 
 #[handler(query)]
 async fn rotate(_ctx: RouteCtx, args: super::NozzleRotate) -> crate::Result<()> {
-  super::rotate(&args).await?;
+  let nozzleman = get_nozzleman().await;
+  nozzleman
+    .rotate_nozzle(args.id, args.degrees, args.speed, args.acceleration)
+    .await?;
 
   Ok(())
 }

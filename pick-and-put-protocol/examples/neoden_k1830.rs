@@ -221,7 +221,7 @@ async fn main() {
                 .set_air_control(index, AirMode::Suck)
                 .await
                 .unwrap();
-            tokio::time::sleep(Duration::from_millis(300)).await;
+            tokio::time::sleep(Duration::from_millis(500)).await;
             nozzleman
                 .set_air_control(index, AirMode::Stop)
                 .await
@@ -229,33 +229,40 @@ async fn main() {
 
             // println!("rotating");
             // TODO: rotational consistency calibration/validation using this
-            nozzleman.rotate_nozzle(index, -180.).await.unwrap();
+            nozzleman
+                .rotate_nozzle(index, -180., None, None)
+                .await
+                .unwrap();
             nozzleman.wait_for_idle().await.unwrap();
             // tokio::time::sleep(Duration::from_millis(500)).await;
-            nozzleman.rotate_nozzle(index, 180.).await.unwrap();
+            nozzleman
+                .rotate_nozzle(index, 180., None, None)
+                .await
+                .unwrap();
             // nozzleman.rotate_nozzle(2, 10.).await;
             nozzleman.wait_for_idle().await.unwrap();
 
             // println!("moving");
-            nozzleman.move_nozzle(index, 35.).await.unwrap();
+            nozzleman.move_nozzle(index, 35., None, None).await.unwrap();
             nozzleman.wait_for_idle().await.unwrap();
             // tokio::time::sleep(Duration::from_millis(500)).await;
-            nozzleman.move_nozzle(index, 20.).await.unwrap();
+            nozzleman.move_nozzle(index, 20., None, None).await.unwrap();
         } else {
-            for i in 0..8 {
-                nozzleman.rotate_nozzle(i, -180.).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            for i in 1..=8 {
+                nozzleman.rotate_nozzle(i, -180., None, None).await.unwrap();
             }
             nozzleman.wait_for_idle().await.unwrap();
-            for i in 0..8 {
-                nozzleman.rotate_nozzle(i, 180.).await.unwrap();
+            for i in 1..=8 {
+                nozzleman.rotate_nozzle(i, 180., None, None).await.unwrap();
             }
             nozzleman.wait_for_idle().await.unwrap();
-            for i in 0..8 {
-                nozzleman.move_nozzle(i, 35.).await.unwrap();
+            for i in 1..=8 {
+                nozzleman.move_nozzle(i, 35., None, None).await.unwrap();
             }
             nozzleman.wait_for_idle().await.unwrap();
-            for i in 0..8 {
-                nozzleman.move_nozzle(i, 20.).await.unwrap();
+            for i in 1..=8 {
+                nozzleman.move_nozzle(i, 20., None, None).await.unwrap();
             }
         }
     }

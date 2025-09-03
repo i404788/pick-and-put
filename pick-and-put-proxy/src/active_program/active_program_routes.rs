@@ -9,7 +9,8 @@ use crate::{
   },
   camera,
   database::ImageEntry,
-  head, make_router, nozzle,
+  head, make_router,
+  nozzle::get_nozzleman,
   position::Position,
 };
 
@@ -162,12 +163,10 @@ async fn pcb_xy_point(_ctx: RouteCtx, x: f32, y: f32, nozzle_id: u8) -> crate::R
   })
   .await?;
 
-  nozzle::move_to_wait(&nozzle::NozzleMoveTo {
-    id: nozzle_id,
-    position: 150,
-    speed: Some(50),
-  })
-  .await?;
+  get_nozzleman()
+    .await
+    .move_nozzle(nozzle_id, 1.5, None, None)
+    .await?;
 
   Ok(())
 }

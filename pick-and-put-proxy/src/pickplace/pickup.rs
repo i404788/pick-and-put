@@ -2,11 +2,13 @@
 
 use std::time::Duration;
 
+use protocol::neoden_k1830::move_nozzle::AirMode::Suck;
 use tokio::time::sleep;
 
 use crate::{
   database::{self, DatabaseEntryDb, PickupParams},
-  feeder, head, nozzle,
+  feeder, head,
+  nozzle::{self, get_nozzleman},
   position::Position,
 };
 
@@ -105,18 +107,25 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
     sleep(Duration::from_millis(50)).await;
   }
 
-  nozzle::rotate(&nozzle::NozzleRotate::new(nzid, rotation)).await?;
+  let nozzleman = get_nozzleman().await;
+  nozzleman.rotate_nozzle(nzid, rotation, None, None).await?;
+  nozzleman.wait_for_idle().await?;
+
   head::move_and_wait(
     &head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid)).with_speed_prec(speed_prec),
   )
   .await?;
 
-  nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, z)).await?;
-  nozzle::action(nzid, &nozzle::NozzleAction::SuckStart).await?;
+  nozzleman
+    .move_nozzle(nzid, z as f32 / 100., None, None)
+    .await?;
+  nozzleman.wait_for_idle().await?;
+  nozzleman.set_air_control(nzid, Suck).await?;
   sleep(Duration::from_millis(50)).await;
 
-  nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;
-  nozzle::rotate(&nozzle::NozzleRotate::new(nzid, 0.0)).await?;
+  nozzleman.move_nozzle(nzid, 20., None, None).await?;
+  // FIXME: this rotation is unecessary in theory
+  nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
 
   if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
     feeder::feeder_action(feeder_id, feeder::FeederAction::Close).await?;

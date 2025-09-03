@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
 use nalgebra::Matrix3;
+use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_program::ActiveProgramNext;
 use crate::database::{CompDef, DatabaseEntryDb, ProgramDefComp};
-use crate::nozzle::NozzleRotate;
+use crate::nozzle::{NozzleRotate, get_nozzleman};
 use crate::*;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -39,6 +40,8 @@ impl ActiveProgramStep {
     active: &mut super::ActiveProgram,
     current_index: usize,
   ) -> crate::Result<Option<ActiveProgramNext>> {
+    let nozzleman = get_nozzleman().await;
+
     match self {
       ActiveProgramStep::PlaceDown {
         nozzle_id,
@@ -90,7 +93,14 @@ impl ActiveProgramStep {
         })
         .await?;
 
-        nozzle::rotate(&NozzleRotate::zero(*nozzle_id).with_speed_prec(active.speed_prec)).await?;
+        nozzleman
+          .rotate_nozzle(
+            *nozzle_id,
+            0.,
+            Some((active.speed_prec * 500.).round() as u16),
+            None,
+          )
+          .await;
 
         let comp_def = CompDef::db_get(comp_def_id)?;
         if comp_def.feeder_params.is_none()
@@ -152,10 +162,14 @@ impl ActiveProgramStep {
 
           if let Some(scan) = result {
             let rotation = program_comp.angle.unwrap_or(0.0) - scan.offset_angle;
-            nozzle::rotate(
-              &NozzleRotate::new(*nozzle_id, rotation).with_speed_prec(active.speed_prec),
-            )
-            .await?;
+            nozzleman
+              .rotate_nozzle(
+                *nozzle_id,
+                rotation,
+                Some((active.speed_prec * 500.).round() as u16),
+                None,
+              )
+              .await;
 
             active.matrix_nozzles.insert(*nozzle_id, scan);
           } else {
@@ -244,7 +258,9 @@ async fn scan_single_nozzle(
     })
     .publish();
 
-      nozzle::action(nozzle_id, &nozzle::NozzleAction::Blow).await?;
+      let nozzleman = get_nozzleman().await;
+      nozzleman.set_air_control(nozzle_id, Blow).await?;
+
       // pickplace::placedown(&pickplace::PlaceDown {
       //   nozzle_id,
       //   to: pickplace::PlacedownTo::Waste,

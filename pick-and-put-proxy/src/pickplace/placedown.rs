@@ -1,8 +1,9 @@
 use std::time::Duration;
 
+use protocol::neoden_k1830::move_nozzle::AirMode::{Blow, Stop};
 use tokio::time::sleep;
 
-use crate::{head, nozzle, position::Position};
+use crate::{head, nozzle::get_nozzleman, position::Position};
 
 use super::NozzlePosition;
 
@@ -69,25 +70,33 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   )
   .await?;
 
+  let nozzleman = get_nozzleman().await;
   if matches!(args.to, PlacedownTo::Waste) {
-    nozzle::action(nzid, &nozzle::NozzleAction::Blow).await?;
+    nozzleman.set_air_control(nzid, Blow).await?;
   } else {
     if loc.rotation != 0.0 {
-      nozzle::rotate(&nozzle::NozzleRotate::new(nzid, loc.rotation).with_speed_prec(3.0)).await?;
-      sleep(Duration::from_millis((loc.rotation * 2.0).abs() as u64)).await;
+      // FIXME: this should probably be batched (all nozzles rotating at the same time)
+      nozzleman
+        .rotate_nozzle(nzid, loc.rotation, None, None)
+        .await?;
+
+      nozzleman.wait_for_idle().await?;
     }
 
-    nozzle::move_to_wait(&nozzle::NozzleMoveTo::to(nzid, loc.z)).await?;
-    sleep(Duration::from_millis(3000)).await;
+    nozzleman
+      .move_nozzle(nzid, loc.z as f32 / 100., None, None)
+      .await?;
+    nozzleman.wait_for_idle().await?;
 
-    nozzle::action(nzid, &nozzle::NozzleAction::Blow).await?;
-    sleep(Duration::from_millis(100)).await;
-    nozzle::move_to_wait(&nozzle::NozzleMoveTo::up(nzid)).await?;
+    // Release Item
+    nozzleman.set_air_control(nzid, Blow).await?;
+    nozzleman.wait_for_idle().await?;
+    sleep(Duration::from_millis(20)).await;
+    nozzleman.set_air_control(nzid, Stop).await?;
+    nozzleman.move_nozzle(nzid, 20., None, None).await?;
 
-    if loc.rotation != 0.0 {
-      nozzle::rotate(&nozzle::NozzleRotate::new(nzid, 0.0).with_speed_prec(3.0)).await?;
-      sleep(Duration::from_millis((loc.rotation * 2.0).abs() as u64)).await;
-    }
+    // Reset rotation for next cycle
+    nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
   }
 
   Ok(())
