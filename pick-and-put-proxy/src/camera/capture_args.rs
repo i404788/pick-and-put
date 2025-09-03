@@ -27,6 +27,22 @@ impl CaptureArgs {
     }
   }
 
+  pub fn no_flash() -> Self {
+    Self {
+      flash_inner: Some(false),
+      flash_middle: Some(false),
+      flash_outer: Some(false),
+      ..Default::default()
+    }
+  }
+
+  pub fn with_brightness(self, brightness: f32) -> Self {
+    Self {
+      brightness_prec: Some(brightness),
+      ..self
+    }
+  }
+
   pub fn brightness(&self) -> f32 {
     self.brightness_prec.unwrap_or(0.6)
   }

@@ -5,8 +5,7 @@ use imageproc::image::{
   imageops::{FilterType, resize},
   load_from_memory,
 };
-
-use crate::vision::CenteredPxPoint;
+use nalgebra::Point2;
 
 // The smaller the image the faster the find.
 static RESIZE: u32 = 3;
@@ -27,7 +26,7 @@ const VALUE_CUTOFF: f32 = 52342120.0;
 /// Find the fiducial zero in the image.
 /// Returns the center of the fiducial if found, otherwise None.
 ///
-pub fn find_fiducial_zero(image: GrayImage) -> crate::Result<Option<CenteredPxPoint>> {
+pub fn find_fiducial_zero(image: GrayImage) -> crate::Result<Option<Point2<f32>>> {
   use imageproc::template_matching::{MatchTemplateMethod, find_extremes};
   let resized = resize(
     &image,
@@ -50,11 +49,5 @@ pub fn find_fiducial_zero(image: GrayImage) -> crate::Result<Option<CenteredPxPo
   let x = (extremes.min_value_location.0) + TEMPLATE.width() / 2;
   let y = (extremes.min_value_location.1) + TEMPLATE.height() / 2;
 
-  Ok(Some(CenteredPxPoint::from_topleft(
-    (x * RESIZE) as f32,
-    (y * RESIZE) as f32,
-    image.width() as f32,
-    image.height() as f32,
-    crate::CameraSide::Left,
-  )))
+  Ok(Some(Point2::new(x as f32, y as f32) * RESIZE as f32))
 }

@@ -65,8 +65,8 @@ impl ActiveProgramStep {
         println!("original: {point:?}");
         let point = matrix_pcb.transform_point(&point);
         println!("+ matrix pcb   : {point:?}");
-        let rot_offset = rect_nozzle.rotation_matrix() * -rect_nozzle.vector2();
-        let point = point + rot_offset;
+        let rot_offset = rect_nozzle.rotation_matrix() * rect_nozzle.vector2();
+        let point = point - rot_offset;
         println!("+ matrix nozzle: {point:?}");
 
         // We rotate in the nozzle scan step. However, let's rotate back when we can.
@@ -273,7 +273,7 @@ async fn scan_single_nozzle(
 
   let center = rect.center();
   let scanned_x = px_to_mm(center.x - img_width / 2.0, CameraSide::Back);
-  let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
+  let scanned_y = -px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
   let scanned_angle = rect.rotation();
 
   format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x}, {scanned_y} {scanned_angle}°)")

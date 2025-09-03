@@ -70,8 +70,6 @@ pub fn find_fiducial(image: &ImageWasm) -> Option<Point<f32>> {
     );
   }
 
-  canvas.save("./fff.png").unwrap();
-
   tl_points.sort_by(|a, b| {
     let offset = size / 2.0;
     let dist_a = (a.x - offset).abs() + (a.y - offset).abs();

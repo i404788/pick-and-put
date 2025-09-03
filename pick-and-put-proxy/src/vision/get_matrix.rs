@@ -12,6 +12,9 @@ pub fn get_matrix(expected: &[Vector2<f32>], received: &[Vector2<f32>]) -> Matri
   // Dataset A is the actual values
   let dataset_a = Matrix2xX::from_columns(received);
 
+  dbg!(&dataset_a);
+  dbg!(&dataset_b);
+
   // ## Finding the centroids
   let centeroid_a = dataset_a.column_mean();
   let centeroid_b = dataset_b.column_mean();

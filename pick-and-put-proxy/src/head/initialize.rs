@@ -8,7 +8,7 @@ use crate::{
   PacketBuilder,
   camera::{CameraSide, CaptureArgs, capture},
   head::HeadMoveTo,
-  seq,
+  px_to_mm, seq,
   udp::get_udp_socket,
   vision::find_fiducial_zero,
 };
@@ -42,28 +42,23 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
   loop {
     debug!("Moving to {expected_x}; {expected_y}");
     super::move_and_wait(&HeadMoveTo::new_center(expected_x, expected_y)).await?;
-
-    debug!("Capturing at {expected_x}; {expected_y}");
     let image = capture(CameraSide::Left, &CaptureArgs::flash()).await?;
-
-    debug!("Finding at {expected_x}; {expected_y}");
     let resp = find_fiducial_zero(image.clone())?;
 
     if let Some(resp) = &resp {
-      if resp.x_mm().abs() < 0.05 && resp.y_mm().abs() < 0.05 {
+      let center_x = -px_to_mm(resp.x - image.width() as f32 / 2.0, CameraSide::Left);
+      let center_y = px_to_mm(resp.y - image.height() as f32 / 2.0, CameraSide::Left);
+
+      if center_x.abs() < 0.05 && center_y.abs() < 0.05 {
         info!("Found fiducial at {expected_x}; {expected_y}");
-        info!("  with accuracy {}; {}", resp.x_mm(), resp.y_mm());
+        info!("  with accuracy {center_x}; {center_y}");
 
         break;
       } else {
-        info!(
-          "Found fiducial at {expected_x} + {}; {expected_y} + {}",
-          resp.x_mm(),
-          resp.y_mm()
-        );
+        info!("Found fiducial at {expected_x} + {center_x}; {expected_y} + {center_y}",);
 
-        expected_x += resp.x_mm();
-        expected_y += resp.y_mm();
+        expected_x -= center_x;
+        expected_y -= center_y;
       }
     } else {
       info!("No fiducial found. Moving 2mm to the right and down");
