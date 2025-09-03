@@ -182,6 +182,7 @@ async fn main() {
             .get_one::<String>("index")
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or(0);
+
         let mut camera = CameraMan::new(Camera::from_index(index)).await;
 
         // Capture/encode test
@@ -189,6 +190,7 @@ async fn main() {
         let file = std::fs::File::create(path).unwrap();
         let w = BufWriter::new(file);
 
+        camera.toggle_ready().await;
         let frame = camera.capture(0.6, true, true, true).await.unwrap();
         let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
         let mut writer = encoder.write_header().unwrap();

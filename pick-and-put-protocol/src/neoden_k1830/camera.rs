@@ -110,15 +110,30 @@ impl Camera {
     }
 
     pub fn max_size(&self) -> usize {
-        if (*self) as u8 >= 2 { 960 } else { 480 }
+        match self {
+            Camera::Left | Camera::Right => 480,
+            Camera::Front | Camera::Back => 960,
+        }
     }
 
     pub fn cmd_port(&self) -> u16 {
-        NeodenCameraCommand::port() + (*self as u16)
+        NeodenCameraCommand::port()
+            + match self {
+                Self::Left => 0,
+                Self::Right => 1,
+                Self::Front => 2,
+                Self::Back => 3,
+            }
     }
 
     pub fn data_port(&self) -> u16 {
-        NeodenCameraCommand::port() + (*self as u16) + 100
+        NeodenCameraCommand::port()
+            + match self {
+                Self::Left => 100,
+                Self::Right => 101,
+                Self::Front => 102,
+                Self::Back => 103,
+            }
     }
 
     pub fn ip_addr(&self) -> Ipv4Addr {
@@ -126,7 +141,10 @@ impl Camera {
     }
 
     pub fn brightness_factor(&self) -> f32 {
-        if (*self as u8) >= 2 { 850. } else { 15. }
+        match self {
+            Camera::Left | Camera::Right => 850.,
+            Camera::Front | Camera::Back => 15.,
+        }
     }
 }
 
@@ -154,7 +172,7 @@ impl CameraMan {
             .await
             .unwrap();
         data_socket
-            .connect((camera.ip_addr(), camera.data_port()))
+            .connect((camera.ip_addr(), camera.cmd_port()))
             .await
             .unwrap();
 
@@ -482,7 +500,6 @@ impl CameraMan {
             CameraResp::FrameLine { .. } => unreachable!(),
         }
         // println!("pollresp: {pollresp:02X?}");
-        // Camera module will now keep sending status polls (indefinitely?)
 
         let mut data_buf = [0u8; 1440];
         loop {
