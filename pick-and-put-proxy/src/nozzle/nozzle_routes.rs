@@ -23,20 +23,9 @@ async fn moveTo(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()> 
 }
 
 #[handler(mutation)]
-async fn initialize(_ctx: RouteCtx) -> crate::Result<()> {
-  let nozzleman = get_nozzleman().await;
-  for i in 0..8 {
-    nozzleman.set_air_control(i, Stop).await?;
-  }
-  nozzleman.zero_nozzles().await?;
-  Ok(())
-}
-
-#[handler(mutation)]
 async fn reset(_ctx: RouteCtx) -> crate::Result<()> {
   let nozzleman = get_nozzleman().await;
-  // TODO: check if zero also rotates to 0
-  nozzleman.zero_nozzles().await?;
+  nozzleman.reset().await?;
 
   Ok(())
 }
@@ -100,7 +89,6 @@ async fn clearAttached(_ctx: RouteCtx, id: u8) -> crate::Result<()> {
 }
 
 make_router!(
-  initialize,
   reset,
   action,
   rotate,

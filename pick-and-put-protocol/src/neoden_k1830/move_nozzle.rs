@@ -126,7 +126,21 @@ impl NozzleMan {
         Ok(())
     }
 
-    /// Move all nozzles to Z=20.
+    pub async fn reset(&self) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        let resp = self
+            .socket
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::ZeroAll)
+            .await?;
+
+        for i in 0..8 {
+            self.set_air_control(i, AirMode::Stop).await?;
+            self.rotate_nozzle(i, 0., None, None).await?;
+        }
+
+        Ok(resp)
+    }
+
+    /// Move all nozzles to Z=20., but does not rotate
     pub async fn zero_nozzles(&self) -> Result<NozzleStatusResp, PnpCommunicationError> {
         let resp = self
             .socket

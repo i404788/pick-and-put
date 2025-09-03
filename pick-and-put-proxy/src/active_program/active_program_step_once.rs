@@ -20,8 +20,7 @@ pub async fn active_program_step_once() -> crate::Result<()> {
       crate::conveyor::conveyor_set_track_size(pcb_height + 0.5).await?;
 
       let nozzleman = get_nozzleman().await;
-      // TODO: check if zero also rotates to 0.
-      nozzleman.zero_nozzles().await?;
+      nozzleman.reset().await?;
 
       crate::head::initialize(false).await?;
 

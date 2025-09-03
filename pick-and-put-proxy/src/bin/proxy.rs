@@ -34,7 +34,7 @@ async fn main() {
 
   info!("Initializing nozzles");
   let nozzleman = pick_and_put_proxy::nozzle::get_nozzleman().await;
-  nozzleman.zero_nozzles().await.unwrap();
+  nozzleman.reset().await.unwrap();
 
   info!("Initializing head");
   let force = args().any(|a| a.contains("--init"));

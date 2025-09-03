@@ -97,7 +97,6 @@ pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
 
   head_memory::set_memory(x, y);
   let nozzleman = get_nozzleman().await;
-  // TODO: check if zero also rotates to 0
   nozzleman.zero_nozzles().await?;
 
   let cmd = get_move_cmd(seq(), x, y, speed, acceleration);
