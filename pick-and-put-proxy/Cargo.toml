@@ -10,6 +10,7 @@ log = "0.4.27"
 env_logger = "0.11.8"
 
 pick-and-put-lib = { path = "../pick-and-put-lib" }
+protocol = { path = "../pick-and-put-protocol", package = "pnp-protocol" }
 ciborium = {  workspace = true }
 
 imageproc = { workspace = true }

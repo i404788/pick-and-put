@@ -14,23 +14,6 @@ pub struct CapturedImage {
   pub side: CameraSide,
 }
 
-/// Flip the image so that it aligns with xy being topleft
-fn side_aware_flip(side: CameraSide, image: &mut image::GrayImage) {
-  match side {
-    CameraSide::Left | CameraSide::Right => {
-      // image::imageops::flip_horizontal_in_place(image);
-    }
-    CameraSide::Back => {
-      image::imageops::flip_horizontal_in_place(image);
-      image::imageops::flip_vertical_in_place(image);
-    }
-    CameraSide::Front => {
-      image::imageops::flip_horizontal_in_place(image);
-      image::imageops::flip_vertical_in_place(image);
-    }
-  }
-}
-
 impl TryFrom<CapturedImage> for GrayImage {
   type Error = crate::PnpError;
 
@@ -45,7 +28,7 @@ impl TryFrom<CapturedImage> for GrayImage {
       crate::PnpError::ImageConversion("Could not deserialize image".to_string()),
     )?;
 
-    side_aware_flip(value.side, &mut gray_image);
+    super::side_aware_flip(value.side, &mut gray_image);
     Ok(gray_image)
   }
 }

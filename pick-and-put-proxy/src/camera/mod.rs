@@ -3,9 +3,11 @@ mod capture_args;
 mod capture_nozzles;
 mod captured_image;
 mod px_conversion;
+mod side_aware_flip;
 
 pub use camera_routes::router;
 use futures::executor::block_on;
+pub use side_aware_flip::side_aware_flip;
 
 use std::{
   io::{Read, Write},
@@ -101,13 +103,19 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
     tries += 1;
 
     udp_cmd.drain();
+    let camera = protocol::neoden_k1830::camera::CameraMan::new(camera).await;
+    // camera.
 
     let udp_addr_2 = udp_addr.clone();
-    let resp = spawn_blocking(move || {
-      block_on(__capture(side, &args, udp_cmd, port_cmd + 100, &udp_addr_2))
-    })
-    .await
-    .unwrap();
+
+    pnp_protocol
+
+    
+    // let resp = spawn_blocking(move || {
+    //   block_on(__capture(side, &args, udp_cmd, port_cmd + 100, &udp_addr_2))
+    // })
+    // .await
+    // .unwrap();
 
     udp_cmd.drain();
     match resp {

@@ -9,6 +9,10 @@
       "path": "./pick-and-put-lib"
     },
     {
+      "name": "Protocol",
+      "path": "pick-and-put-protocol"
+    },
+    {
       "name": "Proxy",
       "path": "./pick-and-put-proxy"
     },
