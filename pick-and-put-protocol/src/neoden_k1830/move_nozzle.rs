@@ -1,0 +1,200 @@
+use std::{net::Ipv4Addr, time::Duration};
+
+use crate::PnpCommunicationError;
+
+use super::{NeodenCommand, SeqUdp};
+use deku::prelude::*;
+use tokio::time::sleep;
+
+impl NeodenCommand for NeodenNozzleCommand {
+    fn port() -> u16 {
+        8031
+    }
+}
+
+#[derive(Debug, PartialEq, DekuRead, DekuWrite)]
+#[deku(id_type = "u8")]
+#[repr(u8)]
+pub enum AirMode {
+    Suck = 0xff,
+    Stop = 0x00,
+    Blow = 0x01,
+}
+
+#[derive(Debug, PartialEq, DekuRead, DekuWrite)]
+#[deku(id_type = "u8")]
+pub enum NeodenNozzleCommand {
+    #[deku(id = 0x01)]
+    Status,
+
+    #[deku(id = 0x03)]
+    AirControl {
+        nozzle_id: u8,
+        set_mode: AirMode,
+        unknown: u8, // 0x05
+    },
+
+    #[deku(id = 0x04)]
+    ZeroAll,
+
+    #[deku(id = 0x06)]
+    MoveNozzle {
+        nozzle_id: u64, // 0-8 for Z, 8-16 for C
+        speed: u64,
+        acceleration: u64,
+        #[deku(magic = b"\x00")]
+        position: i64, // (Degrees or mm)*100
+    },
+}
+
+#[derive(Debug, PartialEq, DekuRead, DekuWrite)]
+pub struct NozzleStatusResp {
+    #[deku(magic = b"\x00\x00")]
+    unknown: u32,
+    #[deku(bits = 8)]
+    nozzle_moving: u8, // Bitvec for each nozzle
+    #[deku(bits = 8)]
+    nozzle_rotating: u8,
+    unknown5: u16,
+    unknown4: u32,
+
+    target_pos: [i16; 8],
+    actual_rotation: [i16; 8], // Maybe
+    actual_pos: [i16; 8],
+    unknown3: [i16; 10],
+}
+
+impl NozzleStatusResp {
+    pub fn is_nozzle_rotation(&self, index: u8) -> bool {
+        (self.nozzle_rotating >> index) & 0x1 == 0x1
+    }
+
+    pub fn is_nozzle_moving(&self, index: u8) -> bool {
+        (self.nozzle_moving >> index) & 0x1 == 0x1
+    }
+
+    pub fn is_idle(&self) -> bool {
+        self.nozzle_rotating == 0 && self.nozzle_moving == 0
+    }
+}
+
+pub struct NozzleMan {
+    socket: SeqUdp,
+}
+
+// FIXME: remove unwraps
+impl NozzleMan {
+    pub async fn new() -> Self {
+        let socket = tokio::net::UdpSocket::bind(("0.0.0.0", NeodenNozzleCommand::port()))
+            .await
+            .unwrap();
+
+        let ip = Ipv4Addr::new(192, 168, 1, 31);
+        socket
+            .connect((ip, NeodenNozzleCommand::port()))
+            .await
+            .unwrap();
+
+        let client = SeqUdp {
+            socket,
+            seq: 0.into(),
+        };
+
+        Self { socket: client }
+    }
+
+    pub async fn status(&self) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        let resp = self
+            .socket
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::Status)
+            .await?;
+        Ok(resp)
+    }
+
+    pub async fn wait_for_idle(&self) -> Result<(), PnpCommunicationError> {
+        loop {
+            sleep(Duration::from_millis(20)).await;
+            let resp = self
+                .socket
+                .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::Status)
+                .await?;
+
+            if resp.is_idle() {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Actuall goes to Z=20.
+    pub async fn zero_nozzles(&self) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        let resp = self
+            .socket
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::ZeroAll)
+            .await?;
+
+        Ok(resp)
+    }
+
+    pub async fn move_nozzle(
+        &self,
+        nozzle_id: u8,
+        mm: f32,
+    ) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        assert!(mm <= 35. && mm > -8., "mm out of bounds");
+        let deg = (mm * 100.).round() as i64;
+
+        let resp = self
+            .socket
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::MoveNozzle {
+                nozzle_id: (nozzle_id + 1) as u64,
+                // Range [0-100]
+                speed: 50,
+                // Range [1-100]
+                acceleration: 4,
+                position: deg,
+            })
+            .await?;
+
+        Ok(resp)
+    }
+
+    pub async fn rotate_nozzle(
+        &self,
+        nozzle_id: u8,
+        degrees: f32,
+    ) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        // assert!(degrees < 270. && degrees > -270., "degrees out of range");
+
+        // NOTE: the returned value is 1000x rather than 100x
+        let deg = (degrees * 100.).round() as i64;
+        let resp = self
+            .socket
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::MoveNozzle {
+                nozzle_id: (nozzle_id + 9) as u64,
+                speed: 500,
+                acceleration: 1500,
+                position: deg,
+            })
+            .await?;
+
+        Ok(resp)
+    }
+
+    pub async fn set_air_control(
+        &self,
+        nozzle_id: u8,
+        mode: AirMode,
+    ) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        let resp = self
+            .socket
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::AirControl {
+                nozzle_id,
+                set_mode: mode,
+                unknown: 0x05,
+            })
+            .await?;
+
+        Ok(resp)
+    }
+}
