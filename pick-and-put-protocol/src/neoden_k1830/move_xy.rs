@@ -1,8 +1,6 @@
-use std::{
-    f32::consts::{PI, TAU},
-    net::Ipv4Addr,
-    time::Duration,
-};
+use std::{f32::consts::TAU, net::Ipv4Addr, time::Duration};
+
+use crate::PnpCommunicationError;
 
 use super::{NeodenCommand, SeqUdp};
 use deku::prelude::*;
@@ -25,7 +23,7 @@ impl Waypoint {
     pub fn new(x: f32, y: f32) -> Self {
         Waypoint {
             position: (x, y),
-            speed: (200., 200.),
+            speed: (300., 300.),
             acceleration: (1000., 1000.),
         }
     }
@@ -58,7 +56,8 @@ pub enum NeodenMoveCommand {
     // Unsure how it's used exactly
     #[deku(id = 0x06)]
     SetCameraTriggersXAxis {
-        #[deku(magic = b"\x00\x00\x00")]
+        unknown: [u8; 3],
+        // #[deku(magic = b"\x00\x00\x00")]
         x_pos: [f32; 8],
     },
 
@@ -128,7 +127,7 @@ pub struct MoveMan {
 }
 
 impl MoveMan {
-    pub async fn new() -> Self {
+    pub async fn new() -> Result<Self, PnpCommunicationError> {
         let socket = tokio::net::UdpSocket::bind(("0.0.0.0", NeodenMoveCommand::port()))
             .await
             .unwrap();
@@ -144,96 +143,64 @@ impl MoveMan {
             seq: 0.into(),
         };
 
-        let resp = client.raw_cmd(NeodenMoveCommand::UnknownInitMaybe).await;
-        let resp = NeodenMoveResp::from_bytes((&resp, 0)).unwrap().1;
+        let resp = client
+            .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::UnknownInitMaybe)
+            .await?;
         println!("init2: {resp:?}");
 
         let resp = client
-            .raw_cmd(NeodenMoveCommand::SetStatusIndicators {
+            .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::SetStatusIndicators {
                 red: true,
                 green: false,
                 yellow: false,
                 buzzer: false,
             })
-            .await;
-        let resp = NeodenMoveResp::from_bytes((&resp, 0)).unwrap().1;
+            .await?;
         println!("init: {resp:?}");
 
-        Self { socket: client }
+        Ok(Self { socket: client })
     }
 
-    pub async fn status(&self) -> NeodenMoveResp {
-        let resp = self.socket.raw_cmd(NeodenMoveCommand::Status).await;
-        let resp = NeodenMoveResp::from_bytes((&resp, 0)).unwrap().1;
-        resp
+    pub async fn status(&self) -> Result<NeodenMoveResp, PnpCommunicationError> {
+        let resp = self
+            .socket
+            .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::Status)
+            .await?;
+
+        Ok(resp)
     }
 
-    pub async fn wait_for_idle(&self) {
+    pub async fn wait_for_idle(&self) -> Result<(), PnpCommunicationError> {
         loop {
             sleep(Duration::from_millis(25)).await;
             let status = self.status().await;
             println!("{status:02X?}");
 
-            match self.status().await {
+            match self.status().await? {
                 NeodenMoveResp::HeadPosition {
-                    unknown_flags,
                     busy,
-                    initialized,
                     x_axis_flags,
                     y_axis_flags,
-                    unknown,
-                    target_x,
-                    current_x,
-                    unknown2,
-                    target_y,
-                    current_y,
-                    unknown3,
+                    ..
                 } => {
                     if !busy
-                        && x_axis_flags.idle
-                        // && !x_axis_flags.moving
-                        && y_axis_flags.idle
-                    // && !y_axis_flags.moving
+                        // && x_axis_flags.idle
+                        && !x_axis_flags.moving
+                        // && y_axis_flags.idle
+                    && !y_axis_flags.moving
                     {
                         break;
                     }
                 }
-                NeodenMoveResp::Uninitialized { data } => break,
+                NeodenMoveResp::Uninitialized { .. } => break,
             }
         }
+
+        Ok(())
     }
 
-    async fn wait_for_ready(&self) {
-        loop {
-            sleep(Duration::from_millis(25)).await;
-            let status = self.status().await;
-            println!("{status:02X?}");
-
-            match self.status().await {
-                NeodenMoveResp::HeadPosition {
-                    unknown_flags,
-                    busy,
-                    initialized,
-                    x_axis_flags,
-                    y_axis_flags,
-                    unknown,
-                    target_x,
-                    current_x,
-                    unknown2,
-                    target_y,
-                    current_y,
-                    unknown3,
-                } => {
-                    if !busy {
-                        break;
-                    }
-                }
-                NeodenMoveResp::Uninitialized { data } => break,
-            }
-        }
-    }
-
-    pub async fn move_circle(&self) -> NeodenMoveResp {
+    #[doc(hidden)]
+    pub async fn move_circle(&self) -> Result<NeodenMoveResp, PnpCommunicationError> {
         for i in 0..20 {
             let angle = (TAU / 20.) * i as f32;
             let x = angle.cos() * 150. + 200.;
@@ -244,7 +211,7 @@ impl MoveMan {
 
             let resp = self
                 .socket
-                .raw_cmd(NeodenMoveCommand::MoveXYLocal {
+                .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::MoveXYLocal {
                     x_axis_enabled: true,
                     y_axis_enabled: true,
                     unknown: 0x0,
@@ -254,22 +221,25 @@ impl MoveMan {
                         acceleration: (500., 500.),
                     },
                 })
-                .await;
-            let resp = NeodenMoveResp::from_bytes((&resp, 0)).unwrap().1;
+                .await?;
+
             println!("{resp:02X?}");
-            self.wait_for_idle().await;
+            self.wait_for_idle().await?;
         }
         // resp
 
         // self.wait_for_ready().await;
-        let resp = self.socket.raw_cmd(NeodenMoveCommand::Status).await;
-        let resp = NeodenMoveResp::from_bytes((&resp, 0)).unwrap().1;
-        resp
+        let resp = self
+            .socket
+            .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::Status)
+            .await?;
+
+        Ok(resp)
         // println!("\tunknown: {resp:02X?}");
 
         // let resp = self
         //     .socket
-        //     .raw_cmd(NeodenMoveCommand::MoveXY {
+        //     .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::MoveXY {
         //         x_axis_enabled: true,
         //         y_axis_enabled: true,
         //         unknown: 0x1,
@@ -284,34 +254,46 @@ impl MoveMan {
         // resp
     }
 
-    pub async fn set_trigger_x(&self, x_pos: [f32; 8]) -> NeodenMoveResp {
+    pub async fn set_trigger_x(
+        &self,
+        x_pos: [f32; 8],
+    ) -> Result<NeodenMoveResp, PnpCommunicationError> {
         let resp = self
             .socket
-            .raw_cmd(NeodenMoveCommand::SetCameraTriggersXAxis { x_pos })
-            .await;
+            .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::SetCameraTriggersXAxis {
+                // b1XX causes no trigger
+                // b01X causes regular trigger
+                // b001 causes regular trigger
+                unknown: [0, 0, 0],
+                x_pos,
+            })
+            .await?;
 
-        let resp = NeodenMoveResp::from_bytes((&resp, 0)).unwrap().1;
-        resp
+        Ok(resp)
     }
 
-    pub async fn move_xy(&self, waypoint: Waypoint) -> NeodenMoveResp {
+    pub async fn move_xy(
+        &self,
+        waypoint: Waypoint,
+    ) -> Result<NeodenMoveResp, PnpCommunicationError> {
         let resp = self
             .socket
-            .raw_cmd(NeodenMoveCommand::MoveXYLocal {
+            .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::MoveXYLocal {
                 x_axis_enabled: true,
                 y_axis_enabled: true,
                 unknown: 0,
                 waypoint,
             })
-            .await;
-        let resp = NeodenMoveResp::from_bytes((&resp, 0)).unwrap().1;
-        resp
+            .await?;
+        Ok(resp)
     }
 
-    pub async fn home(&self) -> NeodenMoveResp {
-        let resp = self.socket.raw_cmd(NeodenMoveCommand::Home).await;
-        let resp = NeodenMoveResp::from_bytes((&resp, 0)).unwrap().1;
-        resp
+    pub async fn home(&self) -> Result<NeodenMoveResp, PnpCommunicationError> {
+        let resp = self
+            .socket
+            .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::Home)
+            .await?;
+        Ok(resp)
     }
 }
 

@@ -1,5 +1,7 @@
 use std::{net::Ipv4Addr, time::Duration};
 
+use crate::PnpCommunicationError;
+
 use super::{NeodenCommand, SeqUdp};
 use deku::prelude::*;
 use tokio::time::sleep;
@@ -101,38 +103,50 @@ impl NozzleMan {
         Self { socket: client }
     }
 
-    pub async fn status(&self) -> NozzleStatusResp {
-        let resp = self.socket.raw_cmd(NeodenNozzleCommand::Status).await;
-        let resp = NozzleStatusResp::from_bytes((&resp, 0)).unwrap().1;
-        resp
+    pub async fn status(&self) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        let resp = self
+            .socket
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::Status)
+            .await?;
+        Ok(resp)
     }
 
-    pub async fn wait_for_idle(&self) {
+    pub async fn wait_for_idle(&self) -> Result<(), PnpCommunicationError> {
         loop {
             sleep(Duration::from_millis(20)).await;
-            let resp = self.socket.raw_cmd(NeodenNozzleCommand::Status).await;
-            let resp = NozzleStatusResp::from_bytes((&resp, 0)).unwrap().1;
+            let resp = self
+                .socket
+                .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::Status)
+                .await?;
+
             if resp.is_idle() {
                 break;
             }
         }
+        Ok(())
     }
 
     /// Actuall goes to Z=20.
-    pub async fn zero_nozzles(&self) {
-        let resp = self.socket.raw_cmd(NeodenNozzleCommand::ZeroAll).await;
+    pub async fn zero_nozzles(&self) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        let resp = self
+            .socket
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::ZeroAll)
+            .await?;
 
-        let resp = NozzleStatusResp::from_bytes((&resp, 0)).unwrap().1;
-        println!("{resp:02X?}");
+        Ok(resp)
     }
 
-    pub async fn move_nozzle(&self, nozzle_id: u8, mm: f32) {
+    pub async fn move_nozzle(
+        &self,
+        nozzle_id: u8,
+        mm: f32,
+    ) -> Result<NozzleStatusResp, PnpCommunicationError> {
         assert!(mm <= 35. && mm > -8., "mm out of bounds");
         let deg = (mm * 100.).round() as i64;
 
         let resp = self
             .socket
-            .raw_cmd(NeodenNozzleCommand::MoveNozzle {
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::MoveNozzle {
                 nozzle_id: (nozzle_id + 1) as u64,
                 // Range [0-100]
                 speed: 50,
@@ -140,44 +154,47 @@ impl NozzleMan {
                 acceleration: 4,
                 position: deg,
             })
-            .await;
+            .await?;
 
-        let resp = NozzleStatusResp::from_bytes((&resp, 0)).unwrap().1;
-        println!("{resp:02X?}");
+        Ok(resp)
     }
 
-    pub async fn rotate_nozzle(&self, nozzle_id: u8, degrees: f32) {
+    pub async fn rotate_nozzle(
+        &self,
+        nozzle_id: u8,
+        degrees: f32,
+    ) -> Result<NozzleStatusResp, PnpCommunicationError> {
         // assert!(degrees < 270. && degrees > -270., "degrees out of range");
 
         // NOTE: the returned value is 1000x rather than 100x
         let deg = (degrees * 100.).round() as i64;
         let resp = self
             .socket
-            .raw_cmd(NeodenNozzleCommand::MoveNozzle {
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::MoveNozzle {
                 nozzle_id: (nozzle_id + 9) as u64,
                 speed: 500,
                 acceleration: 1500,
                 position: deg,
             })
-            .await;
+            .await?;
 
-        let resp = NozzleStatusResp::from_bytes((&resp, 0)).unwrap().1;
-        println!("{resp:02X?}");
+        Ok(resp)
     }
 
-    pub async fn set_air_control(&self, nozzle_id: u8, mode: AirMode) {
+    pub async fn set_air_control(
+        &self,
+        nozzle_id: u8,
+        mode: AirMode,
+    ) -> Result<NozzleStatusResp, PnpCommunicationError> {
         let resp = self
             .socket
-            .raw_cmd(NeodenNozzleCommand::AirControl {
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::AirControl {
                 nozzle_id,
                 set_mode: mode,
                 unknown: 0x05,
             })
-            .await;
+            .await?;
 
-        let resp = NozzleStatusResp::from_bytes((&resp, 0)).unwrap().1;
-        println!("{resp:02X?}");
-
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        Ok(resp)
     }
 }

@@ -1,9 +1,9 @@
-use conveyor::{ConveyorStatusResponse, NeodenConveyorCommand};
 use deku::prelude::*;
 use std::sync::atomic::AtomicU8;
 
 pub mod camera;
 pub mod conveyor;
+pub mod feeder;
 pub mod move_nozzle;
 pub mod move_xy;
 
@@ -12,9 +12,11 @@ struct SeqUdp {
     seq: AtomicU8,
 }
 
-// FIXME: no unwrap
 impl SeqUdp {
-    async fn conveyor_cmd(&self, cmd: NeodenConveyorCommand) -> ConveyorStatusResponse {
+    async fn deku_cmd<T: DekuReader<'static>>(
+        &self,
+        cmd: impl DekuReader<'static> + DekuWriter + NeodenCommand,
+    ) -> Result<T, DekuError> {
         let seq = self.seq.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let status_req = NeodenReq { seq, data: cmd };
 
@@ -22,17 +24,8 @@ impl SeqUdp {
         self.socket.send(&cmd).await.unwrap();
         let mut buf = [0u8; 1440];
         let len = self.socket.recv(&mut buf).await.unwrap();
-        let status = ConveyorStatusResponse::from_bytes((&buf[..len], 0)).unwrap();
-        status.1
-    }
-
-    async fn raw_cmd(&self, cmd: impl DekuReader<'static> + DekuWriter + NeodenCommand) -> Vec<u8> {
-        let seq = self.seq.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let status_req = NeodenReq { seq, data: cmd };
-        let cmd = status_req.to_bytes().unwrap();
-        self.socket.send(&cmd).await.unwrap();
-
-        self.recv().await
+        let mut reader = deku::reader::Reader::new(std::io::Cursor::new(&buf[..len]));
+        T::from_reader_with_ctx(&mut reader, ())
     }
 
     async fn send_seq(&self, data: &[u8]) {

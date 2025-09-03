@@ -1,5 +1,17 @@
 pub mod neoden_k1830;
 
+use thiserror::Error;
+
+#[derive(Error, Debug)]
+pub enum PnpCommunicationError {
+    #[error("Received unexpected packet format")]
+    InvalidPacket(#[from] deku::DekuError),
+    #[error("Machine state not as expected `{0}`")]
+    StateError(&'static str),
+    #[error("unknown data store error")]
+    Unknown,
+}
+
 // TODO: define abstract Pnp Machine
 pub trait PnpMachine {}
 

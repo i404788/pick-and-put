@@ -1,4 +1,4 @@
-use crate::neoden_k1830::SeqUdp;
+use crate::{PnpCommunicationError, neoden_k1830::SeqUdp};
 use deku::prelude::*;
 use std::{collections::BTreeSet, net::Ipv4Addr, time::Duration};
 
@@ -12,7 +12,9 @@ impl NeodenCommand for NeodenCameraCommand {
 
 #[derive(Debug, PartialEq, DekuRead, DekuWrite)]
 pub struct ReqLineCmd {
-    #[deku(magic = b"\x00", bits = 8)]
+    page: u8,
+
+    #[deku(bits = 8)]
     recv_all: bool,
 
     #[deku(magic = b"\x00")]
@@ -79,11 +81,53 @@ pub enum CameraResp {
 
     #[deku(id = 0x03)]
     FrameLine {
-        unknown: u8,
+        page: u8,
         line_nr: u16,
         #[deku(read_all)]
         line_data: Vec<u8>,
     },
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(u8)]
+pub enum Camera {
+    Left = 0,
+    Right = 1,
+    Front = 2,
+    Back = 3,
+}
+
+impl Camera {
+    pub fn from_index(index: usize) -> Self {
+        assert!(index < 4,);
+        match index {
+            0 => Camera::Left,
+            1 => Camera::Right,
+            2 => Camera::Front,
+            3 => Camera::Back,
+            4.. => panic!("Only 4 cameras are known"),
+        }
+    }
+
+    pub fn max_size(&self) -> usize {
+        if (*self) as u8 >= 2 { 960 } else { 480 }
+    }
+
+    pub fn cmd_port(&self) -> u16 {
+        NeodenCameraCommand::port() + (*self as u16)
+    }
+
+    pub fn data_port(&self) -> u16 {
+        NeodenCameraCommand::port() + (*self as u16) + 100
+    }
+
+    pub fn ip_addr(&self) -> Ipv4Addr {
+        Ipv4Addr::new(192, 168, 1, 40 + (*self as u8))
+    }
+
+    pub fn brightness_factor(&self) -> f32 {
+        if (*self as u8) >= 2 { 850. } else { 15. }
+    }
 }
 
 pub struct RawImage(pub Vec<u8>, pub usize);
@@ -91,29 +135,28 @@ pub struct RawImage(pub Vec<u8>, pub usize);
 pub struct CameraMan {
     socket: SeqUdp,
     data_socket: tokio::net::UdpSocket,
-    size: usize,
-    port: u16,
-    brightness_factor: f32,
+    camera: Camera,
 }
 
 impl CameraMan {
-    pub async fn new(idx: usize) -> Self {
-        assert!(idx < 4, "Only 4 cameras available");
+    pub async fn new(camera: Camera) -> Self {
+        // assert!(idx < 4, "Only 4 cameras available");
 
-        let port = NeodenCameraCommand::port() + idx as u16;
-        let size = if idx >= 2 { 960 } else { 480 };
-        let socket = tokio::net::UdpSocket::bind(("0.0.0.0", port))
+        let socket = tokio::net::UdpSocket::bind(("0.0.0.0", camera.cmd_port()))
+            .await
+            .unwrap();
+        socket
+            .connect((camera.ip_addr(), camera.cmd_port()))
             .await
             .unwrap();
 
-        let ip = Ipv4Addr::new(192, 168, 1, 40 + idx as u8);
-        socket.connect((ip, port)).await.unwrap();
-
-        let data_socket = tokio::net::UdpSocket::bind(("0.0.0.0", port + 100))
+        let data_socket = tokio::net::UdpSocket::bind(("0.0.0.0", camera.data_port()))
             .await
             .unwrap();
-
-        data_socket.connect((ip, port)).await.unwrap();
+        data_socket
+            .connect((camera.ip_addr(), camera.data_port()))
+            .await
+            .unwrap();
 
         let client = SeqUdp {
             socket,
@@ -123,98 +166,100 @@ impl CameraMan {
         CameraMan {
             socket: client,
             data_socket,
-            size,
-            port,
-            brightness_factor: if idx >= 2 { 850. } else { 15. },
+            camera,
         }
     }
 
-    pub fn size(&self) -> usize {
-        self.size
-    }
-
-    pub async fn status(&self) -> CameraResp {
-        let resp = self.socket.raw_cmd(NeodenCameraCommand::Status).await;
-        CameraResp::from_bytes((&resp, 0)).unwrap().1
-    }
-
-    pub async fn poll_resp(&self) -> CameraResp {
-        let packet = self.socket.recv().await;
-        CameraResp::from_bytes((&packet, 0)).unwrap().1
-    }
-
-    pub async fn unknown(&self) -> CameraResp {
-        let resp = self
+    pub async fn status(&self) -> Result<CameraResp, PnpCommunicationError> {
+        Ok(self
             .socket
-            .raw_cmd(NeodenCameraCommand::CancelCapture)
-            .await;
-        CameraResp::from_bytes((&resp, 0)).unwrap().1
+            .deku_cmd::<CameraResp>(NeodenCameraCommand::Status)
+            .await?)
     }
 
-    async fn resize_capture(&self, width: usize, height: usize) -> Result<(), &'static str> {
-        // Don't know what this does, could set up the trigger could clear the buffer
-        let cmd = NeodenCameraCommand::Capture {
-            // TODO: figure out this black magic, seems to do with immediate trigger
-            unknown3: [0x63, 0xA5, 0xBE],
-            width: width as u32,
-            height: height as u32,
-            brightness: (self.brightness_factor * 0.1) as u32,
-            _padding: 0u8,
-            outer: false,
-            middle: false,
-            inner: false,
-            immediate_trigger: 1u32,
-        };
-
-        let resp = self.socket.raw_cmd(cmd).await;
-        let pollresp = CameraResp::from_bytes((&resp, 0)).unwrap().1;
-        println!("pollresp: {pollresp:?}");
-        let needs_wait = match pollresp {
-            CameraResp::Status {
-                receiving,
-                capturing,
-                ready,
-                ..
-            } => {
-                if ready != 0 {
-                    return Err("Camera didn't start");
-                }
-                capturing == 0
-            }
-            CameraResp::FrameLine { .. } => unreachable!(),
-        };
-
-        if needs_wait {
-            let mut data_buf = [0u8; 1440];
-            loop {
-                let data_len = self.data_socket.recv(&mut data_buf).await.unwrap();
-                let pollresp = CameraResp::from_bytes((&data_buf[..data_len], 0))
-                    .unwrap()
-                    .1;
-
-                println!("pollresp: {pollresp:?}");
-                match pollresp {
-                    CameraResp::Status {
-                        receiving,
-                        capturing,
-                        ready,
-                        ..
-                    } => {
-                        if capturing == 1 {
-                            break;
-                        }
-                    }
-                    CameraResp::FrameLine {
-                        unknown,
-                        line_nr,
-                        line_data,
-                    } => {}
-                }
-            }
-        }
-
-        Ok(())
+    pub async fn poll_resp(&self) -> Result<CameraResp, PnpCommunicationError> {
+        let packet = self.socket.recv().await;
+        Ok(CameraResp::from_bytes((&packet, 0))?.1)
     }
+
+    pub async fn toggle_ready(&self) {
+        // Might not respond, depending on state
+        tokio::time::timeout(
+            Duration::from_millis(20),
+            self.socket
+                .deku_cmd::<CameraResp>(NeodenCameraCommand::CancelCapture),
+        )
+        .await
+        .ok();
+    }
+
+    // async fn resize_capture(
+    //     &self,
+    //     width: usize,
+    //     height: usize,
+    // ) -> Result<(), PnpCommunicationError> {
+    //     // Don't know what this does, could set up the trigger could clear the buffer
+    //     let cmd = NeodenCameraCommand::Capture {
+    //         // TODO: figure out this black magic, seems to do with immediate trigger
+    //         unknown3: [0x63, 0xA5, 0xBE],
+    //         width: width as u32,
+    //         height: height as u32,
+    //         brightness: (self.brightness_factor * 0.1) as u32,
+    //         _padding: 0u8,
+    //         outer: false,
+    //         middle: false,
+    //         inner: false,
+    //         immediate_trigger: 1u32,
+    //     };
+
+    //     let pollresp = self.socket.deku_cmd::<CameraResp>(cmd).await?;
+    //     println!("pollresp: {pollresp:?}");
+    //     let needs_wait = match pollresp {
+    //         CameraResp::Status {
+    //             receiving,
+    //             capturing,
+    //             ready,
+    //             ..
+    //         } => {
+    //             if ready != 0 {
+    //                 return Err(PnpCommunicationError::StateError("Camera didn't start"));
+    //             }
+    //             capturing == 0
+    //         }
+    //         CameraResp::FrameLine { .. } => unreachable!(),
+    //     };
+
+    //     if needs_wait {
+    //         let mut data_buf = [0u8; 1440];
+    //         loop {
+    //             let data_len = self.data_socket.recv(&mut data_buf).await.unwrap();
+    //             let pollresp = CameraResp::from_bytes((&data_buf[..data_len], 0))
+    //                 .unwrap()
+    //                 .1;
+
+    //             println!("pollresp: {pollresp:?}");
+    //             match pollresp {
+    //                 CameraResp::Status {
+    //                     receiving,
+    //                     capturing,
+    //                     ready,
+    //                     ..
+    //                 } => {
+    //                     if capturing == 1 {
+    //                         break;
+    //                     }
+    //                 }
+    //                 CameraResp::FrameLine {
+    //                     page,
+    //                     line_nr,
+    //                     line_data,
+    //                 } => {}
+    //             }
+    //         }
+    //     }
+
+    //     Ok(())
+    // }
 
     async fn fill_lines(&self, image_dst: &mut [u8], row_set: &mut BTreeSet<u16>, size: usize) {
         let mut data_buf = [0u8; 1440];
@@ -245,11 +290,11 @@ impl CameraMan {
                         }
                     }
                     CameraResp::FrameLine {
-                        unknown,
+                        page,
                         line_nr,
                         line_data,
                     } => {
-                        assert_eq!(unknown, 0x00); // For anomoly detection
+                        // assert_eq!(page, 0x00); // For anomoly detection
 
                         row_set.remove(&line_nr);
                         let line_nr = line_nr as usize;
@@ -264,12 +309,11 @@ impl CameraMan {
         }
     }
 
-    pub async fn test_magic(&mut self) -> Result<RawImage, &'static str> {
-        let size = 240;
-
-        assert!(size <= self.size(), "Size out of range, would crash camera");
-
-        self.resize_capture(size, size).await?;
+    pub async fn fetch_image(
+        &self,
+        page: u8,
+        size: usize,
+    ) -> Result<RawImage, PnpCommunicationError> {
         let mut rows_expected = BTreeSet::<u16>::new();
         for row in 0..size {
             rows_expected.insert(row as u16);
@@ -278,14 +322,14 @@ impl CameraMan {
         let mut image = Vec::<u8>::with_capacity(size * size);
         image.resize(size * size, 0);
 
-        // Initial bulk query
         self.socket
-            .raw_cmd(NeodenCameraCommand::ReqLine(ReqLineCmd {
+            .deku_cmd::<CameraResp>(NeodenCameraCommand::ReqLine(ReqLineCmd {
+                page,
                 recv_all: true,
                 len: 0,
                 parameters: vec![],
             }))
-            .await;
+            .await?;
 
         self.fill_lines(&mut image, &mut rows_expected, size).await;
 
@@ -295,12 +339,13 @@ impl CameraMan {
         while !rows_expected.is_empty() {
             // Re-request missing lines
             self.socket
-                .raw_cmd(NeodenCameraCommand::ReqLine(ReqLineCmd {
+                .deku_cmd::<CameraResp>(NeodenCameraCommand::ReqLine(ReqLineCmd {
+                    page: 0,
                     recv_all: false,
                     len: rows_expected.len() as u16,
                     parameters: rows_expected.iter().cloned().collect(),
                 }))
-                .await;
+                .await?;
 
             self.fill_lines(&mut image, &mut rows_expected, size).await;
         }
@@ -316,14 +361,14 @@ impl CameraMan {
         middle: bool,
         inner: bool,
         size: Option<usize>,
-    ) -> Result<RawImage, &'static str> {
+    ) -> Result<(), PnpCommunicationError> {
         assert!(
             brightness < 1. && brightness > 0.,
             "Brightness out of range"
         );
 
-        let size = size.unwrap_or(self.size).min(self.size);
-        assert!(size <= self.size(), "Size out of range, would crash camera");
+        let max_size = self.camera.max_size();
+        let size = size.unwrap_or(max_size).min(max_size);
 
         println!("Deferred capture");
         let mut rows_expected = BTreeSet::<u16>::new();
@@ -337,10 +382,10 @@ impl CameraMan {
         // TODO: add timeout
 
         let cmd = NeodenCameraCommand::Capture {
-            unknown3: [0; 3],
+            unknown3: [0, 0, 0],
             width: size as u32,
             height: size as u32,
-            brightness: (self.brightness_factor * brightness) as u32,
+            brightness: (self.camera.brightness_factor() * brightness) as u32,
             _padding: 0u8,
             outer,
             middle,
@@ -348,8 +393,7 @@ impl CameraMan {
             immediate_trigger: 0u32,
         };
 
-        let resp = self.socket.raw_cmd(cmd).await;
-        let pollresp = CameraResp::from_bytes((&resp, 0)).unwrap().1;
+        let pollresp = self.socket.deku_cmd::<CameraResp>(cmd).await?;
         println!("Trigger Start {pollresp:?}");
         match pollresp {
             CameraResp::Status {
@@ -359,7 +403,7 @@ impl CameraMan {
                 ..
             } => {
                 if ready != 0 {
-                    return Err("Camera didn't start");
+                    return Err(PnpCommunicationError::StateError("Camera didn't start"));
                 }
             }
             CameraResp::FrameLine { .. } => unreachable!(),
@@ -371,7 +415,7 @@ impl CameraMan {
         loop {
             let data_len = self.data_socket.recv(&mut data_buf).await.unwrap();
             let pollresp = CameraResp::from_bytes((&data_buf[..data_len], 0))
-                .unwrap()
+                .expect("Bad response")
                 .1;
 
             println!("status update {pollresp:?}");
@@ -390,35 +434,8 @@ impl CameraMan {
             }
         }
 
-        println!("Got tigger, fetching image");
-        // Initial bulk query
-        self.socket
-            .raw_cmd(NeodenCameraCommand::ReqLine(ReqLineCmd {
-                recv_all: true,
-                len: 0,
-                parameters: vec![],
-            }))
-            .await;
-
-        self.fill_lines(&mut image, &mut rows_expected, size).await;
-
-        println!("Missing lines {:?}", rows_expected);
-
-        // TODO: max-retry count
-        while !rows_expected.is_empty() {
-            // Re-request missing lines
-            self.socket
-                .raw_cmd(NeodenCameraCommand::ReqLine(ReqLineCmd {
-                    recv_all: false,
-                    len: rows_expected.len() as u16,
-                    parameters: rows_expected.iter().cloned().collect(),
-                }))
-                .await;
-
-            self.fill_lines(&mut image, &mut rows_expected, size).await;
-        }
-
-        Ok(RawImage(image, size))
+        println!("Got tigger, images ready");
+        Ok(())
     }
 
     pub async fn capture(
@@ -427,24 +444,26 @@ impl CameraMan {
         outer: bool,
         middle: bool,
         inner: bool,
-    ) -> Result<RawImage, &'static str> {
+    ) -> Result<RawImage, PnpCommunicationError> {
         assert!(
             brightness < 1. && brightness > 0.,
             "Brightness out of range"
         );
+
+        let size = self.camera.max_size();
         let mut rows_expected = BTreeSet::<u16>::new();
-        for row in 0..self.size {
+        for row in 0..size {
             rows_expected.insert(row as u16);
         }
 
-        let mut image = Vec::<u8>::with_capacity(self.size * self.size);
-        image.resize(self.size * self.size, 0);
+        let mut image = Vec::<u8>::with_capacity(size * size);
+        image.resize(size * size, 0);
 
         let cmd = NeodenCameraCommand::Capture {
             unknown3: [0u8; 3],
-            width: self.size as u32,
-            height: self.size as u32,
-            brightness: (self.brightness_factor * brightness) as u32,
+            width: size as u32,
+            height: size as u32,
+            brightness: (self.camera.brightness_factor() * brightness) as u32,
             _padding: 0u8,
             outer,
             middle,
@@ -453,8 +472,7 @@ impl CameraMan {
             immediate_trigger: 1u32,
         };
 
-        let resp = self.socket.raw_cmd(cmd).await;
-        let pollresp = CameraResp::from_bytes((&resp, 0)).unwrap().1;
+        let pollresp = self.socket.deku_cmd::<CameraResp>(cmd).await?;
         match pollresp {
             CameraResp::Status {
                 receiving,
@@ -467,7 +485,7 @@ impl CameraMan {
                         "Bad resp recv={} cap={} rdy={}",
                         receiving, capturing, ready
                     );
-                    return Err("Camera didn't start");
+                    return Err(PnpCommunicationError::StateError("Camera didn't start"));
                 }
             }
             CameraResp::FrameLine { .. } => unreachable!(),
@@ -479,7 +497,7 @@ impl CameraMan {
         loop {
             let data_len = self.data_socket.recv(&mut data_buf).await.unwrap();
             let pollresp = CameraResp::from_bytes((&data_buf[..data_len], 0))
-                .unwrap()
+                .expect("Bad response")
                 .1;
             match pollresp {
                 CameraResp::Status {
@@ -493,7 +511,7 @@ impl CameraMan {
                     }
                 }
                 CameraResp::FrameLine {
-                    unknown,
+                    page,
                     line_nr,
                     line_data,
                 } => {}
@@ -502,15 +520,15 @@ impl CameraMan {
 
         // Initial bulk query
         self.socket
-            .raw_cmd(NeodenCameraCommand::ReqLine(ReqLineCmd {
+            .deku_cmd::<CameraResp>(NeodenCameraCommand::ReqLine(ReqLineCmd {
+                page: 0,
                 recv_all: true,
                 len: 0,
                 parameters: vec![],
             }))
-            .await;
+            .await?;
 
-        self.fill_lines(&mut image, &mut rows_expected, self.size)
-            .await;
+        self.fill_lines(&mut image, &mut rows_expected, size).await;
 
         println!("Missing lines {:?}", rows_expected);
 
@@ -518,18 +536,18 @@ impl CameraMan {
         while !rows_expected.is_empty() {
             // Re-request missing lines
             self.socket
-                .raw_cmd(NeodenCameraCommand::ReqLine(ReqLineCmd {
+                .deku_cmd::<CameraResp>(NeodenCameraCommand::ReqLine(ReqLineCmd {
+                    page: 0,
                     recv_all: false,
                     len: rows_expected.len() as u16,
                     parameters: rows_expected.iter().cloned().collect(),
                 }))
-                .await;
+                .await?;
 
-            self.fill_lines(&mut image, &mut rows_expected, self.size)
-                .await;
+            self.fill_lines(&mut image, &mut rows_expected, size).await;
         }
 
-        Ok(RawImage(image, self.size))
+        Ok(RawImage(image, size))
     }
 }
 
@@ -579,7 +597,5 @@ mod test {
         let cmd = CameraResp::from_bytes((&bin[1..], 0)).unwrap().1;
 
         println!("resp {cmd:02X?}");
-
-        panic!()
     }
 }

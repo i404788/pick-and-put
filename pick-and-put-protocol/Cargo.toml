@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 deku = "0.19.1"
+thiserror.workspace = true
 tokio = { version = "1.47.1", features = ["full"] }
 
 [dev-dependencies]

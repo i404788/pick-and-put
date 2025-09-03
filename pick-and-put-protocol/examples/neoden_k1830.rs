@@ -2,6 +2,7 @@ use clap::Arg;
 use deku::prelude::*;
 use pnp_protocol::neoden_k1830::camera::*;
 use pnp_protocol::neoden_k1830::conveyor::*;
+use pnp_protocol::neoden_k1830::feeder::FeederMan;
 use pnp_protocol::neoden_k1830::move_nozzle::AirMode;
 use pnp_protocol::neoden_k1830::move_nozzle::NozzleMan;
 use pnp_protocol::neoden_k1830::move_xy::MoveMan;
@@ -76,14 +77,37 @@ async fn main() {
                 .about("control head movement")
                 .version("1.0"),
         )
+        .subcommand(
+            Command::new("feed")
+                .about("actuate feeder")
+                .version("1.0")
+                .arg(Arg::new("index").id("index")),
+        )
         .get_matches();
+
+    if let Some(submatches) = matches.subcommand_matches("feed") {
+        let index = submatches
+            .get_one::<String>("index")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+
+        let feederman = FeederMan::new().await;
+
+        let resp = feederman.open_one(index).await.unwrap();
+        println!("feeder resp {resp:?}");
+        sleep(Duration::from_millis(200)).await;
+        feederman.close_all().await.unwrap();
+    }
 
     if let Some(_submatches) = matches.subcommand_matches("conveyor") {
         let mut client = ConveyorMan::new().await;
-        client.command(NeodenConveyorCommand::HomeZero).await;
-        client.wait_until_idle().await;
+        client
+            .command(NeodenConveyorCommand::HomeZero)
+            .await
+            .unwrap();
+        client.wait_until_idle().await.unwrap();
         client.set_track_width(139., false).await.unwrap();
-        client.wait_until_idle().await;
+        client.wait_until_idle().await.unwrap();
 
         let status = client.load_pcb(120.).await.unwrap();
         sleep(Duration::from_millis(500)).await;
@@ -97,45 +121,60 @@ async fn main() {
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or(0);
 
-        let mut camera = CameraMan::new(index).await;
-        let moveman = MoveMan::new().await;
+        let mut camera = CameraMan::new(Camera::from_index(index)).await;
+        let moveman = MoveMan::new().await.unwrap();
 
         // Camera may crash after a few unknowns
-        // let resp = camera.unknown().await;
-        // println!("unk {resp:?}");
-        // sleep(Duration::from_millis(100)).await;
 
-        moveman.home().await;
-        moveman.wait_for_idle().await;
-        moveman.move_xy(Waypoint::new(100., 100.)).await;
-        moveman.wait_for_idle().await;
-
-        // FIXME: only last trigger seems to actually capture
-        moveman
-            .set_trigger_x([220., 240., 260., 280., 300., 320., 340., 360.])
-            .await;
-
-        // NOTE: concurrent
-        moveman.move_xy(Waypoint::new(400., 400.)).await;
-        let mut frames = Vec::<RawImage>::new();
-        for trigger in 0..8 {
-            let frame = camera
-                .capture_on_position_trigger(0.4, true, true, true, Some(240))
-                .await
-                .unwrap();
-
-            frames.push(frame);
-            let status = moveman.status().await;
-            println!("Capture at Move {status:?}");
+        if let CameraResp::Status {
+            receiving,
+            capturing,
+            ready,
+        } = camera.status().await.unwrap()
+            && ready == 0
+        {
+            let resp = camera.toggle_ready().await;
+            println!("unk {resp:?}");
+            sleep(Duration::from_millis(100)).await;
         }
 
-        // let path = std::path::Path::new(r"./camera.png");
-        // let file = std::fs::File::create(path).unwrap();
-        // let w = BufWriter::new(file);
+        moveman.home().await.unwrap();
+        moveman.wait_for_idle().await.unwrap();
+        moveman.move_xy(Waypoint::new(400., 7.3)).await.unwrap();
+        moveman.wait_for_idle().await.unwrap();
 
-        // let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
-        // let mut writer = encoder.write_header().unwrap();
-        // writer.write_image_data(&frame.0).unwrap();
+        // X=100 -> 400
+        // moveman
+        //     .set_trigger_x([220., 240., 260., 280., 300., 320., 340., 360.])
+        //     .await;
+
+        // X=400 -> 100
+        moveman
+            .set_trigger_x([360., 340., 320., 300., 280., 260., 240., 220.])
+            .await
+            .unwrap();
+
+        // NOTE: concurrent
+        moveman.move_xy(Waypoint::new(100., 7.3)).await.unwrap();
+        camera
+            .capture_on_position_trigger(0.4, true, true, true, Some(240))
+            .await
+            .unwrap();
+
+        for trigger in 0..8 {
+            let frame = camera.fetch_image(trigger, 240).await.unwrap();
+            let status = moveman.status().await.unwrap();
+            println!("Capture at Move {status:?}");
+
+            let path = format!(r"./camera-{}.png", trigger);
+            let path = std::path::Path::new(&path);
+            let file = std::fs::File::create(path).unwrap();
+            let w = BufWriter::new(file);
+
+            let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
+            let mut writer = encoder.write_header().unwrap();
+            writer.write_image_data(&frame.0).unwrap();
+        }
     }
 
     if let Some(submatches) = matches.subcommand_matches("camera") {
@@ -143,7 +182,7 @@ async fn main() {
             .get_one::<String>("index")
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or(0);
-        let mut camera = CameraMan::new(index).await;
+        let mut camera = CameraMan::new(Camera::from_index(index)).await;
 
         // Capture/encode test
         let path = std::path::Path::new(r"./camera.png");
@@ -175,42 +214,48 @@ async fn main() {
         let index = submatches.get_one::<u8>("index");
         let nozzleman = NozzleMan::new().await;
 
-        nozzleman.zero_nozzles().await;
+        nozzleman.zero_nozzles().await.unwrap();
 
         if let Some(index) = index.cloned() {
-            nozzleman.set_air_control(index, AirMode::Suck).await;
+            nozzleman
+                .set_air_control(index, AirMode::Suck)
+                .await
+                .unwrap();
             tokio::time::sleep(Duration::from_millis(300)).await;
-            nozzleman.set_air_control(index, AirMode::Stop).await;
+            nozzleman
+                .set_air_control(index, AirMode::Stop)
+                .await
+                .unwrap();
 
             // println!("rotating");
             // TODO: rotational consistency calibration/validation using this
-            nozzleman.rotate_nozzle(index, -180.).await;
-            nozzleman.wait_for_idle().await;
+            nozzleman.rotate_nozzle(index, -180.).await.unwrap();
+            nozzleman.wait_for_idle().await.unwrap();
             // tokio::time::sleep(Duration::from_millis(500)).await;
-            nozzleman.rotate_nozzle(index, 180.).await;
+            nozzleman.rotate_nozzle(index, 180.).await.unwrap();
             // nozzleman.rotate_nozzle(2, 10.).await;
-            nozzleman.wait_for_idle().await;
+            nozzleman.wait_for_idle().await.unwrap();
 
             // println!("moving");
-            nozzleman.move_nozzle(index, 35.).await;
-            nozzleman.wait_for_idle().await;
+            nozzleman.move_nozzle(index, 35.).await.unwrap();
+            nozzleman.wait_for_idle().await.unwrap();
             // tokio::time::sleep(Duration::from_millis(500)).await;
-            nozzleman.move_nozzle(index, 20.).await;
+            nozzleman.move_nozzle(index, 20.).await.unwrap();
         } else {
             for i in 0..8 {
-                nozzleman.rotate_nozzle(i, -180.).await;
+                nozzleman.rotate_nozzle(i, -180.).await.unwrap();
             }
-            nozzleman.wait_for_idle().await;
+            nozzleman.wait_for_idle().await.unwrap();
             for i in 0..8 {
-                nozzleman.rotate_nozzle(i, 180.).await;
+                nozzleman.rotate_nozzle(i, 180.).await.unwrap();
             }
-            nozzleman.wait_for_idle().await;
+            nozzleman.wait_for_idle().await.unwrap();
             for i in 0..8 {
-                nozzleman.move_nozzle(i, 35.).await;
+                nozzleman.move_nozzle(i, 35.).await.unwrap();
             }
-            nozzleman.wait_for_idle().await;
+            nozzleman.wait_for_idle().await.unwrap();
             for i in 0..8 {
-                nozzleman.move_nozzle(i, 20.).await;
+                nozzleman.move_nozzle(i, 20.).await.unwrap();
             }
         }
     }
@@ -221,15 +266,15 @@ async fn main() {
         // nozzleman.zero_nozzles().await;
 
         // Get that move on
-        let moveman = MoveMan::new().await;
+        let moveman = MoveMan::new().await.unwrap();
 
-        let status = moveman.status().await;
+        let status = moveman.status().await.unwrap();
         println!("{status:02X?}");
 
-        let status = moveman.home().await;
+        let status = moveman.home().await.unwrap();
         println!("run: {status:02X?}");
 
-        moveman.wait_for_idle().await;
+        moveman.wait_for_idle().await.unwrap();
 
         let status = moveman
             .move_xy(Waypoint {
@@ -240,13 +285,13 @@ async fn main() {
             .await;
         println!("run: {status:02X?}");
 
-        moveman.wait_for_idle().await;
+        moveman.wait_for_idle().await.unwrap();
 
-        moveman.move_circle().await;
+        moveman.move_circle().await.unwrap();
 
-        moveman.wait_for_idle().await;
+        moveman.wait_for_idle().await.unwrap();
 
-        // let status = moveman.home().await;
+        // let status = moveman.home().await.unwrap();
         // println!("{status:?}");
 
         todo!("Check initialization & home sequence");
