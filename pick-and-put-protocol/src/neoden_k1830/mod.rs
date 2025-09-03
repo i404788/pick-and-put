@@ -37,8 +37,7 @@ impl SeqUdp {
     }
 
     async fn recv(&self) -> Vec<u8> {
-        let mut buf = Vec::with_capacity(1440);
-        buf.resize(1440, 0u8);
+        let mut buf = vec![0; 1440];
         let len = self.socket.recv(&mut buf).await.unwrap();
         buf.resize(len, 0);
         buf

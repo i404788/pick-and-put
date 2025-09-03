@@ -9,8 +9,8 @@ use pick_and_put_proxy::{
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
-const RECV_PORTS: [u16; 5] = [
-  8031, // Head interface
+const RECV_PORTS: [u16; 4] = [
+  // 8031, // Head interface
   8032, // X/Y motion control
   8033, // Feeder Front (1-33)
   8034, // Feeder Back (34-66)

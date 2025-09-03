@@ -73,12 +73,6 @@ impl DatabaseEntry for ImageEntry {
   }
 }
 
-impl From<crate::camera::CapturedImage> for ImageEntry {
-  fn from(value: crate::camera::CapturedImage) -> Self {
-    ImageEntry::upload(value.to_standardized())
-  }
-}
-
 impl<T: Into<DynamicImage>> From<T> for ImageEntry {
   fn from(value: T) -> Self {
     ImageEntry::upload(value)

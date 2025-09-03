@@ -127,14 +127,18 @@ impl NozzleMan {
     }
 
     pub async fn reset(&self) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        dbg!("dsadas");
         let resp = self
             .socket
             .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::ZeroAll)
             .await?;
-
-        for i in 0..8 {
+        dbg!("hfdjsklaf");
+        for i in 1..=8 {
+            dbg!("send a {i}");
             self.set_air_control(i, AirMode::Stop).await?;
+            dbg!("send b {i}");
             self.rotate_nozzle(i, 0., None, None).await?;
+            dbg!("send c {i}");
         }
 
         Ok(resp)
