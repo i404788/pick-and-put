@@ -93,15 +93,6 @@ impl ActiveProgramStep {
         })
         .await?;
 
-        nozzleman
-          .rotate_nozzle(
-            *nozzle_id,
-            0.,
-            Some((active.speed_prec * 500.).round() as u16),
-            None,
-          )
-          .await;
-
         let comp_def = CompDef::db_get(comp_def_id)?;
         if comp_def.feeder_params.is_none()
           || comp_def.feeder_params.unwrap().confirmed != Some(true)
@@ -169,7 +160,7 @@ impl ActiveProgramStep {
                 Some((active.speed_prec * 500.).round() as u16),
                 None,
               )
-              .await;
+              .await?;
 
             active.matrix_nozzles.insert(*nozzle_id, scan);
           } else {

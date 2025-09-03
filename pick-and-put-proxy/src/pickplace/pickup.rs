@@ -7,8 +7,9 @@ use tokio::time::sleep;
 
 use crate::{
   database::{self, DatabaseEntryDb, PickupParams},
-  feeder, head,
-  nozzle::{self, get_nozzleman},
+  feeder,
+  head::{self, Align, move_wait},
+  nozzle::get_nozzleman,
   position::Position,
 };
 
@@ -111,9 +112,13 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   nozzleman.rotate_nozzle(nzid, rotation, None, None).await?;
   nozzleman.wait_for_idle().await?;
 
-  head::move_and_wait(
-    &head::HeadMoveTo::new(x, y, head::Align::Nozzle(nzid)).with_speed_prec(speed_prec),
-  )
+  move_wait(head::HeadMoveTo {
+    x,
+    y,
+    align: Align::Nozzle(nzid),
+    speed: Some(500. * speed_prec),
+    acceleration: None,
+  })
   .await?;
 
   nozzleman

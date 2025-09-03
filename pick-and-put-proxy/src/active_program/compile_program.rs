@@ -1,6 +1,5 @@
-use std::{collections::BTreeMap, fs};
+use std::collections::BTreeMap;
 
-use pick_and_put_lib::kicad::KicadPcbFile;
 
 use super::ActiveProgramStep;
 use crate::{
@@ -8,6 +7,7 @@ use crate::{
   active_program::ActiveProgram,
   database::{CompDef, DatabaseEntryDb, NozzleDef, ProgramDef, ProgramDefComp},
   feeder::FeedersAttached,
+  head::is_head_xy_ok,
   nozzle::NozzlesAttached,
   position::Position,
 };
@@ -100,7 +100,7 @@ impl NozzleMemory {
 
       // TODO: Actually optimize this...
       if let CompileCompIn::Feeder { feeder_id, .. } = from {
-        use crate::head::{Align, is_head_xy_ok};
+        use crate::head::Align;
 
         let (x, y) = Position::Feeder(*feeder_id).into_xy().unwrap();
         if !is_head_xy_ok(x, y, &Align::Nozzle(*index)).unwrap() {

@@ -9,7 +9,8 @@ use crate::{
   },
   camera,
   database::ImageEntry,
-  head, make_router,
+  head::{self, move_wait},
+  make_router,
   nozzle::get_nozzleman,
   position::Position,
 };
@@ -130,7 +131,7 @@ async fn pcb_xy_capture(
   nozzle_id: Option<u8>,
 ) -> crate::Result<ImageEntry> {
   let point = active_program_align(x, y, nozzle_id).await?;
-  head::move_and_wait(&head::HeadMoveTo {
+  move_wait(head::HeadMoveTo {
     x: point.x,
     y: point.y,
     align: head::Align::CamRight,
@@ -155,7 +156,7 @@ async fn pcb_xy_capture(
 #[qubit::handler(mutation, name = "pcbXYPoint")]
 async fn pcb_xy_point(_ctx: RouteCtx, x: f32, y: f32, nozzle_id: u8) -> crate::Result<()> {
   let point = active_program_align(x, y, Some(nozzle_id)).await?;
-  head::move_and_wait(&head::HeadMoveTo {
+  move_wait(head::HeadMoveTo {
     x: point.x,
     y: point.y,
     align: head::Align::Nozzle(nozzle_id),

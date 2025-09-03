@@ -1,7 +1,5 @@
-use std::collections::BTreeMap;
-
-use protocol::neoden_k1830::move_nozzle::AirMode::Stop;
 use qubit::handler;
+use std::collections::BTreeMap;
 
 use crate::{
   RouteCtx,

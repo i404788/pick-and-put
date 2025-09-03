@@ -1,3 +1,7 @@
+use protocol::neoden_k1830::move_xy::Waypoint;
+
+use crate::{PnpError, head::get_aligned_xy};
+
 #[qubit::ts]
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum Align {
@@ -16,6 +20,22 @@ pub struct HeadMoveTo {
   pub align: Align,
   pub speed: Option<f32>,
   pub acceleration: Option<f32>,
+}
+
+impl TryFrom<HeadMoveTo> for Waypoint {
+  type Error = PnpError;
+  fn try_from(value: HeadMoveTo) -> Result<Self, Self::Error> {
+    let (x, y) = get_aligned_xy(value.x, value.y, &value.align)?;
+    let mut cmd = Waypoint::new(x, y);
+    if let Some(speed) = value.speed {
+      cmd = cmd.with_speed(speed);
+    }
+
+    if let Some(accel) = value.acceleration {
+      cmd = cmd.with_accel(accel)
+    }
+    Ok(cmd)
+  }
 }
 
 impl HeadMoveTo {

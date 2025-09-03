@@ -307,9 +307,7 @@ impl CameraMan {
                         }
                     }
                     CameraResp::FrameLine {
-                        page: _page,
-                        line_nr,
-                        line_data,
+                        line_nr, line_data, ..
                     } => {
                         // assert_eq!(page, 0x00); // For anomoly detection
 
@@ -409,12 +407,7 @@ impl CameraMan {
         let pollresp = self.socket.deku_cmd::<CameraResp>(cmd).await?;
         println!("Trigger Start {pollresp:?}");
         match pollresp {
-            CameraResp::Status {
-                receiving: _receiving,
-                capturing: _capturing,
-                ready,
-                ..
-            } => {
+            CameraResp::Status { ready, .. } => {
                 if ready != 0 {
                     return Err(PnpCommunicationError::StateError("Camera didn't start"));
                 }
@@ -434,10 +427,7 @@ impl CameraMan {
             println!("status update {pollresp:?}");
             match pollresp {
                 CameraResp::Status {
-                    capturing: _capturing,
-                    receiving,
-                    ready,
-                    ..
+                    receiving, ready, ..
                 } => {
                     if receiving != 0 && ready == 0xff {
                         break;
@@ -509,20 +499,13 @@ impl CameraMan {
                 .1;
             match pollresp {
                 CameraResp::Status {
-                    capturing: _capturing,
-                    receiving,
-                    ready,
-                    ..
+                    receiving, ready, ..
                 } => {
                     if receiving != 0 && ready != 0 {
                         break;
                     }
                 }
-                CameraResp::FrameLine {
-                    page: _page,
-                    line_nr: _line_nr,
-                    line_data: _line_data,
-                } => {}
+                CameraResp::FrameLine { .. } => {}
             }
         }
 

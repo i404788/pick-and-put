@@ -27,6 +27,16 @@ impl Waypoint {
             acceleration: (1000., 1000.),
         }
     }
+
+    pub fn with_speed(mut self, speed: f32) -> Self {
+        self.speed = (speed, speed);
+        self
+    }
+
+    pub fn with_accel(mut self, accel: f32) -> Self {
+        self.acceleration = (accel, accel);
+        self
+    }
 }
 
 #[derive(Debug, PartialEq, DekuRead, DekuWrite)]
@@ -122,6 +132,23 @@ pub enum NeodenMoveResp {
     },
 }
 
+impl NeodenMoveResp {
+    pub fn is_idle(&self) -> Result<bool, PnpCommunicationError> {
+        match self {
+            NeodenMoveResp::HeadPosition {
+                busy: false,
+                x_axis_flags: AxisFlags { moving: false, .. },
+                y_axis_flags: AxisFlags { moving: false, .. },
+                ..
+            } => Ok(true),
+            NeodenMoveResp::Uninitialized { .. } => Err(PnpCommunicationError::StateError(
+                "Moveman uninitialized waiting for idle",
+            ))?,
+            _ => Ok(false),
+        }
+    }
+}
+
 pub struct MoveMan {
     socket: SeqUdp,
 }
@@ -148,17 +175,26 @@ impl MoveMan {
             .await?;
         println!("init2: {resp:?}");
 
-        let resp = client
+        Ok(Self { socket: client })
+    }
+
+    pub async fn set_indicators(
+        &self,
+        red: bool,
+        green: bool,
+        yellow: bool,
+        buzzer: bool,
+    ) -> Result<NeodenMoveResp, PnpCommunicationError> {
+        let resp = self
+            .socket
             .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::SetStatusIndicators {
-                red: true,
-                green: false,
-                yellow: false,
-                buzzer: false,
+                red,
+                green,
+                yellow,
+                buzzer,
             })
             .await?;
-        println!("init: {resp:?}");
-
-        Ok(Self { socket: client })
+        Ok(resp)
     }
 
     pub async fn status(&self) -> Result<NeodenMoveResp, PnpCommunicationError> {
@@ -170,33 +206,19 @@ impl MoveMan {
         Ok(resp)
     }
 
-    pub async fn wait_for_idle(&self) -> Result<(), PnpCommunicationError> {
-        loop {
+    pub async fn wait_for_idle(&self) -> Result<NeodenMoveResp, PnpCommunicationError> {
+        let pos = loop {
             sleep(Duration::from_millis(25)).await;
             let status = self.status().await;
             println!("{status:02X?}");
 
-            match self.status().await? {
-                NeodenMoveResp::HeadPosition {
-                    busy,
-                    x_axis_flags,
-                    y_axis_flags,
-                    ..
-                } => {
-                    if !busy
-                        // && x_axis_flags.idle
-                        && !x_axis_flags.moving
-                        // && y_axis_flags.idle
-                    && !y_axis_flags.moving
-                    {
-                        break;
-                    }
-                }
-                NeodenMoveResp::Uninitialized { .. } => break,
+            let status = self.status().await?;
+            if status.is_idle()? {
+                break status;
             }
-        }
+        };
 
-        Ok(())
+        Ok(pos)
     }
 
     #[doc(hidden)]
@@ -269,6 +291,21 @@ impl MoveMan {
             })
             .await?;
 
+        Ok(resp)
+    }
+
+    pub async fn overwrite_position(
+        &self,
+        position: (f32, f32),
+    ) -> Result<NeodenMoveResp, PnpCommunicationError> {
+        let resp = self
+            .socket
+            .deku_cmd::<NeodenMoveResp>(NeodenMoveCommand::OverwritePosition {
+                unknown: [1, 1, 0],
+                x: position.0,
+                y: position.1,
+            })
+            .await?;
         Ok(resp)
     }
 

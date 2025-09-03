@@ -3,7 +3,11 @@ use std::time::Duration;
 use protocol::neoden_k1830::move_nozzle::AirMode::{Blow, Stop};
 use tokio::time::sleep;
 
-use crate::{head, nozzle::get_nozzleman, position::Position};
+use crate::{
+  head::{self, Align, move_wait},
+  nozzle::get_nozzleman,
+  position::Position,
+};
 
 use super::NozzlePosition;
 
@@ -64,13 +68,17 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   let nzid = args.nozzle_id;
   let loc = args.to.coords()?;
   let speed_prec = args.speed_prec.unwrap_or(1.0);
+  let nozzleman = get_nozzleman().await;
 
-  head::move_and_wait(
-    &head::HeadMoveTo::new(loc.x, loc.y, head::Align::Nozzle(nzid)).with_speed_prec(speed_prec),
-  )
+  move_wait(head::HeadMoveTo {
+    x: loc.x,
+    y: loc.y,
+    align: Align::Nozzle(nzid),
+    speed: Some(500. * speed_prec),
+    acceleration: None,
+  })
   .await?;
 
-  let nozzleman = get_nozzleman().await;
   if matches!(args.to, PlacedownTo::Waste) {
     nozzleman.set_air_control(nzid, Blow).await?;
   } else {
@@ -96,8 +104,8 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
     nozzleman.move_nozzle(nzid, 20., None, None).await?;
 
     // Reset rotation for next cycle
-    nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
   }
+  nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
 
   Ok(())
 }

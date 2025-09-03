@@ -2,7 +2,9 @@ use image::Rgba;
 use imageproc::image::GrayImage;
 use pick_and_put_lib::computer_vision::find_fiducial;
 
-use crate::{PnpError, format_aplog, nozzle::get_nozzleman, position::Position, px_to_mm};
+use crate::{
+  PnpError, format_aplog, head::move_wait, nozzle::get_nozzleman, position::Position, px_to_mm,
+};
 
 use super::ActiveProgramNext;
 
@@ -121,7 +123,7 @@ async fn step_step(
 }
 
 async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<()> {
-  use crate::head::{HeadMoveTo, move_and_wait};
+  use crate::head::HeadMoveTo;
   use nalgebra::Vector2;
 
   let (pcb_width, pcb_height) = active.board_size_transformed();
@@ -169,8 +171,8 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     }
     .into_xy()?;
 
-    move_and_wait(
-      &HeadMoveTo {
+    move_wait(
+      HeadMoveTo {
         x,
         y,
         align: crate::head::Align::CamRight,
@@ -248,8 +250,8 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     }
     .into_xy()?;
 
-    move_and_wait(
-      &HeadMoveTo {
+    move_wait(
+      HeadMoveTo {
         x,
         y,
         align: crate::head::Align::CamRight,

@@ -7,7 +7,7 @@ use super::*;
 
 #[handler(mutation)]
 async fn moveToWait(_ctx: RouteCtx, args: HeadMoveTo) -> crate::Result<()> {
-  move_and_wait(&args).await
+  move_wait(args).await
 }
 
 #[handler(mutation)]
@@ -22,8 +22,10 @@ async fn subscribePos(_ctx: RouteCtx) -> impl Stream<Item = HeadPosition> {
 
 #[handler(query)]
 async fn getPos(_ctx: RouteCtx) -> crate::Result<HeadPosition> {
-  let pos = get_position().await?;
-  Ok(pos)
+  let moveman = get_moveman().await;
+  let status = moveman.status().await?;
+
+  Ok(status.try_into()?)
 }
 
 make_router!(moveToWait, initialize, subscribePos, getPos);
