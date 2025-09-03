@@ -439,7 +439,7 @@ impl CameraMan {
     }
 
     pub async fn capture(
-        &mut self,
+        & self,
         brightness: f32,
         outer: bool,
         middle: bool,
