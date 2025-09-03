@@ -91,10 +91,10 @@ async fn main() {
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or(0);
 
-        let feederman = FeederMan::new().await;
+        let mut feederman = FeederMan::new().await;
 
         let resp = feederman.open_one(index).await.unwrap();
-        println!("feeder resp {resp:?}");
+        // println!("feeder resp {resp:?}");
         sleep(Duration::from_millis(200)).await;
         feederman.close_all().await.unwrap();
     }

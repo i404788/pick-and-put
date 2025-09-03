@@ -257,19 +257,9 @@ async fn scan_single_nozzle(
 
   let center_comp = rect.center();
 
-  let (offset_x, offset_y, offset_angle) = if matches!(side, CameraSide::Front) {
-    let x = px_to_mm(center_comp.x - img_width / 2.0, CameraSide::Front);
-    let y = -px_to_mm(center_comp.y - img_height / 2.0, CameraSide::Front) * 10.0;
-    let angle = rect.rotation();
-    (x, y, angle)
-  } else if matches!(side, CameraSide::Back) {
-    let x = px_to_mm(center_comp.x - img_width / 2.0, CameraSide::Back);
-    let y = px_to_mm(center_comp.y - img_height / 2.0, CameraSide::Back);
-    let angle = -rect.rotation();
-    (x, y, angle)
-  } else {
-    unreachable!()
-  };
+  let offset_x = px_to_mm(center_comp.x - img_width / 2.0, CameraSide::Back);
+  let offset_y = px_to_mm(center_comp.y - img_height / 2.0, CameraSide::Back);
+  let offset_angle = -rect.rotation();
 
   format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({offset_x}, {offset_y} {offset_angle}°)")
     .with_image_marked(dyn_img, format!("{} degrees {}x{}", rect.rotation(), px_to_mm(rect.width(), side), px_to_mm(rect.height(), side)))

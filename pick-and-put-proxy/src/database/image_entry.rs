@@ -1,6 +1,7 @@
 use image::{DynamicImage, GrayImage};
 use uuid::Uuid;
 
+use crate::camera::side_aware_flip;
 use crate::{PnpError, database::DatabaseEntry};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -81,8 +82,9 @@ impl From<crate::camera::CapturedImage> for ImageEntry {
     }
 
     let size = value.size as u32;
-    let image = GrayImage::from_vec(size, size, pixels).unwrap();
+    let mut image = GrayImage::from_vec(size, size, pixels).unwrap();
 
+    side_aware_flip(value.side, &mut image);
     ImageEntry::upload(image)
   }
 }

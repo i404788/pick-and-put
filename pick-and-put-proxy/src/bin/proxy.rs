@@ -1,4 +1,4 @@
-use std::fs;
+use std::{env::args, fs};
 
 use axum::routing::post;
 use log::*;
@@ -40,7 +40,8 @@ async fn main() {
   pick_and_put_proxy::nozzle_initialize().await.unwrap();
 
   info!("Initializing head");
-  pick_and_put_proxy::head_initialize(false).await.unwrap();
+  let force = args().any(|a| a.contains("--init"));
+  pick_and_put_proxy::head_initialize(force).await.unwrap();
 
   info!("Cleaning images");
   pick_and_put_proxy::clean_temp_images().unwrap();

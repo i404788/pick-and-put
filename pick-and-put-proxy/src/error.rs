@@ -78,6 +78,12 @@ pub enum PnpError {
   ActiveProgramNotSet,
 }
 
+impl From<protocol::PnpCommunicationError> for PnpError {
+  fn from(err: protocol::PnpCommunicationError) -> Self {
+    PnpError::MachineError(err.to_string())
+  }
+}
+
 impl From<TryFromSliceError> for PnpError {
   fn from(err: TryFromSliceError) -> Self {
     PnpError::Deserialize(err.to_string())
