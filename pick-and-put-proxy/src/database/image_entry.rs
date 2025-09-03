@@ -76,13 +76,8 @@ impl DatabaseEntry for ImageEntry {
 
 impl From<crate::camera::CapturedImage> for ImageEntry {
   fn from(value: crate::camera::CapturedImage) -> Self {
-    let mut pixels = Vec::new();
-    for cursor in 0..value.size {
-      pixels.extend_from_slice(&value.rows[cursor][0..value.size]);
-    }
-
     let size = value.size as u32;
-    let mut image = GrayImage::from_vec(size, size, pixels).unwrap();
+    let mut image = GrayImage::from_vec(size, size, value.rows).unwrap();
 
     side_aware_flip(value.side, &mut image);
     ImageEntry::upload(image)

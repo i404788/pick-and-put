@@ -6,7 +6,6 @@ mod px_conversion;
 mod side_aware_flip;
 
 pub use camera_routes::router;
-use image::GrayImage;
 pub use side_aware_flip::side_aware_flip;
 
 use std::sync::OnceLock;
@@ -25,7 +24,7 @@ const BACK: OnceLock<CameraMan> = OnceLock::new();
 const RIGHT: OnceLock<CameraMan> = OnceLock::new();
 const LEFT: OnceLock<CameraMan> = OnceLock::new();
 
-pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<GrayImage> {
+pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<CapturedImage> {
   let lock = match side {
     CameraSide::Front => FRONT,
     CameraSide::Back => BACK,
@@ -64,5 +63,9 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Gray
     )
     .await?;
 
-  Ok(GrayImage::from_vec(image.1 as u32, image.1 as u32, image.0).unwrap())
+  Ok(CapturedImage {
+    size: image.1,
+    rows: image.0,
+    side,
+  })
 }
