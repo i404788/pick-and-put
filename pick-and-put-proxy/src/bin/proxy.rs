@@ -9,16 +9,12 @@ use pick_and_put_proxy::{
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
-const RECV_PORTS: [u16; 9] = [
+const RECV_PORTS: [u16; 5] = [
   8031, // Head interface
   8032, // X/Y motion control
   8033, // Feeder Front (1-33)
   8034, // Feeder Back (34-66)
   8035, // Track control
-  8040, // 8140, // Left camera
-  8041, // 8141, // Right camera
-  8042, // 8142, // Front IC camera
-  8043, // 8143, // Back IC camera
 ];
 
 #[tokio::main]

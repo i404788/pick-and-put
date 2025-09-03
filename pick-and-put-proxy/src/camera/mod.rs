@@ -3,10 +3,8 @@ mod capture_args;
 mod capture_nozzles;
 mod captured_image;
 mod px_conversion;
-mod side_aware_flip;
 
 pub use camera_routes::router;
-pub use side_aware_flip::side_aware_flip;
 
 use std::sync::OnceLock;
 
@@ -43,7 +41,7 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Capt
       })
       .await;
 
-      lock.set(instance);
+      lock.set(instance).ok();
       lock.get().unwrap()
     }
   };
