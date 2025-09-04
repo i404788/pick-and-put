@@ -7,7 +7,7 @@ use tokio::time::sleep;
 
 use crate::{
   database::{self, DatabaseEntryDb, PickupParams},
-  feeder,
+  feeder::{self, get_feederman},
   head::{self, Align, move_wait},
   nozzle::get_nozzleman,
   position::Position,
@@ -103,8 +103,12 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
 
   let NozzlePosition { x, y, z, rotation } = args.from.coords()?;
 
+  let feederman_mutex = get_feederman().await;
+
   if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
-    feeder::feeder_action(feeder_id, feeder::FeederAction::Open).await?;
+    let mut feederman = feederman_mutex.lock().await;
+    feederman.open_one(feeder_id as usize).await?;
+
     sleep(Duration::from_millis(50)).await;
   }
 
@@ -133,7 +137,8 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
 
   if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
-    feeder::feeder_action(feeder_id, feeder::FeederAction::Close).await?;
+    let mut feederman = feederman_mutex.lock().await;
+    feederman.close_one(feeder_id as usize).await?;
   }
 
   Ok(())

@@ -6,7 +6,14 @@ use super::*;
 
 #[qubit::handler(mutation)]
 async fn action(_ctx: RouteCtx, id: u8, do_action: FeederAction) -> crate::Result<()> {
-  super::feeder_action(id, do_action).await
+  let mut feederman = get_feederman().await.lock().await;
+
+  match do_action {
+    FeederAction::Open => feederman.open_one(id as usize).await?,
+    FeederAction::Close => feederman.close_one(id as usize).await?,
+  };
+
+  Ok(())
 }
 
 /// Returns all the components that are expected to be in feeders.
