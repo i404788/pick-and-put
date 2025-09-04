@@ -51,7 +51,7 @@ pub enum NeodenConveyorCommand {
 
     #[deku(id = 0x06)]
     Move {
-        tack_id: u8,
+        track_id: u8,
         /// Typical range >10
         torque: i16,
         /// Each step is ~0.725mm
@@ -108,11 +108,15 @@ impl ConveyorMan {
         ConveyorMan { socket: client }
     }
 
+    pub async fn status(&self) -> Result<ConveyorStatusResponse, PnpCommunicationError> {
+        self.command(NeodenConveyorCommand::Status).await
+    }
+
     pub async fn set_track_width(
-        &mut self,
+        &self,
         width: f32,
         force: bool,
-    ) -> Result<(), PnpCommunicationError> {
+    ) -> Result<ConveyorStatusResponse, PnpCommunicationError> {
         let status = self
             .socket
             .deku_cmd::<ConveyorStatusResponse>(NeodenConveyorCommand::Status)
@@ -128,17 +132,35 @@ impl ConveyorMan {
             return Err(PnpCommunicationError::StateError("PCB still on track"));
         }
 
-        self.command(NeodenConveyorCommand::SetTrackSize {
-            raw_track_size: width - 49.,
-            speed: 50.0,
-            max_size: 200.,
-        })
-        .await?;
+        let status = self
+            .command(NeodenConveyorCommand::SetTrackSize {
+                raw_track_size: width - 49.,
+                speed: 50.0,
+                max_size: 200.,
+            })
+            .await?;
 
-        Ok(())
+        Ok(status)
     }
 
-    pub async fn load_pcb(&mut self, pcb_length: f32) -> Result<(), PnpCommunicationError> {
+    pub async fn move_track(
+        &self,
+        id: u8,
+        length: f32,
+    ) -> Result<ConveyorStatusResponse, PnpCommunicationError> {
+        Ok(self
+            .socket
+            .deku_cmd::<ConveyorStatusResponse>(NeodenConveyorCommand::Move {
+                track_id: id,
+                torque: 100,
+                steps: length / 0.725,
+                speed: 500.,
+                accel: 1500.,
+            })
+            .await?)
+    }
+
+    pub async fn load_pcb(&self, pcb_length: f32) -> Result<(), PnpCommunicationError> {
         self.socket
             .deku_cmd::<ConveyorStatusResponse>(NeodenConveyorCommand::SetClamp { pressure: 0. })
             .await?;
@@ -146,7 +168,7 @@ impl ConveyorMan {
         let status = self
             .socket
             .deku_cmd::<ConveyorStatusResponse>(NeodenConveyorCommand::Move {
-                tack_id: 0,
+                track_id: 0,
                 torque: 100,
                 steps: (pcb_length + 360.) / 0.725,
                 speed: 500.,
@@ -155,6 +177,7 @@ impl ConveyorMan {
             .await?;
 
         let mut pcb_detected = false;
+        // TODO: timeout
         loop {
             sleep(Duration::from_millis(50)).await;
             let status = self
@@ -183,7 +206,7 @@ impl ConveyorMan {
 
         self.socket
             .deku_cmd::<ConveyorStatusResponse>(NeodenConveyorCommand::Move {
-                tack_id: 0,
+                track_id: 0,
                 torque: 100,
                 steps: (pcb_length + 360.) / 0.725,
                 speed: 500.,
@@ -199,7 +222,7 @@ impl ConveyorMan {
 
         self.socket
             .deku_cmd::<ConveyorStatusResponse>(NeodenConveyorCommand::Move {
-                tack_id: 1,
+                track_id: 1,
                 torque: 100,
                 steps: 500. / 0.725,
                 speed: 500.,
@@ -242,7 +265,7 @@ impl ConveyorMan {
         if status.sensor_blocker {
             self.socket
                 .deku_cmd::<ConveyorStatusResponse>(NeodenConveyorCommand::Move {
-                    tack_id: 1,
+                    track_id: 1,
                     torque: 100,
                     steps: (pcb_length + 100.) / 0.725,
                     speed: 500.,
@@ -254,7 +277,7 @@ impl ConveyorMan {
 
             self.socket
                 .deku_cmd::<ConveyorStatusResponse>(NeodenConveyorCommand::Move {
-                    tack_id: 2,
+                    track_id: 2,
                     torque: 100,
                     steps: (300. - pcb_length) / 0.725,
                     speed: 500.,
@@ -266,7 +289,7 @@ impl ConveyorMan {
         Ok(())
     }
 
-    pub async fn wait_until_idle(&mut self) -> Result<(), PnpCommunicationError> {
+    pub async fn wait_until_idle(&self) -> Result<(), PnpCommunicationError> {
         loop {
             sleep(Duration::from_millis(50)).await;
             let status = self
@@ -289,7 +312,7 @@ impl ConveyorMan {
     }
 
     pub async fn command(
-        &mut self,
+        &self,
         cmd: NeodenConveyorCommand,
     ) -> Result<ConveyorStatusResponse, PnpCommunicationError> {
         match cmd {

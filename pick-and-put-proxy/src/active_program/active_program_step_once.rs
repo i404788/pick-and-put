@@ -1,9 +1,14 @@
+use std::time::Duration;
+
 use image::Rgba;
 use imageproc::image::GrayImage;
 use pick_and_put_lib::computer_vision::find_fiducial;
+use protocol::neoden_k1830::conveyor::NeodenConveyorCommand;
+use tokio::time::Timeout;
 
 use crate::{
-  PnpError, format_aplog, head::move_wait, nozzle::get_nozzleman, position::Position, px_to_mm,
+  PnpError, conveyor::get_conveyorman, format_aplog, head::move_wait, nozzle::get_nozzleman,
+  position::Position, px_to_mm,
 };
 
 use super::ActiveProgramNext;
@@ -30,35 +35,42 @@ pub async fn active_program_step_once() -> crate::Result<()> {
     }
 
     ActiveProgramNext::ConveyerMove => {
-      use crate::conveyor::{
-        ConveyorAction as Action, ConveyorMoveArgs, conveyor_action, move_and_wait,
-      };
+      let conveyorman = get_conveyorman().await;
 
-      conveyor_action(&Action::Unblock).await?;
-      conveyor_action(&Action::Lower).await?;
-      // 125mm is the length of the blocking element. We want to move the PCB just after the blocker.
-      // move_and_wait(&[1, 2, 3], &ConveyorMoveArgs::new(pcb_width as i16 + 125)).await?;
-      move_and_wait(&[1, 2, 3], &ConveyorMoveArgs::new(pcb_width as i16 + 250)).await?;
-
-      conveyor_action(&Action::Block).await?;
-      move_and_wait(&[1, 2, 3], &ConveyorMoveArgs::new(pcb_width as i16 * 3)).await?;
-
-      conveyor_action(&Action::Raise).await?;
+      tokio::time::timeout(Duration::from_secs(5), conveyorman.load_pcb(pcb_width))
+        .await
+        .map_err(|_| crate::PnpError::UnexpectedError("Timeout loading pcb".to_string()))??;
 
       active.matrix_pcb = None;
       active.next = ActiveProgramNext::DetectMatrix;
     }
     ActiveProgramNext::RealignCurrent => {
-      use crate::conveyor::{
-        ConveyorAction as Action, ConveyorMoveArgs, conveyor_action, move_and_wait,
-      };
+      let conveyorman = get_conveyorman().await;
 
-      conveyor_action(&Action::Lower).await?;
-      move_and_wait(&[1, 2], &ConveyorMoveArgs::new_step(-50, 1.0)).await?;
+      conveyorman
+        .command(NeodenConveyorCommand::SetClamp { pressure: 0. })
+        .await?;
 
-      conveyor_action(&Action::Block).await?;
-      move_and_wait(&[1, 2], &ConveyorMoveArgs::new_step(50, 1.5)).await?;
-      conveyor_action(&Action::Raise).await?;
+      // FIXME: we don't know how to go back
+      // move_and_wait(&[1, 2], &ConveyorMoveArgs::new_step(-50, 1.0)).await?;
+
+      conveyorman
+        .command(NeodenConveyorCommand::SetBlock {
+          state: protocol::neoden_k1830::conveyor::BlockState::Block,
+        })
+        .await?;
+
+      conveyorman.move_track(1, 50.).await?;
+      conveyorman.move_track(2, 50.).await?;
+      // conveyorman.command(NeodenConveyorCommand::Move { tack_id: 1, torque: , steps: (), speed: (), accel: () })
+      conveyorman.wait_until_idle().await?;
+
+      conveyorman
+        .command(NeodenConveyorCommand::SetBlock {
+          state: protocol::neoden_k1830::conveyor::BlockState::Unblock,
+        })
+        .await?;
+      // conveyor_action(&Action::Raise).await?;
 
       active.matrix_pcb = None;
       active.next = ActiveProgramNext::DetectMatrix;
