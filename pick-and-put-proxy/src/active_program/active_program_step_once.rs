@@ -230,6 +230,7 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
 
     // XY Where origin is machine origin
     let fiducial_xy = Vector2::new(trans_fid.x + center_x, trans_fid.y + center_y);
+    let fiducial_xy = Vector2::new(trans_fid.x + center_x, trans_fid.y + center_y);
 
     // Found fiducial, add to dataset B
     dataset_b.push(fiducial_xy);
@@ -244,7 +245,7 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     .publish();
 
   // Check with the matrix the first fiducial again
-  for fiducial in &active.program.fiducials[0..1] {
+  for fiducial in &active.program.fiducials[0..2] {
     let fiducial = nalgebra::Point2::new(fiducial.x, fiducial.y);
     let fiducial = matrix.transform_point(&fiducial);
 
