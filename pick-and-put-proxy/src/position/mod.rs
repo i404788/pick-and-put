@@ -1,5 +1,3 @@
-use crate::head::is_head_xy_ok;
-
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum Position {

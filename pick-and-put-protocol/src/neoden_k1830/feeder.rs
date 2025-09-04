@@ -1,7 +1,7 @@
 use crate::{PnpCommunicationError, neoden_k1830::SeqUdp};
 use core::panic;
 use deku::prelude::*;
-use std::net::Ipv4Addr;
+use std::{collections::BTreeMap, net::Ipv4Addr};
 
 use super::NeodenCommand;
 
@@ -76,6 +76,7 @@ impl FeederMan {
     }
 
     pub async fn assert_state(&self) -> Result<(), PnpCommunicationError> {
+        // TODO: for some reason deku_cmd freezes here, need to figure out why in order to update our state
         let data = NeodenFeederCommand::Actuate {
             feeders: self.state[0..34].try_into().unwrap(),
         }
@@ -114,16 +115,44 @@ impl FeederMan {
         self.assert_state().await
     }
 
-    pub async fn open_one(&mut self, id: usize) -> Result<(), PnpCommunicationError> {
+    fn get_mut(&mut self, id: usize) -> Option<&mut FeederState> {
         match id {
-            1..=33 => {
-                self.state[id - 1] = FeederState::Open;
-            }
-            34..=66 => {
-                self.state[67 - (id - 34)] = FeederState::Open;
-            }
-            _ => panic!("Invalid feeder id {}", id),
+            1..=33 => self.state.get_mut(id - 1),
+            34..=66 => self.state.get_mut(67 - (id - 34)),
+            _ => None,
         }
+    }
+
+    pub async fn batch_mutate(
+        &mut self,
+        to_mutate: BTreeMap<usize, FeederState>,
+    ) -> Result<(), PnpCommunicationError> {
+        for (id, value) in to_mutate.into_iter() {
+            let feeder = self
+                .get_mut(id)
+                .ok_or(PnpCommunicationError::StateError("Bad feeder id"))?;
+
+            *feeder = value;
+        }
+        self.assert_state().await
+    }
+
+    pub async fn close_one(&mut self, id: usize) -> Result<(), PnpCommunicationError> {
+        let feeder = self
+            .get_mut(id)
+            .ok_or(PnpCommunicationError::StateError("Bad feeder id"))?;
+
+        *feeder = FeederState::Close;
+
+        self.assert_state().await
+    }
+
+    pub async fn open_one(&mut self, id: usize) -> Result<(), PnpCommunicationError> {
+        let feeder = self
+            .get_mut(id)
+            .ok_or(PnpCommunicationError::StateError("Bad feeder id"))?;
+
+        *feeder = FeederState::Open;
 
         self.assert_state().await
     }

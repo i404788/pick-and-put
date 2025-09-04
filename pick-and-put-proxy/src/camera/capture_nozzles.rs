@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
-use std::time::Duration;
 
 use image::GrayImage;
-use tokio::time::sleep;
 
 use crate::PnpError;
+use crate::head::move_wait;
 use crate::nozzle::get_nozzleman;
 use crate::position::Position;
 
@@ -28,10 +27,8 @@ pub async fn capture_nozzle(
     }
   };
 
-  head::move_and_wait(
-    &head::HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle_id).with_speed_prec(speed_prec),
-  )
-  .await?;
+  move_wait(head::HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle_id).with_speed_prec(speed_prec))
+    .await?;
 
   let nozzleman = get_nozzleman().await;
   nozzleman.move_nozzle(nozzle_id, 8., None, None).await?;
@@ -58,8 +55,9 @@ pub async fn capture_all_nozzles(
     }
   };
 
-  head::move_and_wait(&head::HeadMoveTo::new_nozzle(cam_x, cam_y, 1)).await?;
-
+  // Sweep across all nozzles in once go
+  // FIXME: move this to triggered capture
+  move_wait(head::HeadMoveTo::new_nozzle(cam_x, cam_y, 1)).await?;
   let move_to = head::HeadMoveTo::new_nozzle(cam_x, cam_y, 8)
     .with_speed(80.0)
     .with_accel(1500.0);
@@ -79,10 +77,9 @@ pub async fn capture_all_nozzles(
     //   log::error!("Error in nozzle down camera seq: {e:?}");
     // };
 
-    sleep(Duration::from_millis(60)).await;
     images[i as usize] = camera::capture(side, &args).await;
 
-    nozzleman.move_nozzle(id, 20., None, None).await;
+    nozzleman.move_nozzle(id, 20., None, None).await?;
   }
 
   let mut map = BTreeMap::new();

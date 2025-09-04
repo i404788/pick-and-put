@@ -6,7 +6,24 @@ use super::*;
 
 #[handler(mutation, name = "moveTo")]
 async fn move_to(_ctx: RouteCtx, tracks: Vec<u8>, args: ConveyorMoveArgs) -> crate::Result<()> {
-  super::move_and_wait(&tracks, &args).await?;
+  let conveyorman = get_conveyorman().await;
+
+  for track_id in tracks.into_iter() {
+    conveyorman
+      .command(
+        protocol::neoden_k1830::conveyor::NeodenConveyorCommand::Move {
+          track_id,
+          torque: args.torque.unwrap_or(100),
+          steps: args.mm / 0.725,
+          speed: args.speed.unwrap_or(500.),
+          accel: args.acceleration.unwrap_or(1500.),
+        },
+      )
+      .await?;
+  }
+
+  conveyorman.wait_until_idle().await?;
+
   Ok(())
 }
 

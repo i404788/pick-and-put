@@ -1,4 +1,3 @@
-mod head_memory;
 mod head_move_to;
 mod head_routes;
 mod initialize;
@@ -8,13 +7,17 @@ pub use head_routes::router;
 
 pub use head_move_to::*;
 pub use initialize::initialize;
+use protocol::{
+  PnpCommunicationError,
+  neoden_k1830::move_xy::{MoveMan, NeodenMoveResp, Waypoint},
+};
 
 use std::{fmt::Display, time::Duration};
 
-use log::{debug, warn};
-use tokio::time::sleep;
+use log::debug;
+use tokio::sync::OnceCell;
 
-use crate::{Notifier, PacketBuilder, ensure, nozzle::get_nozzleman, seq, udp::get_udp_socket};
+use crate::{Notifier, ensure, nozzle::get_nozzleman};
 
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -23,6 +26,31 @@ pub struct HeadPosition {
   pub target_x: f32,
   pub current_y: f32,
   pub target_y: f32,
+}
+
+impl TryFrom<NeodenMoveResp> for HeadPosition {
+  type Error = PnpCommunicationError;
+
+  fn try_from(value: NeodenMoveResp) -> Result<Self, Self::Error> {
+    match value {
+      NeodenMoveResp::HeadPosition {
+        target_x,
+        current_x,
+        target_y,
+        current_y,
+        ..
+      } => Ok(HeadPosition {
+        current_x,
+        target_x,
+        current_y,
+        target_y,
+      }),
+
+      NeodenMoveResp::Uninitialized { .. } => Err(PnpCommunicationError::StateError(
+        "Got uninitialized head packet for position status",
+      ))?,
+    }
+  }
 }
 
 impl Display for HeadPosition {
@@ -34,43 +62,45 @@ impl Display for HeadPosition {
   }
 }
 
-pub(crate) const ADDR: &str = "192.168.1.32:8032";
-pub(crate) const PORT: u16 = 8032;
+static MOVEMAN: tokio::sync::OnceCell<MoveMan> = OnceCell::const_new();
+
+pub async fn get_moveman() -> &'static MoveMan {
+  MOVEMAN
+    .get_or_init(async || MoveMan::new().await.expect("Failed to initialize moveman"))
+    .await
+}
 
 pub(crate) static POSITION: Notifier<HeadPosition> = Notifier::new();
 
-macro_rules! send_forget {
-  ($msg: expr) => {
-    let _ = POSITION.send($msg).await;
-  };
+pub async fn push_position(resp: NeodenMoveResp) -> crate::Result<()> {
+  POSITION.send(&HeadPosition::try_from(resp)?).await;
+  Ok(())
 }
 
-pub async fn wait_until(x: f32, y: f32, align: Align) -> crate::Result<()> {
-  let started = tokio::time::Instant::now();
-  let (x, y) = get_aligned_xy(x, y, &align)?;
+pub fn is_head_xy_ok(x: f32, y: f32, align: &Align) -> crate::Result<bool> {
+  let (x, y) = get_aligned_xy(x, y, align)?;
+  Ok((0.0..=600.0).contains(&y) && (0.0..=615.0).contains(&x))
+}
+
+// Preferred way to move (updates frontend continuously)
+pub async fn move_wait(args: HeadMoveTo) -> crate::Result<()> {
+  let moveman = get_moveman().await;
+
+  let waypoint = Waypoint::try_from(args)?;
+  moveman.move_xy(waypoint).await?;
+
+  // Manual loop to update positions
   loop {
-    sleep(Duration::from_millis(100)).await;
-    let pos = get_position().await?;
-    send_forget!(&pos);
-
-    debug!("Waiting for pos {x}:{y}: {pos}");
-    if pos.current_x >= x - 4.0
-      && pos.current_x <= x + 4.0
-      && pos.current_y >= y - 4.0
-      && pos.current_y <= y + 4.0
-    {
-      debug!("Reached position: {}, {}", pos.current_x, pos.current_y);
-      sleep(Duration::from_millis(100)).await;
-      return Ok(());
+    let status = moveman.status().await?;
+    if status.is_idle()? {
+      push_position(status).await?;
+      break;
     }
 
-    if started.elapsed() > Duration::from_secs(5) {
-      warn!("Waited too long for head to reach position {x}:{y} (current: {pos})");
-      return Err(crate::PnpError::Timeout(format!(
-        "Head did not reach position {x}:{y} in time"
-      )));
-    }
+    push_position(status).await?;
+    tokio::time::sleep(Duration::from_millis(25)).await;
   }
+  Ok(())
 }
 
 pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
@@ -82,7 +112,7 @@ pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
     align,
   } = *args;
 
-  let udp = get_udp_socket(PORT);
+  let moveman = get_moveman().await;
 
   let (x, y) = get_aligned_xy(x, y, &align)?;
 
@@ -91,24 +121,20 @@ pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
   ensure!(ARG, x >= 0.0, "X must be non-negative (got: {x})");
   ensure!(ARG, x <= 615.0, "X must be no more than 615.0 (got {x})");
 
-  if head_memory::is_there(x, y) {
-    return Ok(());
-  }
-
-  head_memory::set_memory(x, y);
   let nozzleman = get_nozzleman().await;
   nozzleman.zero_nozzles().await?;
 
-  let cmd = get_move_cmd(seq(), x, y, speed, acceleration);
+  let mut target = Waypoint::new(x, y);
+  if let Some(speed) = speed {
+    target = target.with_speed(speed);
+  }
 
-  udp.send_to(ADDR, &cmd).await?;
-  debug!("Sent move command: {x}:{y} (sp: {speed:?}) (acc: {acceleration:?})");
+  if let Some(accel) = acceleration {
+    target = target.with_accel(accel);
+  }
 
-  let mut buff = [0u8; 1024];
-  let size = udp.recv_buff(&mut buff).await?;
-
-  let pos = parse_move_resp(&buff[..size])?;
-  send_forget!(&pos);
+  debug!("Sending move command: {target:?}");
+  push_position(moveman.move_xy(target).await?).await?;
 
   Ok(())
 }

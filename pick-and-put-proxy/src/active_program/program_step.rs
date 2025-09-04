@@ -271,7 +271,7 @@ async fn scan_single_nozzle(
 
   let center = rect.center();
   let scanned_x = px_to_mm(center.x - img_width / 2.0, CameraSide::Back);
-  let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
+  let scanned_y = -px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
   let scanned_angle = rect.rotation();
 
   format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x:.2}, {scanned_y:.2} {scanned_angle:.0}°)")

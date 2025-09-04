@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use nalgebra::Matrix3;
-use pick_and_put_lib::kicad::KicadPcbFile;
 
 use crate::database::ProgramDef;
 
