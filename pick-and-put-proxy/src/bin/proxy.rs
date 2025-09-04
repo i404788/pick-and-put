@@ -1,9 +1,15 @@
-use std::{env::args, fs};
+use std::{convert::Infallible, env::args, fs};
 
-use axum::routing::post;
+use axum::{
+  body::Body,
+  response::{IntoResponse, Sse, sse::KeepAlive},
+  routing::{get, post},
+};
+use futures::{StreamExt, stream};
+use image::codecs::jpeg::JpegEncoder;
 use log::*;
 use pick_and_put_proxy::{
-  RouteCtx, axum_file_handler, get_router,
+  CameraSide, RouteCtx, axum_file_handler, get_router, stream_mjpeg,
   udp::{SimpleUdp, UDP_SOCKETS},
 };
 use tokio::net::TcpListener;
@@ -57,6 +63,7 @@ async fn main() {
   let axum_router = axum::Router::<()>::new()
     .nest_service("/rpc", qubit_service)
     .nest_service("/files", ServeDir::new(axum_file_handler::PATH))
+    .route("/mjpeg/{side}", get(stream_mjpeg))
     .route("/upload/{path}", post(axum_file_handler::save_request_body))
     .layer(cors);
 

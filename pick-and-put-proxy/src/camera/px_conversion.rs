@@ -5,8 +5,9 @@ pub fn px_to_mm(px: f32, side: super::CameraSide) -> f32 {
     // TODO: Find out if it's (0.02 which works) or (0.04 which has been calculated)
     super::CameraSide::Left | super::CameraSide::Right => px * 0.02, // 200 px on the Left Cam is 8mm
 
-    // TODO: Find out if it's (0.02149 which works) or (0.04278 which has been calculated)
-    super::CameraSide::Front | super::CameraSide::Back => px * 0.0208, // 187 px on the Back Cam is 8mm
+    // 467px is 10mm
+    // So 1px is 0.0214132762313mm
+    super::CameraSide::Front | super::CameraSide::Back => px * 0.021_413_276,
   }
 }
 

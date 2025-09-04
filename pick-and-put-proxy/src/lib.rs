@@ -1,5 +1,6 @@
 mod error;
 mod keyspace;
+mod stream_mjpeg;
 
 pub use error::*;
 
@@ -14,15 +15,16 @@ pub use utils::*;
 pub mod axum_file_handler;
 pub mod vision;
 
-pub(crate) mod active_program;
-pub(crate) mod active_program_logs;
-pub(crate) mod camera;
-pub(crate) mod conveyor;
-pub(crate) mod database;
-pub(crate) mod feeder;
-pub(crate) mod head;
+pub mod active_program;
+pub mod active_program_logs;
+pub mod camera;
+pub mod conveyor;
+pub mod database;
+pub mod feeder;
+pub mod head;
 pub mod nozzle;
-pub(crate) mod pickplace;
-pub(crate) mod position;
+pub mod pickplace;
+pub mod position;
 
-pub(crate) use active_program_logs::APLog;
+pub use active_program_logs::APLog;
+pub use stream_mjpeg::stream_mjpeg;

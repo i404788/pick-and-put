@@ -134,11 +134,12 @@ async fn pcb_xy_capture(
     x: point.x,
     y: point.y,
     align: head::Align::CamRight,
-    ..Default::default()
+    speed: Some(800.0),
+    acceleration: Some(3000.0),
   })
   .await?;
 
-  let raw = camera::capture(
+  let image = camera::capture(
     crate::CameraSide::Right,
     &camera::CaptureArgs {
       brightness_prec: Some(0.2),
@@ -149,7 +150,7 @@ async fn pcb_xy_capture(
   )
   .await?;
 
-  Ok(raw.into())
+  Ok(image.into())
 }
 
 #[qubit::handler(mutation, name = "pcbXYPoint")]

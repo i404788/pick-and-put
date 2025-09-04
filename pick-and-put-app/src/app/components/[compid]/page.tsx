@@ -1,13 +1,13 @@
 "use client";
 
 import { CameraFilled } from "@ant-design/icons";
-import { Button, Card, Descriptions, Divider, Empty, Image, Tag } from "antd";
+import { Button, Card, Descriptions, Divider, Empty, Image, Input, InputNumber, Tag } from "antd";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
 // import { FeederParams } from "@/app/feeder-params/[paramId]/page";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { useWebP } from "@/lib/api";
+import { unwrap, useWebP } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { PickupParamsDescription } from "./pickup-params-description";
 
@@ -18,6 +18,18 @@ export default function ComponentPage() {
 
   const { data: component } = useApi(api.db.compDefs.get, id);
   const { src: imageSrc } = useWebP(component?.image);
+
+  const [sizeZ, setSizeZ] = useState(component?.sizeZ ?? 0);
+  useEffect(() => setSizeZ(component?.sizeZ ?? 0), [component]);
+  async function submitSizeZ() {
+    if (!component) return;
+    await api.db.compDefs.put
+      .mutate({
+        ...component,
+        sizeZ: sizeZ ?? null,
+      })
+      .then(unwrap);
+  }
 
   if (!component) return <div>Loading...</div>;
 
@@ -53,7 +65,15 @@ export default function ComponentPage() {
               },
               {
                 label: "Size Z",
-                children: `${component.sizeZ ?? "-"} mm`,
+                children: (
+                  <InputNumber
+                    value={sizeZ}
+                    onChange={(e) => setSizeZ(e!)}
+                    onPressEnter={submitSizeZ}
+                    suffix="mm"
+                    size="small"
+                  />
+                ),
               },
               {
                 label: "Allowed Nozzles",

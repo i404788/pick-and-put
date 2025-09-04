@@ -186,7 +186,13 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     let on_image_xy =
       find_fiducial(&image.clone().into()).ok_or(PnpError::FailedFiducialDetection { x, y })?;
 
-    format_aplog!("Fiducial found at {on_image_xy:?}")
+    // Do not turn Y around!
+    // This is not absolute Y but Y on PCB!
+    // Which has the same origin as the image.
+    let center_y = px_to_mm(on_image_xy.y - image_size / 2.0, crate::CameraSide::Right);
+    let center_x = px_to_mm(on_image_xy.x - image_size / 2.0, crate::CameraSide::Right);
+
+    format_aplog!("Fiducial found at {center_x} {center_y}")
       .with_image(image.clone())
       .with_step(ActiveProgramNext::DetectMatrix)
       .with_drawn(|img| {
@@ -208,20 +214,8 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
       })
       .publish();
 
-    // let mut dyn_image: DynamicImage = image.into();
-    // draw_cross_mut(
-    //   &mut dyn_image,
-    //   Rgba([0, 255, 0, 255]),
-    //   on_image_xy.x as i32,
-    //   on_image_xy.y as i32,
-    // );
-    // publish_scanned(dyn_image, format!("fiducial-{on_pcb_x}-{on_pcb_y}"));
-
     // XY Where origin is machine origin
-    let fiducial_xy = Vector2::new(
-      trans_fid.x + px_to_mm(on_image_xy.x - image_size / 2.0, crate::CameraSide::Right),
-      trans_fid.y + px_to_mm(on_image_xy.y - image_size / 2.0, crate::CameraSide::Right),
-    );
+    let fiducial_xy = Vector2::new(trans_fid.x + center_x, trans_fid.y + center_y);
 
     // Found fiducial, add to dataset B
     dataset_b.push(fiducial_xy);
@@ -236,7 +230,7 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     .publish();
 
   // Check with the matrix the first fiducial again
-  for fiducial in &active.program.fiducials[0..1] {
+  for fiducial in &active.program.fiducials[0..2] {
     let fiducial = nalgebra::Point2::new(fiducial.x, fiducial.y);
     let fiducial = matrix.transform_point(&fiducial);
 

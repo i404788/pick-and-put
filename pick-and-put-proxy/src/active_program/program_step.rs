@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use nalgebra::Matrix3;
+use pick_and_put_lib::computer_vision::AngledRect;
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_program::ActiveProgramNext;
@@ -23,7 +24,6 @@ pub enum ActiveProgramStep {
     pcb_x: f32,
     pcb_y: f32,
     rotation: Option<f32>,
-    z: Option<i16>,
     comp_def_id: uuid::Uuid,
   },
 
@@ -48,29 +48,31 @@ impl ActiveProgramStep {
         rotation,
         pcb_x,
         pcb_y,
-        z,
         comp_def_id,
       } => {
+        let comp_def = CompDef::db_get(comp_def_id)?;
         let matrix_pcb = active.matrix_pcb.unwrap_or_else(|| {
           log::warn!("No PCB matrix set, using identity matrix");
           Matrix3::identity()
         });
-
-        let rect_nozzle = active.matrix_nozzles.remove(nozzle_id).unwrap_or_else(|| {
-          log::warn!("No nozzle matrix set, using identity matrix");
-          active_program::NozzleScan::default()
-        });
-
         let point = nalgebra::Point2::new(*pcb_x, *pcb_y);
         println!("original: {point:?}");
         let point = matrix_pcb.transform_point(&point);
         println!("+ matrix pcb   : {point:?}");
-        let rot_offset = rect_nozzle.rotation_matrix() * -rect_nozzle.vector2();
-        let point = point + rot_offset;
+
+        let scan = active.matrix_nozzles.remove(nozzle_id).unwrap_or_else(|| {
+          log::warn!("No nozzle matrix set, using identity matrix");
+          active_program::NozzleScan::default()
+        });
+
+        // let rot_offset = rect_nozzle.rotation_matrix() * rect_nozzle.vector2();
+        // let rot_offset = rect_nozzle.vector2(); // Currently this works better
+        let nozzle_offset = nalgebra::Vector2::new(scan.scanned_x, scan.scanned_y);
+        let point = point - nozzle_offset;
         println!("+ matrix nozzle: {point:?}");
 
         // We rotate in the nozzle scan step. However, let's rotate back when we can.
-        let rotation = rotation.unwrap_or(0.0) - rect_nozzle.scanned_angle;
+        let rotation = rotation.unwrap_or(0.0) - scan.scanned_angle;
 
         let (pcb_width, pcb_height) = active.board_size_transformed();
         let (x, y) = crate::position::Position::OnPcb {
@@ -87,7 +89,7 @@ impl ActiveProgramStep {
           to: pickplace::PlacedownTo::Place {
             x,
             y,
-            z: *z,
+            z: Some((0.0 + comp_def.size_z.unwrap_or(0.0)) as i16 * 100),
             rotation: None,
           },
         })
@@ -102,7 +104,6 @@ impl ActiveProgramStep {
           )
           .await;
 
-        let comp_def = CompDef::db_get(comp_def_id)?;
         if comp_def.feeder_params.is_none()
           || comp_def.feeder_params.unwrap().confirmed != Some(true)
         {
@@ -150,6 +151,16 @@ impl ActiveProgramStep {
 
         for (nozzle_id, program_comp) in expected {
           let comp_def = CompDef::db_get(&program_comp.id)?;
+
+          nozzleman
+            .rotate_nozzle(
+              *nozzle_id,
+              program_comp.angle.unwrap_or(0.0),
+              Some((active.speed_prec * 500.).round() as u16),
+              None,
+            )
+            .await;
+
           let result = scan_single_nozzle(
             *nozzle_id,
             *side,
@@ -162,14 +173,6 @@ impl ActiveProgramStep {
 
           if let Some(scan) = result {
             let rotation = program_comp.angle.unwrap_or(0.0) - scan.scanned_angle;
-            nozzleman
-              .rotate_nozzle(
-                *nozzle_id,
-                rotation,
-                Some((active.speed_prec * 500.).round() as u16),
-                None,
-              )
-              .await;
 
             active.matrix_nozzles.insert(*nozzle_id, scan);
           } else {
@@ -236,18 +239,19 @@ async fn scan_single_nozzle(
   };
 
   if comp_def.size_x.is_some() && comp_def.size_y.is_some() {
-    let width = px_to_mm(rect.width(), CameraSide::Back);
-    let height = px_to_mm(rect.height(), CameraSide::Back);
+    let got_w = px_to_mm(rect.width(), CameraSide::Back);
+    let got_h = px_to_mm(rect.height(), CameraSide::Back);
+    let exp_w = comp_def.size_x.unwrap();
+    let exp_h = comp_def.size_y.unwrap();
+    let t = 0.25; // Tolerance
 
-    if (width - comp_def.size_x.unwrap()).abs() > 0.5
-      || (height - comp_def.size_y.unwrap()).abs() > 0.5
+    // Check if dimensions are within tolerance
+    // Sometimes the gotten w is actually the height, so check both ways
+    if ((got_w - exp_w).abs() > t && (got_h - exp_h).abs() > t)
+      || (got_w - exp_h).abs() > t && (got_h - exp_w).abs() > t
     {
       format_aplog!(
-      "Scanned nozzle {nozzle_id} on {side:?} but component size mismatch\n  {} x {} vs expected {} x {}",
-      rect.width(),
-      rect.height(),
-      comp_def.size_x.unwrap_or(0.0),
-      comp_def.size_y.unwrap_or(0.0)
+      "Scanned nozzle {nozzle_id} on {side:?} but component size mismatch\n  {got_w:.2} x {got_h:.2} vs expected {exp_w:.2} x {exp_h:.2}"
     )
     .with_image(dyn_img)
     .with_drawn(|img| {
@@ -261,12 +265,6 @@ async fn scan_single_nozzle(
         .set_air_control(nozzle_id, Blow)
         .await?;
 
-      // pickplace::placedown(&pickplace::PlaceDown {
-      //   nozzle_id,
-      //   to: pickplace::PlacedownTo::Waste,
-      // })
-      // .await?;
-
       return Ok(None);
     }
   }
@@ -276,14 +274,65 @@ async fn scan_single_nozzle(
   let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
   let scanned_angle = rect.rotation();
 
-  format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x}, {scanned_y} {scanned_angle}°)")
-    .with_image_marked(dyn_img, format!("{} degrees {}x{}", rect.rotation(), px_to_mm(rect.width(), side), px_to_mm(rect.height(), side)))
+  format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x:.2}, {scanned_y:.2} {scanned_angle:.0}°)")
+    .with_image_marked(dyn_img, format!("size: {:.2}x{:.2}", px_to_mm(rect.width(), side), px_to_mm(rect.height(), side)))
     .with_drawn(|img| {
       use imageproc::drawing::*;
       draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
       draw_cross_mut(img, Rgba([0, 255, 0, 255]), img.height() as i32 / 2, img.width() as i32 / 2);
     })
     .publish();
+
+  {
+    let scan = super::NozzleScan {
+      scanned_x,
+      scanned_y,
+      scanned_angle,
+      placement_angle,
+    };
+
+    let (cam_x, cam_y) = match side {
+      CameraSide::Back => position::Position::CameraBack.into_xy()?,
+      CameraSide::Front => position::Position::CameraFront.into_xy()?,
+
+      side => {
+        return Err(PnpError::BadRequest(format!(
+          "Invalid {side:?} must be back/front"
+        )));
+      }
+    };
+
+    let offset = nalgebra::Vector2::new(scan.scanned_x, -scan.scanned_y);
+    let point = nalgebra::Vector2::new(cam_x, cam_y) - offset;
+
+    head::move_and_wait(
+      &head::HeadMoveTo::new_nozzle(point.x, point.y, nozzle_id).with_speed_prec(speed_prec),
+    )
+    .await?;
+
+    let nozzleman = get_nozzleman().await;
+    nozzleman.move_nozzle(nozzle_id, 8., None, None).await?;
+    nozzleman.wait_for_idle().await?;
+
+    let image = camera::capture(side, &args).await.unwrap();
+    nozzleman.move_nozzle(nozzle_id, 20., None, None).await?;
+
+    let rect = find_bounding_rect(&image.clone().into()).unwrap();
+    let center = rect.center();
+    let scanned_x = px_to_mm(center.x - img_width / 2.0, CameraSide::Back);
+    let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
+    println!("Second scan: {scanned_x};{scanned_y} {}", rect.rotation());
+    println!("Expected angle {placement_angle}");
+
+    let mut image = quick_crosshair(image);
+    imageproc::drawing::draw_hollow_polygon_mut(
+      &mut image,
+      &rect.polygon(),
+      Rgba([0, 255, 0, 255]),
+    );
+
+    image.save("./nozzle.png").unwrap();
+  }
 
   Ok(Some(super::NozzleScan {
     scanned_x,

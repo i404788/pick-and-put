@@ -2,12 +2,14 @@ mod clean_temp_images;
 mod make_db_routes;
 mod make_router;
 mod packet_builder;
+mod quick_crosshair;
 mod route_args;
 mod seq;
 mod subscribable;
 
 pub use clean_temp_images::*;
 pub use packet_builder::*;
+pub use quick_crosshair::*;
 pub use seq::*;
 pub use subscribable::*;
 

@@ -126,6 +126,7 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   nozzleman.move_nozzle(nzid, 20., None, None).await?;
   // FIXME: this rotation is unecessary in theory
   nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
+  nozzleman.wait_for_idle().await?;
 
   if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
     feeder::feeder_action(feeder_id, feeder::FeederAction::Close).await?;

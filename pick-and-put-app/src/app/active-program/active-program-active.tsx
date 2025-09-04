@@ -66,7 +66,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
     );
 
     const image = await api.activeProgram.pcbXYCapture
-      .mutate(previous.pcb_x, previous.pcb_y)
+      .mutate(previous.pcb_x, previous.pcb_y, previous.nozzle_id)
       .then(unwrap);
 
     await api.head.moveToWait.mutate({ align: "Center", x: 300, y: 300 }).then(unwrap);
@@ -467,8 +467,11 @@ function ActiveProgramStepLine({
     const nzid = step.nozzle_id;
     const image = await api.activeProgram.pcbXYCapture.mutate(x, y, nzid).then(unwrap);
 
+    const webp = await getWebP(api, image);
+    const src = await quickCrosshair(webp);
+
     modal.info({
-      content: <OverlayPcb entryId={image.id} nozzleId={nzid} activeProgram={active} />,
+      content: <img src={src} />,
       title: "Crosshair",
       width: 600,
     });

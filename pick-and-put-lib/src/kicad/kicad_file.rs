@@ -117,27 +117,28 @@ impl KicadPcbFile {
       let a_dist = (a.x - offset_x) + (a.y - offset_y);
       let b_dist = (b.x - offset_x) + (b.y - offset_y);
       a_dist
-        .partial_cmp(&b_dist)
+        .abs()
+        .partial_cmp(&b_dist.abs())
         .unwrap_or(std::cmp::Ordering::Equal)
     });
 
     // Initialize corners to the first point
     let mut topleft = &all[0];
-    let mut topright = &all[1];
-    let mut bottomleft = &all[2];
-    let mut bottomright = &all[3];
+    let mut topright = &all[0];
+    let mut bottomleft = &all[0];
+    let mut bottomright = &all[0];
 
-    for pt in &all[4..] {
-      if pt.x < topleft.x && pt.y < topleft.y && topleft != pt {
+    for pt in &all[1..] {
+      if pt.x <= topleft.x && pt.y <= topleft.y {
         topleft = pt;
       }
-      if pt.x > topright.x && pt.y < topright.y && topright != pt {
+      if pt.x >= topright.x && pt.y <= topright.y {
         topright = pt;
       }
-      if pt.x < bottomleft.x && pt.y > bottomleft.y && bottomleft != pt {
+      if pt.x <= bottomleft.x && pt.y >= bottomleft.y {
         bottomleft = pt;
       }
-      if pt.x > bottomright.x && pt.y > bottomright.y && bottomright != pt {
+      if pt.x >= bottomright.x && pt.y >= bottomright.y {
         bottomright = pt;
       }
     }

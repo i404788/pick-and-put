@@ -150,7 +150,6 @@ impl NozzleMemory {
         pcb_y: program_def_comp.y,
         rotation: program_def_comp.angle,
         comp_def_id: program_def_comp.id,
-        z: None,
       });
     }
 

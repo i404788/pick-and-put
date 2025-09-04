@@ -76,6 +76,8 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   } else {
     if loc.rotation != 0.0 {
       // FIXME: this should probably be batched (all nozzles rotating at the same time)
+      // Rotation is done when nozzles have been scanned.
+      // So they kind of are if implemented with scan all nozzles
       nozzleman
         .rotate_nozzle(nzid, loc.rotation, None, None)
         .await?;

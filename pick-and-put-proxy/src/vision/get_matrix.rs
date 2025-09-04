@@ -7,10 +7,10 @@ use nalgebra::*;
 /// Not to confuse with the `dataset B` which are the expected values!
 ///
 pub fn get_matrix(expected: &[Vector2<f32>], received: &[Vector2<f32>]) -> Matrix3<f32> {
-  // Dataset B is the expected values
-  let dataset_b = Matrix2xX::from_columns(expected);
   // Dataset A is the actual values
-  let dataset_a = Matrix2xX::from_columns(received);
+  let dataset_a = Matrix2xX::from_columns(expected);
+  // Dataset B is the expected values
+  let dataset_b = Matrix2xX::from_columns(received);
 
   // ## Finding the centroids
   let centeroid_a = dataset_a.column_mean();

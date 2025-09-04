@@ -14,11 +14,6 @@ pub fn find_fiducial(image: &ImageWasm) -> Option<Point<f32>> {
   let threshold = find_extremes(&gray_image).max_value.saturating_sub(50);
   let contours = find_contours_with_threshold::<i32>(&gray_image, threshold);
 
-  use imageproc::image::{DynamicImage, Rgba, RgbaImage};
-  let canvas: DynamicImage = image.0.clone().into();
-  let mut canvas: RgbaImage = canvas.into_rgba8();
-  let mut color_offset = 0;
-
   let mut tl_points = contours
     .iter()
     .filter_map(|contour| {
@@ -31,15 +26,6 @@ pub fn find_fiducial(image: &ImageWasm) -> Option<Point<f32>> {
       }
 
       let [topleft, topright, bottomright, bottomleft] = min_area_rect(&contour.points);
-
-      imageproc::drawing::draw_hollow_polygon_mut(
-        &mut canvas,
-        &[topleft, topright, bottomright, bottomleft]
-          .iter()
-          .map(|p| Point::new(p.x as f32, p.y as f32))
-          .collect::<Vec<_>>(),
-        Rgba([255, 0, 0, 255]),
-      );
 
       let width = topright.x - topleft.x;
       let height = bottomleft.y - topleft.y;
@@ -57,20 +43,6 @@ pub fn find_fiducial(image: &ImageWasm) -> Option<Point<f32>> {
       Some(Point::new(tl_center.0 / 4.0, tl_center.1 / 4.0))
     })
     .collect::<Vec<_>>();
-
-  for point in &tl_points {
-    let color = Rgba([255, 255u8.saturating_sub(color_offset), 0, 255]);
-    color_offset = color_offset.wrapping_add(10);
-
-    imageproc::drawing::draw_filled_circle_mut(
-      &mut canvas,
-      (point.x as i32, point.y as i32),
-      5,
-      color,
-    );
-  }
-
-  canvas.save("./fff.png").unwrap();
 
   tl_points.sort_by(|a, b| {
     let offset = size / 2.0;

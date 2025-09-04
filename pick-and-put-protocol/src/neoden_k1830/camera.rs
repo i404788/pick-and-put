@@ -349,8 +349,6 @@ impl CameraMan {
 
         self.fill_lines(&mut image, &mut rows_expected, size).await;
 
-        println!("Missing lines {rows_expected:?}");
-
         // TODO: max-retry count
         while !rows_expected.is_empty() {
             // Re-request missing lines
@@ -537,8 +535,6 @@ impl CameraMan {
             .await?;
 
         self.fill_lines(&mut image, &mut rows_expected, size).await;
-
-        println!("Missing lines {rows_expected:?}");
 
         // TODO: max-retry count
         while !rows_expected.is_empty() {

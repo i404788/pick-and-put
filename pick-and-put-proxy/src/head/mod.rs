@@ -159,17 +159,19 @@ async fn wait_until_still() -> crate::Result<HeadPosition> {
 }
 
 fn get_aligned_xy(x: f32, y: f32, align: &Align) -> crate::Result<(f32, f32)> {
+  use offsets::{CAMERA_LEFT_OFFSET as LEFT, CAMERA_RIGHT_OFFSET as RIGHT};
+
   match align {
     Align::Center => Ok((x, y)),
-    Align::CamLeft => Ok((x - offsets::CAMERA_LEFT_OFFSET_X, y)),
-    Align::CamRight => Ok((x - offsets::CAMERA_RIGHT_OFFSET_X, y)),
+    Align::CamLeft => Ok((x + LEFT.0, y + LEFT.1)),
+    Align::CamRight => Ok((x + RIGHT.0, y + RIGHT.1)),
     Align::Nozzle(id) => offsets::nozzle_offset_xy(x, y, *id),
   }
 }
 
 pub fn is_head_xy_ok(x: f32, y: f32, align: &Align) -> crate::Result<bool> {
   let (x, y) = get_aligned_xy(x, y, align)?;
-  Ok(y >= 0.0 && y <= 600.0 && x >= 0.0 && x <= 615.0)
+  Ok((0.0..=600.0).contains(&y) && (0.0..=615.0).contains(&x))
 }
 
 fn parse_move_resp(bytes: &[u8]) -> crate::Result<HeadPosition> {

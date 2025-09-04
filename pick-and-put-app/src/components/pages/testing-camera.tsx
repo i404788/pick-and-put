@@ -15,7 +15,7 @@ export function TestingCamera({ api }: { api: Api }) {
 
   const [images, $images] = useState<string[]>();
   const [loading, $loading] = useState(false);
-  const [contineus, $contineus] = useState(false);
+  const [stream, $stream] = useState(false);
 
   const [side, $side] = useState<CameraSide>("Left");
   const [args, $args] = useState<CaptureArgs>({
@@ -54,15 +54,15 @@ export function TestingCamera({ api }: { api: Api }) {
     }
   }
 
-  useEffect(() => {
-    const int = setInterval(() => {
-      if (contineus) {
-        capture();
-      }
-    }, 1000);
+  // useEffect(() => {
+  //   const int = setInterval(() => {
+  //     if (contineus) {
+  //       capture();
+  //     }
+  //   }, 1000);
 
-    return () => clearInterval(int);
-  }, [contineus]);
+  //   return () => clearInterval(int);
+  // }, [contineus]);
 
   async function captureAll() {
     try {
@@ -78,6 +78,15 @@ export function TestingCamera({ api }: { api: Api }) {
     } finally {
       $loading(false);
     }
+  }
+
+  function getStreamUrl() {
+    const streamUrl = new URL(`http://192.168.3.168:9944/mjpeg/${side}`);
+    streamUrl.searchParams.append("brightness_prec", String(args.brightness_prec ?? 0.6));
+    streamUrl.searchParams.append("flash_inner", String(args.flash_inner ?? true));
+    streamUrl.searchParams.append("flash_middle", String(args.flash_middle ?? true));
+    streamUrl.searchParams.append("flash_outer", String(args.flash_outer ?? true));
+    return streamUrl.toString();
   }
 
   return (
@@ -118,41 +127,26 @@ export function TestingCamera({ api }: { api: Api }) {
         </Checkbox>
 
         <div className="flex gap-2 items-center">
-          <Button type="primary" className="flex-1" onClick={capture} loading={loading}>
+          <Button
+            disabled={stream}
+            type="primary"
+            className="flex-1"
+            onClick={capture}
+            loading={loading}
+          >
             Capture image
           </Button>
 
-          <Checkbox checked={contineus} onChange={(e) => $contineus(e.target.checked)}>
-            Continuous
+          <Checkbox checked={stream} onChange={(e) => $stream(e.target.checked)}>
+            Stream
           </Checkbox>
         </div>
 
-        <Button
-          type="primary"
-          className="w-full"
-          onClick={captureAll}
-          loading={loading}
-          disabled={side !== "Back" && side !== "Front"}
-        >
-          Capture all nozzles
-        </Button>
-
         <div className="flex justify-center gap-1">
+          {stream && <CrossedImage src={getStreamUrl()} />}
           {images?.map((url, index) => (
             <CrossedImage src={url} key={index} />
           ))}
-          {/* <CrossedImage src={url} /> */}
-
-          {/* <InternalPreviewGroup>
-						{images?.map((url, index) => (
-							<Image
-								key={url}
-								src={url}
-								alt={`Captured nozzle ${index + 1}`}
-								className="aspect-square bg-red-100 flex-1 object-contain"
-							/>
-						))}
-					</InternalPreviewGroup> */}
         </div>
       </div>
     </Card>
