@@ -2,9 +2,8 @@ use log::{debug, info};
 
 use crate::{
   camera::{CameraSide, CaptureArgs, capture},
-  head::HeadMoveTo,
-  px_to_mm, seq,
-  udp::get_udp_socket,
+  head::{HeadMoveTo, HeadPosition, get_moveman, move_wait, push_position},
+  px_to_mm,
   vision::find_fiducial_zero,
 };
 
@@ -29,7 +28,8 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
   info!("Searching for zero fiducial");
   loop {
     debug!("Moving to {expected_x}; {expected_y}");
-    super::move_and_wait(&HeadMoveTo::new_center(expected_x, expected_y)).await?;
+    move_wait(HeadMoveTo::new_center(expected_x, expected_y)).await?;
+
     let image = capture(CameraSide::Left, &CaptureArgs::flash()).await?;
     let resp = find_fiducial_zero(image.clone())?;
 
@@ -40,15 +40,11 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
       if center_x.abs() < 0.05 && center_y.abs() < 0.05 {
         info!("Found fiducial at {expected_x}; {expected_y}");
         info!("  with accuracy {center_x}; {center_y}");
-        info!("  with accuracy {center_x}; {center_y}");
 
         break;
       } else {
         info!("Found fiducial at {expected_x} + {center_x}; {expected_y} + {center_y}",);
-        info!("Found fiducial at {expected_x} + {center_x}; {expected_y} + {center_y}",);
 
-        expected_x -= center_x;
-        expected_y -= center_y;
         expected_x -= center_x;
         expected_y -= center_y;
       }

@@ -305,8 +305,8 @@ async fn scan_single_nozzle(
     let offset = nalgebra::Vector2::new(scan.scanned_x, -scan.scanned_y);
     let point = nalgebra::Vector2::new(cam_x, cam_y) - offset;
 
-    head::move_and_wait(
-      &head::HeadMoveTo::new_nozzle(point.x, point.y, nozzle_id).with_speed_prec(speed_prec),
+    head::move_wait(
+      head::HeadMoveTo::new_nozzle(point.x, point.y, nozzle_id).with_speed_prec(speed_prec),
     )
     .await?;
 
