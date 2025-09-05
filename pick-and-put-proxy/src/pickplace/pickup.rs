@@ -121,7 +121,7 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
     y,
     align: Align::Nozzle(nzid),
     speed: Some(500. * speed_prec),
-    acceleration: None,
+    acceleration: Some(500. * speed_prec),
   })
   .await?;
 

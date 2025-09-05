@@ -15,28 +15,11 @@ use pick_and_put_proxy::{
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
-const RECV_PORTS: [u16; 4] = [
-  // 8031, // Head interface
-  8032, // X/Y motion control
-  8033, // Feeder Front (1-33)
-  8034, // Feeder Back (34-66)
-  8035, // Track control
-];
-
 #[tokio::main]
 async fn main() {
   use std::{collections::BTreeMap, sync::Arc};
 
   env_logger::init();
-
-  let mut map = BTreeMap::new();
-  for port in RECV_PORTS.iter() {
-    info!("Initializing socket on port {port}");
-    let socket = SimpleUdp::new(*port).await;
-    map.insert(*port, Arc::new(socket));
-  }
-
-  let _ = UDP_SOCKETS.set(map);
 
   info!("Initializing nozzles");
   let nozzleman = pick_and_put_proxy::nozzle::get_nozzleman().await;

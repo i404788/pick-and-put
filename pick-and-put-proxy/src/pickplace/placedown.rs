@@ -75,7 +75,7 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
     y: loc.y,
     align: Align::Nozzle(nzid),
     speed: Some(500. * speed_prec),
-    acceleration: None,
+    acceleration: Some(500. * speed_prec),
   })
   .await?;
 

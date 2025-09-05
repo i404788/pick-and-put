@@ -57,7 +57,7 @@ impl ActiveProgramStep {
         });
         let point = nalgebra::Point2::new(*pcb_x, *pcb_y);
         println!("original: {point:?}");
-        let point = matrix_pcb.transform_point(&point);
+        let mut point = matrix_pcb.transform_point(&point);
         println!("+ matrix pcb   : {point:?}");
 
         let scan = active.matrix_nozzles.remove(nozzle_id).unwrap_or_else(|| {
@@ -65,11 +65,11 @@ impl ActiveProgramStep {
           active_program::NozzleScan::default()
         });
 
-        let rotation = rotation.unwrap_or(0.0) - scan.scanned_angle;
-        let nozzle_matrix = Matrix3::new_rotation(rotation.to_radians())
-          .prepend_translation(&nalgebra::Vector2::new(-scan.scanned_x, -scan.scanned_y));
+        let offset = nalgebra::Point2::new(0.0, 0.0);
+        let offset = scan.homogeneous_matrix().transform_point(&offset);
 
-        let point = nozzle_matrix.transform_point(&point);
+        point.x += offset.x;
+        point.y += offset.y;
 
         println!("+ matrix nozzle: {point:?}");
 
@@ -103,7 +103,7 @@ impl ActiveProgramStep {
             Some((active.speed_prec * 500.).round() as u16),
             None,
           )
-          .await;
+          .await?;
 
         if comp_def.feeder_params.is_none()
           || comp_def.feeder_params.unwrap().confirmed != Some(true)
@@ -173,16 +173,14 @@ impl ActiveProgramStep {
           .await?;
 
           if let Some(scan) = result {
-            let rotation = program_comp.angle.unwrap_or(0.0) - scan.scanned_angle;
-
             nozzleman
               .rotate_nozzle(
                 *nozzle_id,
-                rotation,
+                scan.rotation(),
                 Some((active.speed_prec * 500.).round() as u16),
                 None,
               )
-              .await;
+              .await?;
 
             active.matrix_nozzles.insert(*nozzle_id, scan);
           } else {
@@ -253,13 +251,14 @@ async fn scan_single_nozzle(
     let got_h = px_to_mm(rect.height(), CameraSide::Back);
     let exp_w = comp_def.size_x.unwrap();
     let exp_h = comp_def.size_y.unwrap();
-    let t = 0.25; // Tolerance
+    let t = 0.50; // Tolerance
+
+    let vertically = (got_w - exp_w).abs() < t && (got_h - exp_h).abs() < t;
+    let horizontally = (got_w - exp_h).abs() < t && (got_h - exp_w).abs() < t;
 
     // Check if dimensions are within tolerance
     // Sometimes the gotten w is actually the height, so check both ways
-    if ((got_w - exp_w).abs() > t && (got_h - exp_h).abs() > t)
-      || (got_w - exp_h).abs() > t && (got_h - exp_w).abs() > t
-    {
+    if !vertically && !horizontally {
       format_aplog!(
       "Scanned nozzle {nozzle_id} on {side:?} but component size mismatch\n  {got_w:.2} x {got_h:.2} vs expected {exp_w:.2} x {exp_h:.2}"
     )
@@ -286,6 +285,7 @@ async fn scan_single_nozzle(
 
   format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x:.2}, {scanned_y:.2} {scanned_angle:.0}°)")
     .with_image_marked(dyn_img, format!("size: {:.2}x{:.2}", px_to_mm(rect.width(), side), px_to_mm(rect.height(), side)))
+    .with_crosshair()
     .with_drawn(|img| {
       use imageproc::drawing::*;
       draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
@@ -312,15 +312,23 @@ async fn scan_single_nozzle(
       }
     };
 
-    let offset = nalgebra::Vector2::new(scan.scanned_x, -scan.scanned_y);
-    let point = nalgebra::Vector2::new(cam_x, cam_y) - offset;
+    // let offset = nalgebra::Vector2::new(scan.scanned_x, -scan.scanned_y);
+    let point = nalgebra::Point2::new(0.0, 0.0);
+    let point = scan.homogeneous_matrix().transform_point(&point);
+    println!("Offset applied: {point:?}");
 
     head::move_wait(
-      head::HeadMoveTo::new_nozzle(point.x, point.y, nozzle_id).with_speed_prec(speed_prec),
+      head::HeadMoveTo::new_nozzle(cam_x + point.x, cam_y + point.y, nozzle_id)
+        .with_speed_prec(speed_prec),
     )
     .await?;
 
     let nozzleman = get_nozzleman().await;
+
+    nozzleman
+      .rotate_nozzle(nozzle_id, scan.rotation(), Some(1500), Some(1500))
+      .await?;
+
     nozzleman.move_nozzle(nozzle_id, 8., None, None).await?;
     nozzleman.wait_for_idle().await?;
 
@@ -331,17 +339,25 @@ async fn scan_single_nozzle(
     let center = rect.center();
     let scanned_x = px_to_mm(center.x - img_width / 2.0, CameraSide::Back);
     let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
-    println!("Second scan: {scanned_x};{scanned_y} {}", rect.rotation());
-    println!("Expected angle {placement_angle}");
 
-    let mut image = quick_crosshair(image);
-    imageproc::drawing::draw_hollow_polygon_mut(
-      &mut image,
-      &rect.polygon(),
-      Rgba([0, 255, 0, 255]),
-    );
-
-    image.save("./nozzle.png").unwrap();
+    format_aplog!(
+      "Second scan: ({scanned_x:.2}, {scanned_y:.2}) {:.2}\nExpected angle {placement_angle:.2}",
+      rect.rotation()
+    )
+    .with_image_marked(
+      image.clone(),
+      format!(
+        "size: {:.2}x{:.2}",
+        px_to_mm(rect.width(), side),
+        px_to_mm(rect.height(), side)
+      ),
+    )
+    .with_crosshair()
+    .with_drawn(|img| {
+      use imageproc::drawing::draw_hollow_polygon_mut;
+      draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([0, 255, 0, 255]));
+    })
+    .publish();
   }
 
   Ok(Some(super::NozzleScan {

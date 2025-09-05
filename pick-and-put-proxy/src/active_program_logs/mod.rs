@@ -1,11 +1,12 @@
 mod draw_text;
 
-use image::DynamicImage;
+use image::{DynamicImage, GenericImage, GenericImageView};
 
 use crate::{
   SubscribableValue,
   active_program::ActiveProgramNext,
   database::{DatabaseEntryDb, ImageEntry},
+  quick_crosshair, quick_crosshair_mut,
 };
 
 use futures::Stream;
@@ -38,6 +39,19 @@ impl APLog {
     let entry: ImageEntry = image.into();
     self.image = Some(entry.id);
     self
+  }
+
+  pub fn with_crosshair(self) -> Self {
+    self.with_drawn(|img| {
+      let (width, height) = img.dimensions();
+      // Draw crosshair
+      for x in 0..width {
+        img.put_pixel(x, height / 2, image::Rgba([255, 0, 0, 255]));
+      }
+      for y in 0..height {
+        img.put_pixel(width / 2, y, image::Rgba([255, 0, 0, 255]));
+      }
+    })
   }
 
   pub fn with_image_marked(self, image: impl Into<ImageEntry>, message: impl Into<String>) -> Self {

@@ -144,8 +144,8 @@ pub fn get_aligned_xy(x: f32, y: f32, align: &Align) -> crate::Result<(f32, f32)
 
   match align {
     Align::Center => Ok((x, y)),
-    Align::CamLeft => Ok((x - LEFT.0, y - LEFT.1)),
-    Align::CamRight => Ok((x - RIGHT.0, y - RIGHT.1)),
+    Align::CamLeft => Ok((x + LEFT.0, y + LEFT.1)),
+    Align::CamRight => Ok((x + RIGHT.0, y + RIGHT.1)),
     Align::Nozzle(id) => offsets::nozzle_offset_xy(x, y, *id),
   }
 }

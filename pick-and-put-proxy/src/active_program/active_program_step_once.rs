@@ -197,8 +197,15 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     let image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
 
     let image_size = image.width() as f32;
-    let on_image_xy =
-      find_fiducial(&image.clone().into()).ok_or(PnpError::FailedFiducialDetection { x, y })?;
+
+    let Some(on_image_xy) = find_fiducial(&image.clone().into()) else {
+      format_aplog!("Failed to find fiducial again after matrix")
+        .with_image(image.clone())
+        .with_step(ActiveProgramNext::DetectMatrix)
+        .publish();
+
+      return Err(PnpError::FailedFiducialDetection { x, y });
+    };
 
     // Do not turn Y around!
     // This is not absolute Y but Y on PCB!
@@ -239,11 +246,6 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
   // Hopefully by this point the matrix should have the .rotate_90 applied to it automatically.
   let matrix = crate::vision::get_matrix(&dataset_a, &dataset_b);
 
-  log::info!("Matrix: {matrix}");
-  format_aplog!("PCB Matrix: {matrix}")
-    .with_step(ActiveProgramNext::DetectMatrix)
-    .publish();
-
   // Check with the matrix the first fiducial again
   for fiducial in &active.program.fiducials[0..2] {
     let fiducial = nalgebra::Point2::new(fiducial.x, fiducial.y);
@@ -271,18 +273,23 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     let image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
 
     let image_size = image.width() as f32;
-    let on_image_xy =
-      find_fiducial(&image.clone().into()).ok_or(PnpError::FailedFiducialDetection {
-        x: fiducial.x,
-        y: fiducial.y,
-      })?;
+    let on_image_xy = find_fiducial(&image.clone().into());
+
+    let Some(on_image_xy) = on_image_xy else {
+      format_aplog!("Failed to find fiducial again after matrix")
+        .with_image(image.clone())
+        .with_step(ActiveProgramNext::DetectMatrix)
+        .publish();
+
+      return Err(PnpError::FailedFiducialDetection { x, y });
+    };
 
     let center_x = px_to_mm(on_image_xy.x - image_size / 2.0, crate::CameraSide::Right);
     let center_y = px_to_mm(on_image_xy.y - image_size / 2.0, crate::CameraSide::Right);
 
     // We failed to find fedicial in the center of the image.
     if center_x.abs() > 1.0 || center_y.abs() > 1.0 {
-      format_aplog!("Transformed fiducial still too far from center: ({center_x}, {center_y})")
+      format_aplog!("Fiducial accuracy outside tolerance: ({center_x:.2}, {center_y:.2}) > 1.0mm")
         .with_image(image.clone())
         .with_step(ActiveProgramNext::DetectMatrix)
         .with_drawn(|img| {
@@ -308,7 +315,7 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
         y: fiducial.y,
       });
     } else {
-      format_aplog!("Transformed fiducial accuracy: ({center_x}, {center_y})")
+      format_aplog!("Fiducial accuracy check: ({center_x:.2}, {center_y:.2})")
         .with_image(image.clone())
         .with_step(ActiveProgramNext::DetectMatrix)
         .with_drawn(|img| {

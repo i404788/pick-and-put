@@ -79,19 +79,24 @@ impl NozzleScan {
   }
 
   pub fn rotation_matrix(&self) -> nalgebra::Matrix2<f32> {
-    let angle_rad = (self.placement_angle + self.scanned_angle).to_radians();
+    let angle_rad = self.rotation().to_radians();
     let cos = angle_rad.cos();
     let sin = angle_rad.sin();
 
     nalgebra::Matrix2::new(cos, -sin, sin, cos).transpose()
   }
 
+  /// Final rotation with offset added.
+  pub fn rotation(&self) -> f32 {
+    self.placement_angle - self.scanned_angle
+  }
+
   #[rustfmt::skip]
   pub fn homogeneous_matrix(&self) -> nalgebra::Matrix3<f32> {
-    let angle_rad = (self.scanned_angle - self.placement_angle).to_radians();
+    let angle_rad = self.rotation().to_radians();
 
-  nalgebra::Matrix3::new_rotation(angle_rad).append_translation(
-      &nalgebra::Vector2::new(self.scanned_x, self.scanned_y)
+  nalgebra::Matrix3::new_rotation(angle_rad).prepend_translation(
+      &nalgebra::Vector2::new(-self.scanned_x, -self.scanned_y)
     )
   }
 }
