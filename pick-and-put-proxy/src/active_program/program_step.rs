@@ -65,14 +65,15 @@ impl ActiveProgramStep {
           active_program::NozzleScan::default()
         });
 
-        // let rot_offset = rect_nozzle.rotation_matrix() * rect_nozzle.vector2();
-        // let rot_offset = rect_nozzle.vector2(); // Currently this works better
-        let nozzle_offset = nalgebra::Vector2::new(scan.scanned_x, scan.scanned_y);
-        let point = point - nozzle_offset;
+        let rotation = rotation.unwrap_or(0.0) - scan.scanned_angle;
+        let nozzle_matrix = Matrix3::new_rotation(rotation.to_radians())
+          .prepend_translation(&nalgebra::Vector2::new(-scan.scanned_x, -scan.scanned_y));
+
+        let point = nozzle_matrix.transform_point(&point);
+
         println!("+ matrix nozzle: {point:?}");
 
         // We rotate in the nozzle scan step. However, let's rotate back when we can.
-        let rotation = rotation.unwrap_or(0.0) - scan.scanned_angle;
 
         let (pcb_width, pcb_height) = active.board_size_transformed();
         let (x, y) = crate::position::Position::OnPcb {
@@ -152,14 +153,14 @@ impl ActiveProgramStep {
         for (nozzle_id, program_comp) in expected {
           let comp_def = CompDef::db_get(&program_comp.id)?;
 
-          nozzleman
-            .rotate_nozzle(
-              *nozzle_id,
-              program_comp.angle.unwrap_or(0.0),
-              Some((active.speed_prec * 500.).round() as u16),
-              None,
-            )
-            .await;
+          // nozzleman
+          //   .rotate_nozzle(
+          //     *nozzle_id,
+          //     program_comp.angle.unwrap_or(0.0),
+          //     Some((active.speed_prec * 500.).round() as u16),
+          //     None,
+          //   )
+          //   .await;
 
           let result = scan_single_nozzle(
             *nozzle_id,
@@ -173,6 +174,15 @@ impl ActiveProgramStep {
 
           if let Some(scan) = result {
             let rotation = program_comp.angle.unwrap_or(0.0) - scan.scanned_angle;
+
+            nozzleman
+              .rotate_nozzle(
+                *nozzle_id,
+                rotation,
+                Some((active.speed_prec * 500.).round() as u16),
+                None,
+              )
+              .await;
 
             active.matrix_nozzles.insert(*nozzle_id, scan);
           } else {
