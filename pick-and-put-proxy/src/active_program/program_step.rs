@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
+use std::time::Duration;
 
-use nalgebra::Matrix3;
+use nalgebra::{Matrix3, Point2};
 use pick_and_put_lib::computer_vision::AngledRect;
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
+use tokio::time::sleep;
 
 use crate::active_program::ActiveProgramNext;
 use crate::database::{CompDef, DatabaseEntryDb, ProgramDefComp};
@@ -313,12 +315,14 @@ async fn scan_single_nozzle(
     };
 
     // let offset = nalgebra::Vector2::new(scan.scanned_x, -scan.scanned_y);
-    let point = nalgebra::Point2::new(0.0, 0.0);
-    let point = scan.homogeneous_matrix().transform_point(&point);
+    let point = scan
+      .homogeneous_matrix()
+      .transform_point(&Point2::new(0.0, 0.0));
+
     println!("Offset applied: {point:?}");
 
     head::move_wait(
-      head::HeadMoveTo::new_nozzle(cam_x + point.x, cam_y + point.y, nozzle_id)
+      head::HeadMoveTo::new_nozzle(cam_x + point.x, cam_y - point.y, nozzle_id)
         .with_speed_prec(speed_prec),
     )
     .await?;
@@ -332,6 +336,7 @@ async fn scan_single_nozzle(
     nozzleman.move_nozzle(nozzle_id, 8., None, None).await?;
     nozzleman.wait_for_idle().await?;
 
+    sleep(Duration::from_millis(1500)).await;
     let image = camera::capture(side, &args).await.unwrap();
     nozzleman.move_nozzle(nozzle_id, 20., None, None).await?;
 

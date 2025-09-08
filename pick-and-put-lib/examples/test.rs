@@ -5,21 +5,41 @@ use nalgebra::*;
 
 fn main() {
   let mut canvas = RgbImage::new(100, 100);
+  let offset = Point2::new(3.0, 11.5);
 
-  let mut comp1 = Comp::at(Point2::new(10.0, 10.0));
-  let mut comp2 = Comp::at(Point2::new(10.0, 10.0));
-  comp2.rotate(-45.0);
+  let orig = Comp::at(offset);
+  let matrix = orig.matrix(30.0, offset.x, offset.y);
+  let mut transf = orig.clone();
 
-  comp1.draw(&mut canvas, Rgb([0, 128, 0]));
-  comp1.draw_center(&mut canvas, Rgb([0, 255, 0]));
+  transf.apply(matrix);
 
-  comp2.draw(&mut canvas, Rgb([128, 0, 0]));
-  comp2.draw_center(&mut canvas, Rgb([0, 255, 0]));
+  orig.draw(&mut canvas, Rgb([0, 128, 0]));
+  orig.draw_center(&mut canvas, Rgb([0, 255, 0]));
 
-  canvas = quick_crosshair(canvas);
+  transf.draw(&mut canvas, Rgb([128, 0, 0]));
+  transf.draw_center(&mut canvas, Rgb([0, 255, 0]));
+
+  let point_a = Point2::new(0.0, 0.0);
+  let point_b = matrix.transform_point(&point_a);
+
+  draw_cross_mut(
+    &mut canvas,
+    Rgb([0, 255, 0]),
+    point_a.x as i32 + 50,
+    point_a.y as i32 + 50,
+  );
+  draw_cross_mut(
+    &mut canvas,
+    Rgb([255, 0, 0]),
+    point_b.x as i32 + 50,
+    point_b.y as i32 + 50,
+  );
+
+  // canvas = quick_crosshair(canvas);
   canvas.save("output.png").unwrap();
 }
 
+#[derive(Debug, Clone)]
 struct Comp(Matrix2x4<f32>);
 
 impl Comp {
@@ -32,11 +52,28 @@ impl Comp {
     ]))
   }
 
-  pub fn rotate(&mut self, degrees: f32) {
-    let matrix =
-      Matrix3::new_rotation(degrees.to_radians()).prepend_translation(&Vector2::new(-10.0, -10.0));
+  pub fn center(&self) -> Point2<f32> {
+    let sum = self.0.column_iter().fold(Point2::new(0.0, 0.0), |acc, v| {
+      Point2::new(acc.x + v.x, acc.y + v.y)
+    });
 
+    Point2::new(sum.x / 4.0, sum.y / 4.0)
+  }
+
+  pub fn matrix(&self, degrees: f32, x: f32, y: f32) -> Matrix3<f32> {
+    Matrix3::new_rotation(degrees.to_radians()).prepend_translation(&Vector2::new(-x, -y))
+  }
+
+  pub fn apply(&mut self, matrix: Matrix3<f32>) {
+    let p = Point2::new(0.0, 0.0);
+    let f = matrix.transform_point(&p);
     println!("Rotation Matrix:\n{matrix}");
+    println!("moving {f}");
+
+    let center = self.center();
+    let after_rot = matrix.transform_point(&center);
+    let move_back = center - after_rot;
+    println!("Center before: {center}, after: {after_rot}, move back {move_back}");
 
     self.0.column_iter_mut().for_each(|mut col| {
       let f = matrix.transform_point(&Point2::new(col.x, col.y));
@@ -56,11 +93,8 @@ impl Comp {
   }
 
   pub fn draw_center(&self, canvas: &mut RgbImage, color: Rgb<u8>) {
-    let sum = self.0.column_iter().fold(Point2::new(0.0, 0.0), |acc, v| {
-      Point2::new(acc.x + v.x, acc.y + v.y)
-    });
-
-    let center = Point2::new(sum.x / 4.0, sum.y / 4.0);
+    let center = self.center();
+    println!("center: {center:.2}");
     draw_cross_mut(canvas, color, 50 + center.x as i32, 50 + center.y as i32);
   }
 }
