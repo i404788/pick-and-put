@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::f32::consts::{PI, TAU};
 use std::time::Duration;
 
 use nalgebra::{Matrix3, Point2, Vector2};
@@ -67,16 +68,26 @@ impl ActiveProgramStep {
           active_program::NozzleScan::default()
         });
 
-        let rotation = scan.placement_angle - scan.scanned_angle;
-        let point = point
-          - Matrix3::new_rotation(-rotation.to_radians())
-            .transform_vector(&Vector2::new(scan.scanned_x, scan.scanned_y));
+        // let rotation = scan.placement_angle + scan.scanned_angle;
+        // let point = point
+        //   + Matrix3::new_rotation(rotation.to_radians())
+        //     .transform_vector(&Vector2::new(scan.scanned_x, scan.scanned_y));
 
-        // let offset = nalgebra::Point2::new(0.0, 0.0);
-        // let offset = scan.homogeneous_matrix().transform_point(&offset);
+        let rotation_error = (-scan.scanned_angle.to_radians()
+          - (if scan.placement_angle < 0. {
+            scan.placement_angle
+          } else {
+            scan.placement_angle - 180.
+          })
+          .to_radians()
+            % (PI / 2.))
+          % (PI / 4.);
 
-        // point.x += offset.x;
-        // point.y += offset.y;
+        let positional_error = Matrix3::new_rotation(-rotation_error)
+          .transform_vector(&Vector2::new(-scan.scanned_x, -scan.scanned_y));
+
+        // Flip x for no fucking reason
+        let point = point - nalgebra::Point2::new(-positional_error.x, positional_error.y);
 
         println!("+ matrix nozzle: {point:?} {rotation:?}");
 
@@ -98,7 +109,7 @@ impl ActiveProgramStep {
             x,
             y,
             z: Some((0.0 + comp_def.size_z.unwrap_or(0.0)) as i16 * 100),
-            rotation: Some(rotation),
+            rotation: Some(scan.placement_angle - rotation_error.to_degrees()),
           },
         })
         .await?;
@@ -230,6 +241,14 @@ async fn scan_single_nozzle(
   use image::{DynamicImage, Rgba};
   use pick_and_put_lib::computer_vision::find_bounding_rect;
 
+  let nozzleman = get_nozzleman().await;
+
+  nozzleman
+    .rotate_nozzle(nozzle_id, placement_angle, None, None)
+    .await?;
+
+  nozzleman.wait_for_idle().await?;
+
   let gray_img = camera::capture_nozzle(nozzle_id, side, args, speed_prec).await?;
 
   let img_width = gray_img.width() as f32;
@@ -278,7 +297,7 @@ async fn scan_single_nozzle(
 
   let center = rect.center();
   let scanned_x = px_to_mm(center.x - img_width / 2.0, CameraSide::Back);
-  let scanned_y = -px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
+  let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
   let scanned_angle = rect.rotation();
 
   format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x:.2}, {scanned_y:.2} {scanned_angle:.0}°)")
@@ -315,11 +334,20 @@ async fn scan_single_nozzle(
     //   .homogeneous_matrix()
     //   .transform_point(&Point2::new(0.0, 0.0));
 
-    let rotation = scan.placement_angle - scan.scanned_angle;
-    let point = -Matrix3::new_rotation(-rotation.to_radians())
-      .transform_vector(&Vector2::new(scan.scanned_x, scan.scanned_y));
+    let rotation_error = (-scanned_angle.to_radians()
+      - (if placement_angle < 0. {
+        placement_angle
+      } else {
+        placement_angle - 180.
+      })
+      .to_radians()
+        % (PI / 2.))
+      % (PI / 4.);
 
-    println!("Offset applied: {point:?}");
+    let point = Matrix3::new_rotation(-rotation_error)
+      .transform_vector(&Vector2::new(-scan.scanned_x, -scan.scanned_y));
+
+    println!("Offset applied: {point:?} err={rotation_error:?}rad");
 
     head::move_wait(
       head::HeadMoveTo::new_nozzle(cam_x + point.x, cam_y - point.y, nozzle_id)
@@ -330,24 +358,29 @@ async fn scan_single_nozzle(
     let nozzleman = get_nozzleman().await;
 
     nozzleman
-      .rotate_nozzle(nozzle_id, scan.rotation(), Some(1500), Some(1500))
+      .rotate_nozzle(
+        nozzle_id,
+        placement_angle - rotation_error.to_degrees(),
+        None,
+        None,
+      )
       .await?;
 
     nozzleman.move_nozzle(nozzle_id, 8., None, None).await?;
     nozzleman.wait_for_idle().await?;
 
-    sleep(Duration::from_millis(1500)).await;
+    // sleep(Duration::from_millis(50)).await;
     let image = camera::capture(side, &args).await.unwrap();
     nozzleman.move_nozzle(nozzle_id, 20., None, None).await?;
 
     let rect = find_bounding_rect(&image.clone().into()).unwrap();
     let center = rect.center();
-    let scanned_x = px_to_mm(center.x - img_width / 2.0, CameraSide::Back);
-    let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
+    let scanned_x = px_to_mm(center.x - (img_width / 2.0), side);
+    let scanned_y = px_to_mm(center.y - (img_height / 2.0), side);
 
     format_aplog!(
-      "Second scan: ({scanned_x:.2}, {scanned_y:.2}) {:.2}\nExpected angle {placement_angle:.2}",
-      rect.rotation()
+      "Second scan: ({scanned_x:.2}, {scanned_y:.2}) {:.2}\nExpected angle {placement_angle:.2}\n{:.2} {:.2} @ {:.2}° (err={:.2}°)",
+      rect.rotation(), point.x, point.y, placement_angle - rotation_error.to_degrees(), rotation_error.to_degrees()
     )
     .with_image_marked(
       image.clone(),

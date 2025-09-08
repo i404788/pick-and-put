@@ -43,8 +43,8 @@ impl TryFrom<HeadMoveTo> for Waypoint {
 }
 
 impl HeadMoveTo {
-  pub const BASE_SPEED: f32 = 400.0;
-  pub const BASE_ACCEL: f32 = 1500.0;
+  pub const BASE_SPEED: f32 = 300.0;
+  pub const BASE_ACCEL: f32 = 1000.0;
 
   pub fn new(x: f32, y: f32, align: Align) -> Self {
     Self {

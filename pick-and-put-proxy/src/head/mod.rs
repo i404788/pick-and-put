@@ -40,9 +40,10 @@ impl TryFrom<NeodenMoveResp> for HeadPosition {
         current_y,
         ..
       } => Ok(HeadPosition {
+        // FIXME: presumably these positions should be fixed by calibration
         current_x,
         target_x,
-        current_y,
+        current_y: current_y + 0.455,
         target_y,
       }),
 

@@ -11,20 +11,20 @@ const NOZZLE_OFFSET: f32 = 21.0;
 pub fn nozzle_offset_xy(x: f32, y: f32, nozzle_id: u8) -> crate::Result<(f32, f32)> {
   ensure!(ARG, (1..=8).contains(&nozzle_id), "Nozzle ID must be 1-8");
 
-  let offset_x = match nozzle_id {
-    1 => 75.25,
-    2 => 53.25,
-    3 => 31.75,
-    4 => 10.25,
-    5 => -10.25,
-    6 => -31.75,
-    7 => -53.25,
-    8 => -75.25,
-    _ => unreachable!(),
-  };
+  // let offset_x = match nozzle_id {
+  //   1 => 75.25,
+  //   2 => 53.25,
+  //   3 => 31.75,
+  //   4 => 10.25,
+  //   5 => -10.25,
+  //   6 => -31.75,
+  //   7 => -53.25,
+  //   8 => -75.25,
+  //   _ => unreachable!(),
+  // };
 
   let offset_x = match nozzle_id {
-    1 => 73.75,
+    1 => 73.6,
     2 => 52.0,
     3 => 31.0,
     4 => 11.0,
@@ -35,7 +35,7 @@ pub fn nozzle_offset_xy(x: f32, y: f32, nozzle_id: u8) -> crate::Result<(f32, f3
     _ => unreachable!(),
   };
 
-  Ok((x + offset_x, y + 0.5))
+  Ok((x + offset_x, y + 0.45))
 }
 
 // The align offsets for the cameras as seen from the head center
