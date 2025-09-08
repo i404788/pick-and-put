@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["pick-and-put-proxy", "pick-and-put-lib", "pick-and-put-protocol"]
+members = ["pick-and-put-proxy", "pick-and-put-lib", "pick-and-put-protocol", "pick-and-put-sim"]
 
 [workspace.dependencies]
 serde = { version = "1.0.219", features = ["derive"] }
