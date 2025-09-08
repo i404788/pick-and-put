@@ -67,7 +67,7 @@ impl ActiveProgramStep {
           active_program::NozzleScan::default()
         });
 
-        let rotation = rotation.unwrap_or(0.0) - scan.scanned_angle;
+        let rotation = scan.placement_angle - scan.scanned_angle;
         let point = point
           - Matrix3::new_rotation(-rotation.to_radians())
             .transform_vector(&Vector2::new(scan.scanned_x, scan.scanned_y));
@@ -311,9 +311,13 @@ async fn scan_single_nozzle(
     };
 
     // let offset = nalgebra::Vector2::new(scan.scanned_x, -scan.scanned_y);
-    let point = scan
-      .homogeneous_matrix()
-      .transform_point(&Point2::new(0.0, 0.0));
+    // let point = scan
+    //   .homogeneous_matrix()
+    //   .transform_point(&Point2::new(0.0, 0.0));
+
+    let rotation = scan.placement_angle - scan.scanned_angle;
+    let point = -Matrix3::new_rotation(-rotation.to_radians())
+      .transform_vector(&Vector2::new(scan.scanned_x, scan.scanned_y));
 
     println!("Offset applied: {point:?}");
 
