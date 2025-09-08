@@ -24,12 +24,18 @@ use std::{
     sync::{Arc, RwLock},
 };
 
-use bevy::{color::palettes::tailwind::*, picking::pointer::PointerInteraction, prelude::*};
+use bevy::{
+    color::palettes::{css::BLACK, tailwind::*},
+    picking::pointer::PointerInteraction,
+    prelude::*,
+};
 use bevy_panorbit_camera::{PanOrbitCamera, PanOrbitCameraPlugin};
 
 use crate::{
-    bevy_machine::{BevyPnpCamera, BevyPnpHead, BevyPnpNozzle, IKAlignTo, PickObject},
-    traits::{AnchoredPosition, Camera, GlobalAnchor, Head, Intrinsics, Locatable, Nozzle},
+    bevy_machine::{BevyFeeder, BevyPnpCamera, BevyPnpHead, BevyPnpNozzle, IKAlignTo, PickObject},
+    traits::{
+        AnchoredPosition, Camera, GlobalAnchor, Head, Intrinsics, Locatable, Nozzle, Quaternion,
+    },
 };
 
 mod bevy_machine;
@@ -46,9 +52,10 @@ fn main() {
             (
                 draw_mesh_intersections,
                 toggle_camera_controls_system,
-                rotate,
-                update_head.after(rotate),
-                align_ik.after(rotate),
+                pick_control,
+                // rotate,
+                update_head.after(pick_control),
+                // align_ik.after(rotate),
                 update_camera.after(update_head),
                 update_nozzle.after(update_head),
                 update_pickobject.after(update_nozzle),
@@ -61,33 +68,29 @@ fn main() {
 #[derive(Component)]
 struct Shape;
 
-const SHAPES_X_EXTENT: f32 = 14.0;
-const EXTRUSION_X_EXTENT: f32 = 16.0;
-const Z_EXTENT: f32 = 5.0;
-
 fn setup_scene(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    // Set up the materials.
     let white_matl = materials.add(Color::WHITE);
     let ground_matl = materials.add(Color::from(GRAY_300));
-    let hover_matl = materials.add(Color::from(CYAN_300));
-    let pressed_matl = materials.add(Color::from(YELLOW_300));
+    let mut black_mat = StandardMaterial::from(Color::from(BLACK));
+    black_mat.perceptual_roughness = 0.8;
+    let black_matl = materials.add(black_mat);
 
     let mut head = BevyPnpHead::new(-5.0..=600., -5.0..=650.);
 
     let camera = BevyPnpCamera {
-        transform: GlobalAnchor::new(RwLock::new(
+        transform: GlobalAnchor::new(
             AnchoredPosition::new((Vec3::new(0., 0., -5.), Quat::IDENTITY.into()))
                 .with_parent(head.transform.clone()),
-        )),
+        ),
         intrinsics: Intrinsics::default(),
         last_capture: crate::traits::Image::empty(),
     };
 
-    let cam_tf = camera.position().read().unwrap().global_transform();
+    let cam_tf = camera.position().read().global_transform();
     let camera_mesh = meshes.add(ConicalFrustum::default());
     let camera_id = commands
         .spawn((
@@ -101,48 +104,30 @@ fn setup_scene(
     head.cameras.push(camera_id);
 
     let nozzle = BevyPnpNozzle {
-        transform: GlobalAnchor::new(RwLock::new(
+        transform: GlobalAnchor::new(
             AnchoredPosition::new((Vec3::new(10., 0., -5.), Quat::IDENTITY.into()))
                 .with_parent(head.transform.clone()),
-        )),
+        ),
         z_range: -35.0..=0.0,
     };
 
-    let nested_nozzle = BevyPnpNozzle {
-        transform: GlobalAnchor::new(RwLock::new(
-            AnchoredPosition::new((Vec3::new(10., 0., -5.), Quat::IDENTITY.into()))
-                .with_parent(nozzle.transform.clone()),
-        )),
-        z_range: -35.0..=0.0,
-    };
-
-    let nozzle_tf = nozzle.position().read().unwrap().global_transform();
-    let nozzle_mesh = meshes.add(Cuboid::default());
+    let nozzle_tf = nozzle.transform.clone();
+    let nozzle_gtf = nozzle.position().read().global_transform();
+    let nozzle_mesh = meshes.add(Cone::default());
     let nozzle_id = commands
-        .spawn((
-            Mesh3d(nozzle_mesh),
-            MeshMaterial3d(white_matl.clone()),
-            Transform::from(nozzle_tf),
-            nozzle,
-        ))
+        .spawn((Transform::from(nozzle_gtf), nozzle))
+        .with_children(|children| {
+            children.spawn((
+                Mesh3d(nozzle_mesh),
+                MeshMaterial3d(black_matl.clone()),
+                Transform::from_xyz(0., 0., 0.).with_rotation(Quat::from_rotation_x(PI)),
+            ));
+        })
         .id();
 
-    let nn_gtf = nested_nozzle.position().read().unwrap().global_transform();
-    let nn_tf = nested_nozzle.transform.clone();
-    let nested_nozzle_mesh = meshes.add(Cuboid::default());
-    let nested_nozzle_id = commands
-        .spawn((
-            Mesh3d(nested_nozzle_mesh),
-            MeshMaterial3d(white_matl.clone()),
-            Transform::from(nn_gtf),
-            nested_nozzle,
-        ))
-        .id();
-
-    head.nozzles.push(nested_nozzle_id);
     head.nozzles.push(nozzle_id);
 
-    let head_tf = head.position().read().unwrap().global_transform();
+    let head_tf = head.position().read().global_transform();
     let head_mesh = meshes.add(Cuboid::default());
     let head_id = commands
         .spawn((
@@ -154,25 +139,25 @@ fn setup_scene(
         ))
         .id();
 
-    let target_position = Arc::new(RwLock::new(AnchoredPosition::new((
-        Vec3::new(4., 8., 1.),
+    let target_position = GlobalAnchor::new(AnchoredPosition::new((
+        Vec3::new(4., 8., 0.1),
         Quat::from_euler(EulerRot::XYZ, 0., PI / 2., PI / 2.).into(),
-    ))));
+    )));
 
-    let pick_object_mesh = meshes.add(Capsule3d::new(1., 2.));
+    let pick_object_mesh = meshes.add(Capsule3d::new(0.127, 0.2));
     let pick_object_id = commands
         .spawn((
             Mesh3d(pick_object_mesh),
             MeshMaterial3d(white_matl.clone()),
             Transform::IDENTITY,
             PickObject {
-                transform: Arc::new(RwLock::new(
+                transform: GlobalAnchor::new(
                     AnchoredPosition::new((
-                        Vec3::new(1., 0.5, -2.),
+                        Vec3::new(0.01, 0.02, -0.51),
                         Quat::from_rotation_z(PI / 2.).into(),
                     ))
-                    .with_parent(nn_tf),
-                )),
+                    .with_parent(nozzle_tf),
+                ),
             },
             IKAlignTo {
                 target: target_position.clone(),
@@ -181,7 +166,7 @@ fn setup_scene(
         ))
         .id();
 
-    let target_object_mesh = meshes.add(Capsule3d::new(1., 2.));
+    let target_object_mesh = meshes.add(Capsule3d::new(0.2, 0.35));
     let target_object_id = commands
         .spawn((
             Mesh3d(target_object_mesh),
@@ -195,21 +180,22 @@ fn setup_scene(
 
     // Ground
     commands.spawn((
-        Mesh3d(meshes.add(Plane3d::default().mesh().size(50.0, 50.0).subdivisions(10))),
+        Mesh3d(meshes.add(Plane3d::default().mesh().size(60.0, 60.0).subdivisions(20))),
         MeshMaterial3d(ground_matl.clone()),
         Pickable::IGNORE, // Disable picking for the ground plane.
     ));
 
     // Light
     commands.spawn((
+        // DirectionalLight::default(),
         PointLight {
             shadows_enabled: true,
-            intensity: 10_000_000.,
-            range: 100.0,
+            intensity: 100_000_000.,
+            range: 10000.0,
             shadow_depth_bias: 0.2,
             ..default()
         },
-        Transform::from_xyz(8.0, 16.0, 8.0),
+        Transform::from_xyz(-30.0, 30.0, 30.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 
     // Camera
@@ -219,33 +205,22 @@ fn setup_scene(
     // ));
     //
     commands.spawn((
-        Transform::from_xyz(0.0, 7., 14.0).looking_at(Vec3::new(0., 1., 0.), Vec3::Y),
+        Transform::from_xyz(25.0, 10., 25.0).looking_at(Vec3::new(0., 1., 0.), Vec3::Y),
         PanOrbitCamera::default(),
     ));
-
-    // Instructions
-    // commands.spawn((
-    //     Text::new("Hover over the shapes to pick them\nDrag to rotate"),
-    //     Node {
-    //         position_type: PositionType::Absolute,
-    //         top: Val::Px(12.0),
-    //         left: Val::Px(12.0),
-    //         ..default()
-    //     },
-    // ));
 }
 
 /// Updates Pnp Camera positions based on internal state
 fn update_camera(mut query: Query<(&BevyPnpCamera, &mut Transform)>, time: Res<Time>) {
     for (camera, mut transform) in query.iter_mut() {
-        let new_transform = camera.transform.read().unwrap().global_transform();
+        let new_transform = camera.transform.read().global_transform();
         *transform = new_transform.into();
     }
 }
 
 fn update_pickobject(mut query: Query<(&PickObject, &mut Transform)>, time: Res<Time>) {
     for (camera, mut transform) in query.iter_mut() {
-        let new_transform = camera.transform.read().unwrap().global_transform();
+        let new_transform = camera.transform.read().global_transform();
         *transform = new_transform.into();
     }
 }
@@ -254,32 +229,25 @@ fn align_ik(mut query: Query<(&mut PickObject, &mut IKAlignTo)>, time: Res<Time>
     if time.elapsed().as_secs() % 2 == 1 {
         for (pick_object, mut target) in query.iter_mut() {
             if (target.epoch as u64) < ((time.elapsed().as_secs() + 1) / 2) {
-                let global_target = target.target.read().unwrap().global_transform();
-                let new_parent_transform = pick_object
-                    .transform
-                    .read()
-                    .unwrap()
-                    .inverse_parent(global_target);
+                let global_target = target.target.read().global_transform();
+                let new_parent_transform =
+                    pick_object.transform.read().inverse_parent(global_target);
 
                 pick_object
                     .transform
                     .read()
-                    .unwrap()
                     .parent()
                     .unwrap()
                     .write()
-                    .unwrap()
                     .local_transform = new_parent_transform;
 
-                let pick_global = pick_object.transform.read().unwrap().global_transform();
+                let pick_global = pick_object.transform.read().global_transform();
                 let parent_global = pick_object
                     .transform
                     .read()
-                    .unwrap()
                     .parent()
                     .unwrap()
                     .read()
-                    .unwrap()
                     .global_transform();
 
                 println!(
@@ -297,29 +265,59 @@ fn align_ik(mut query: Query<(&mut PickObject, &mut IKAlignTo)>, time: Res<Time>
 /// Updates Pnp nozzle positions based on internal state
 fn update_nozzle(mut query: Query<(&BevyPnpNozzle, &mut Transform)>, time: Res<Time>) {
     for (nozzle, mut transform) in query.iter_mut() {
-        {
-            // Rotate
-            let mut noz_tf = nozzle.transform.write().unwrap();
-            noz_tf.local_transform.rotation = noz_tf
-                .local_transform
-                .rotation
-                .mul_quat(Quat::from_rotation_y(PI / 64. * time.delta_secs()).into())
-                .normalize();
-        }
+        // {
+        //     // Rotate
+        //     let mut noz_tf = nozzle.transform.write();
+        //     noz_tf.local_transform.rotation = noz_tf
+        //         .local_transform
+        //         .rotation
+        //         .mul_quat(Quat::from_rotation_y(PI / 64. * time.delta_secs()).into())
+        //         .normalize();
+        // }
 
         {
             // Update bevy
-            let new_transform = nozzle.transform.read().unwrap().global_transform();
+            let new_transform = nozzle.transform.read().global_transform();
             *transform = new_transform.into();
         }
     }
 }
 
 /// [test] Update head position (bevy -> internal)
-fn update_head(mut query: Query<(&BevyPnpHead, &Transform)>, time: Res<Time>) {
-    for (head, transform) in query.iter_mut() {
-        let mut to_update = head.transform.write().unwrap();
-        to_update.local_transform = (*transform).into();
+fn update_head(mut query: Query<(&BevyPnpHead, &mut Transform)>, time: Res<Time>) {
+    for (head, mut transform) in query.iter_mut() {
+        // Bevy -> internal
+        // let mut to_update = head.transform.write();
+        // to_update.local_transform = (*transform).into();
+
+        // Interal -> Bevy
+        let new_transform = head.transform.read().global_transform();
+        *transform = new_transform.into();
+    }
+}
+
+fn pick_control(
+    key_input: Res<ButtonInput<KeyCode>>,
+    mut head_q: Query<&mut BevyPnpHead>,
+    nozzle_q: Query<&mut BevyPnpNozzle>,
+    // mut feeder_q: Query<&mut BevyFeeder>,
+) {
+    // Simulate instant pick from feeder 1
+    if key_input.just_pressed(KeyCode::Digit1) {
+        println!("Sim pick triggered");
+        let feeder_1_pos = traits::Transform {
+            position: Vec3::new(-66.52499, 6.5730003, 2.),
+            rotation: Quaternion::from(Quat::IDENTITY),
+        };
+
+        let head = head_q.single_mut().unwrap();
+        let primary_nozzle = nozzle_q
+            .get(head.get_nozzles()[0])
+            .expect("Couldn't resolve nozzle");
+
+        // Move head to calculated feeder 1 position of nozzle 1
+        let parent_transform = primary_nozzle.transform.read().inverse_parent(feeder_1_pos);
+        head.transform.write().local_transform = parent_transform;
     }
 }
 

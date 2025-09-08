@@ -44,6 +44,14 @@ impl Locatable for BevyPnpHead {
     }
 }
 
+impl BevyPnpHead {
+    pub fn move_to(&mut self, x: f32, y: f32) {
+        let mut tf = self.transform.write();
+        tf.local_transform.position.x = x;
+        tf.local_transform.position.y = y;
+    }
+}
+
 impl Head for BevyPnpHead {
     type CameraId = Entity;
     type NozzleId = Entity;
@@ -71,10 +79,10 @@ impl Head for BevyPnpHead {
 
 impl BevyPnpHead {
     pub fn new(x: RangeInclusive<f32>, y: RangeInclusive<f32>) -> Self {
-        let head_transform = GlobalAnchor::new(RwLock::new(AnchoredPosition::new((
+        let head_transform = GlobalAnchor::new(AnchoredPosition::new((
             Vec3::new(*x.start(), *y.start(), 20.),
             Quat::default().into(),
-        ))));
+        )));
 
         Self {
             transform: head_transform,
@@ -82,6 +90,28 @@ impl BevyPnpHead {
             cameras: vec![],
             nozzles: vec![],
         }
+    }
+}
+
+#[derive(Component)]
+pub struct BevyFeeder {
+    pub transform: GlobalAnchor,
+    pub component_bb: (f32, f32, f32),
+}
+
+impl Locatable for BevyFeeder {
+    fn position(&self) -> &GlobalAnchor {
+        &self.transform
+    }
+}
+
+impl Feeder for BevyFeeder {
+    async fn pre_pick(&self) -> Result<()> {
+        todo!()
+    }
+
+    async fn post_pick(&self) -> Result<()> {
+        todo!()
     }
 }
 

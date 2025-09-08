@@ -1,4 +1,7 @@
-use std::ops::RangeInclusive;
+use std::{
+    ops::RangeInclusive,
+    sync::{RwLockReadGuard, RwLockWriteGuard},
+};
 
 use bevy::math::{Quat, Vec2, Vec3, Vec3Swizzles};
 use nalgebra::{Matrix4, Rotation, UnitQuaternion, Vector4};
@@ -185,7 +188,24 @@ impl Default for Intrinsics {
     }
 }
 
-pub type GlobalAnchor = std::sync::Arc<std::sync::RwLock<AnchoredPosition>>;
+#[derive(Clone)]
+pub struct GlobalAnchor(std::sync::Arc<std::sync::RwLock<AnchoredPosition>>);
+
+impl GlobalAnchor {
+    pub fn new(inner: AnchoredPosition) -> Self {
+        Self(std::sync::Arc::new(std::sync::RwLock::new(inner)))
+    }
+
+    pub fn read(&self) -> RwLockReadGuard<AnchoredPosition> {
+        self.0.read().unwrap()
+    }
+
+    pub fn write(&self) -> RwLockWriteGuard<AnchoredPosition> {
+        self.0.write().unwrap()
+    }
+}
+
+// pub type GlobalAnchor = std::sync::Arc<std::sync::RwLock<AnchoredPosition>>;
 pub struct AnchoredPosition {
     anchor: Option<GlobalAnchor>,
     // TODO: replace bevy structs
@@ -214,7 +234,7 @@ impl AnchoredPosition {
     pub fn global_transform(&self) -> Transform {
         if let Some(anchor) = self.anchor.as_ref() {
             let parent_transform = {
-                let parent = anchor.read().unwrap();
+                let parent = anchor.read();
                 parent.global_transform()
             };
 
@@ -231,7 +251,7 @@ impl AnchoredPosition {
             .as_ref()
             .expect("Only possible if parent exists"); // Otherwise desired = Out
         let (parent_global, parent_local) = {
-            let parent = anchor.read().unwrap();
+            let parent = anchor.read();
 
             (parent.global_transform(), parent.local_transform)
         };
@@ -278,6 +298,13 @@ pub trait Head: Locatable {
 
     fn get_cameras(&self) -> &[Self::CameraId];
     fn get_nozzles(&self) -> &[Self::NozzleId];
+}
+
+pub trait Feeder: Locatable {
+    /// Typically open feeder
+    async fn pre_pick(&self) -> Result<()>;
+    /// Typicall close feeder or move location for tray
+    async fn post_pick(&self) -> Result<()>;
 }
 
 pub trait Nozzle: Locatable {
