@@ -28,6 +28,7 @@ export default function NozzlesPage() {
         title="Nozzles"
         data={nozzles}
         className="w-4xl"
+        onCreate={() => router.push("/nozzles/create")}
         onEdit={(id) => router.push(`/nozzles/${id}`)}
         columns={[
           {
