@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use nalgebra::{Matrix3, Point2};
+use nalgebra::{Matrix3, Point2, Vector2};
 use pick_and_put_lib::computer_vision::AngledRect;
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 use tokio::time::sleep;
@@ -59,7 +59,7 @@ impl ActiveProgramStep {
         });
         let point = nalgebra::Point2::new(*pcb_x, *pcb_y);
         println!("original: {point:?}");
-        let mut point = matrix_pcb.transform_point(&point);
+        let point = matrix_pcb.transform_point(&point);
         println!("+ matrix pcb   : {point:?}");
 
         let scan = active.matrix_nozzles.remove(nozzle_id).unwrap_or_else(|| {
@@ -67,13 +67,18 @@ impl ActiveProgramStep {
           active_program::NozzleScan::default()
         });
 
-        let offset = nalgebra::Point2::new(0.0, 0.0);
-        let offset = scan.homogeneous_matrix().transform_point(&offset);
+        let rotation = rotation.unwrap_or(0.0) - scan.scanned_angle;
+        let point = point
+          - Matrix3::new_rotation(-rotation.to_radians())
+            .transform_vector(&Vector2::new(scan.scanned_x, scan.scanned_y));
 
-        point.x += offset.x;
-        point.y += offset.y;
+        // let offset = nalgebra::Point2::new(0.0, 0.0);
+        // let offset = scan.homogeneous_matrix().transform_point(&offset);
 
-        println!("+ matrix nozzle: {point:?}");
+        // point.x += offset.x;
+        // point.y += offset.y;
+
+        println!("+ matrix nozzle: {point:?} {rotation:?}");
 
         // We rotate in the nozzle scan step. However, let's rotate back when we can.
 
@@ -93,19 +98,10 @@ impl ActiveProgramStep {
             x,
             y,
             z: Some((0.0 + comp_def.size_z.unwrap_or(0.0)) as i16 * 100),
-            rotation: None,
+            rotation: Some(rotation),
           },
         })
         .await?;
-
-        nozzleman
-          .rotate_nozzle(
-            *nozzle_id,
-            0.,
-            Some((active.speed_prec * 500.).round() as u16),
-            None,
-          )
-          .await?;
 
         if comp_def.feeder_params.is_none()
           || comp_def.feeder_params.unwrap().confirmed != Some(true)
@@ -175,14 +171,14 @@ impl ActiveProgramStep {
           .await?;
 
           if let Some(scan) = result {
-            nozzleman
-              .rotate_nozzle(
-                *nozzle_id,
-                scan.rotation(),
-                Some((active.speed_prec * 500.).round() as u16),
-                None,
-              )
-              .await?;
+            // nozzleman
+            //   .rotate_nozzle(
+            //     *nozzle_id,
+            //     scan.rotation(),
+            //     Some((active.speed_prec * 500.).round() as u16),
+            //     None,
+            //   )
+            //   .await?;
 
             active.matrix_nozzles.insert(*nozzle_id, scan);
           } else {
