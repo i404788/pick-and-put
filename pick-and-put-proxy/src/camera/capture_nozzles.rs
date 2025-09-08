@@ -62,7 +62,7 @@ pub async fn capture_all_nozzles(
     .with_speed(80.0)
     .with_accel(1500.0);
 
-  head::move_to(&move_to).await?;
+  head::move_wait(move_to).await?;
 
   // TODO: handle this with triggered capture
   let nozzleman = get_nozzleman().await;

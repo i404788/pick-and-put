@@ -85,6 +85,9 @@ pub fn is_head_xy_ok(x: f32, y: f32, align: &Align) -> crate::Result<bool> {
 // Preferred way to move (updates frontend continuously)
 pub async fn move_wait(args: HeadMoveTo) -> crate::Result<()> {
   let moveman = get_moveman().await;
+  let nozzleman = get_nozzleman().await;
+  nozzleman.zero_nozzles().await?;
+  nozzleman.wait_for_idle().await?;
 
   let waypoint = Waypoint::try_from(args)?;
   moveman.move_xy(waypoint).await?;
@@ -100,42 +103,6 @@ pub async fn move_wait(args: HeadMoveTo) -> crate::Result<()> {
     push_position(status).await?;
     tokio::time::sleep(Duration::from_millis(25)).await;
   }
-  Ok(())
-}
-
-pub async fn move_to(args: &HeadMoveTo) -> crate::Result<()> {
-  let HeadMoveTo {
-    acceleration,
-    speed,
-    x,
-    y,
-    align,
-  } = *args;
-
-  let moveman = get_moveman().await;
-
-  let (x, y) = get_aligned_xy(x, y, &align)?;
-
-  ensure!(ARG, y >= 0.0, "Y must be non-negative (got: {y})");
-  ensure!(ARG, y <= 600.0, "Y must be no more than 600.0 (got {y})");
-  ensure!(ARG, x >= 0.0, "X must be non-negative (got: {x})");
-  ensure!(ARG, x <= 615.0, "X must be no more than 615.0 (got {x})");
-
-  let nozzleman = get_nozzleman().await;
-  nozzleman.zero_nozzles().await?;
-
-  let mut target = Waypoint::new(x, y);
-  if let Some(speed) = speed {
-    target = target.with_speed(speed);
-  }
-
-  if let Some(accel) = acceleration {
-    target = target.with_accel(accel);
-  }
-
-  debug!("Sending move command: {target:?}");
-  push_position(moveman.move_xy(target).await?).await?;
-
   Ok(())
 }
 

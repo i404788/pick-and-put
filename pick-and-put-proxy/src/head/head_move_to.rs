@@ -1,6 +1,6 @@
 use protocol::neoden_k1830::move_xy::Waypoint;
 
-use crate::{PnpError, head::get_aligned_xy};
+use crate::{PnpError, ensure, head::get_aligned_xy};
 
 #[qubit::ts]
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -26,6 +26,10 @@ impl TryFrom<HeadMoveTo> for Waypoint {
   type Error = PnpError;
   fn try_from(value: HeadMoveTo) -> Result<Self, Self::Error> {
     let (x, y) = get_aligned_xy(value.x, value.y, &value.align)?;
+    ensure!(ARG, y >= 0.0, "Y must be non-negative (got: {y})");
+    ensure!(ARG, y <= 600.0, "Y must be no more than 600.0 (got {y})");
+    ensure!(ARG, x >= 0.0, "X must be non-negative (got: {x})");
+    ensure!(ARG, x <= 615.0, "X must be no more than 615.0 (got {x})");
     let mut cmd = Waypoint::new(x, y);
     if let Some(speed) = value.speed {
       cmd = cmd.with_speed(speed);
