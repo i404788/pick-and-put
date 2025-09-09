@@ -193,7 +193,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
           </Button>
           <div className="flex-1"></div>
 
-          <Actions active={active} $={$} send={send} />
+          <Actions continues={continues} active={active} $={$} send={send} />
         </div>
       </Card>
 
