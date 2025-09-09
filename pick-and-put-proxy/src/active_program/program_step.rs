@@ -1,13 +1,11 @@
 use std::collections::BTreeMap;
-use std::f32::consts::{PI, TAU};
-use std::time::Duration;
+use std::f32::consts::PI;
 
-use nalgebra::{Matrix3, Point2, Vector2};
-use pick_and_put_lib::computer_vision::AngledRect;
+use nalgebra::{Matrix3, Vector2};
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
-use tokio::time::sleep;
 
 use crate::active_program::ActiveProgramNext;
+use crate::active_program::active_program_run_contiues::take_running_continues;
 use crate::database::{CompDef, DatabaseEntryDb, ProgramDefComp};
 use crate::nozzle::get_nozzleman;
 use crate::*;
@@ -43,8 +41,6 @@ impl ActiveProgramStep {
     active: &mut super::ActiveProgram,
     current_index: usize,
   ) -> crate::Result<Option<ActiveProgramNext>> {
-    let nozzleman = get_nozzleman().await;
-
     match self {
       ActiveProgramStep::PlaceDown {
         nozzle_id,
@@ -58,6 +54,7 @@ impl ActiveProgramStep {
           log::warn!("No PCB matrix set, using identity matrix");
           Matrix3::identity()
         });
+
         let point = nalgebra::Point2::new(*pcb_x, *pcb_y);
         println!("original: {point:?}");
         let point = matrix_pcb.transform_point(&point);
@@ -67,11 +64,6 @@ impl ActiveProgramStep {
           log::warn!("No nozzle matrix set, using identity matrix");
           active_program::NozzleScan::default()
         });
-
-        // let rotation = scan.placement_angle + scan.scanned_angle;
-        // let point = point
-        //   + Matrix3::new_rotation(rotation.to_radians())
-        //     .transform_vector(&Vector2::new(scan.scanned_x, scan.scanned_y));
 
         let rotation_error = (-scan.scanned_angle.to_radians()
           - (if scan.placement_angle < 0. {
@@ -118,9 +110,7 @@ impl ActiveProgramStep {
         if comp_def.feeder_params.is_none()
           || comp_def.feeder_params.unwrap().confirmed != Some(true)
         {
-          let was_running_continues = active.run_continues;
-          active.run_continues = super::RunContinuesUntil::None;
-
+          let was_running_continues = take_running_continues().await;
           return Ok(Some(ActiveProgramNext::ConfirmPlacedComponent {
             placedown_step: current_index,
             comp_def_id: *comp_def_id,
@@ -163,15 +153,6 @@ impl ActiveProgramStep {
         for (nozzle_id, program_comp) in expected {
           let comp_def = CompDef::db_get(&program_comp.id)?;
 
-          // nozzleman
-          //   .rotate_nozzle(
-          //     *nozzle_id,
-          //     program_comp.angle.unwrap_or(0.0),
-          //     Some((active.speed_prec * 500.).round() as u16),
-          //     None,
-          //   )
-          //   .await;
-
           let result = scan_single_nozzle(
             *nozzle_id,
             *side,
@@ -183,15 +164,6 @@ impl ActiveProgramStep {
           .await?;
 
           if let Some(scan) = result {
-            // nozzleman
-            //   .rotate_nozzle(
-            //     *nozzle_id,
-            //     scan.rotation(),
-            //     Some((active.speed_prec * 500.).round() as u16),
-            //     None,
-            //   )
-            //   .await?;
-
             active.matrix_nozzles.insert(*nozzle_id, scan);
           } else {
             log::warn!("No component found for nozzle {nozzle_id} on side {side:?}");
@@ -329,11 +301,6 @@ async fn scan_single_nozzle(
         )));
       }
     };
-
-    // let offset = nalgebra::Vector2::new(scan.scanned_x, -scan.scanned_y);
-    // let point = scan
-    //   .homogeneous_matrix()
-    //   .transform_point(&Point2::new(0.0, 0.0));
 
     // TODO: in some edge cases this causes up to 45deg error
     let rotation_error = (-scanned_angle.to_radians()

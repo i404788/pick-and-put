@@ -75,7 +75,7 @@ pub async fn active_program_step_once() -> crate::Result<()> {
     }
 
     ActiveProgramNext::DetectMatrix => {
-      step_detect_matrix(&mut active).await?;
+      step_detect_matrix(active).await?;
       active.next = ActiveProgramNext::Step { step: 0 };
     }
 

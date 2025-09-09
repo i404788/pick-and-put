@@ -174,6 +174,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
                   value={speed * 100}
                   onChange={(p) => $speed((p ?? 100) / 100)}
                   onPressEnter={submitSpeed}
+                  onBlur={submitSpeed}
                   suffix={<span>%</span>}
                 />
               ),

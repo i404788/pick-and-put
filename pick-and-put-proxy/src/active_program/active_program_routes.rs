@@ -4,7 +4,8 @@ use nalgebra::Point2;
 use crate::{
   RouteCtx,
   active_program::{
-    ACTIVE_PROGRAM, ActiveProgram, ActiveProgramNext, RUNNING_PROGRAM, RunContinuesUntil,
+    ACTIVE_PROGRAM, ActiveProgram, ActiveProgramNext, RunContinuesState,
+    active_program_run_contiues::{get_running_continues, start_run_continues},
     compile_program::CompileProgramArgs,
   },
   camera,
@@ -187,7 +188,7 @@ async fn realign_current(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
     ));
   }
 
-  if !matches!(program.run_continues, RunContinuesUntil::None) {
+  if !matches!(get_running_continues().await, RunContinuesState::None) {
     return Err(crate::PnpError::UnexpectedError(
       "Cannot realign current PCB when run continues is active".to_string(),
     ));
@@ -202,40 +203,13 @@ async fn realign_current(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
 }
 
 #[qubit::handler(mutation, name = "runContinues")]
-async fn run_continues(_ctx: RouteCtx, to: RunContinuesUntil) -> crate::Result<ActiveProgram> {
+async fn run_continues(_ctx: RouteCtx, to: RunContinuesState) -> crate::Result<()> {
   if super::ACTIVE_PROGRAM.cloned().await.is_none() {
     return Err(crate::PnpError::NoActiveProgram);
   }
 
-  let result = super::ACTIVE_PROGRAM
-    .modify(|p| {
-      if let Some(program) = p {
-        program.run_continues = to;
-        program.run_error = None;
-      } else {
-        log::warn!("Tried to run continues on an empty active program");
-      }
-    })
-    .await
-    .unwrap();
-
-  use crate::active_program::active_program_run_contiues::run_continues;
-  let mut running = RUNNING_PROGRAM.lock().unwrap();
-
-  if !result.run_continues.is_none() {
-    if let Some(handle) = running.as_ref() {
-      log::error!("Run continues is already running, aborting previous run");
-      handle.abort();
-    }
-
-    running.replace(tokio::spawn(run_continues()));
-  }
-
-  if result.run_continues.is_none() && running.is_some() {
-    running.take();
-  }
-
-  Ok(result)
+  start_run_continues(to).await;
+  Ok(())
 }
 
 #[qubit::handler(query, name = "getMatrix")]

@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-
 use super::ActiveProgramStep;
 use crate::{
   CameraSide, PnpError,
@@ -261,7 +260,6 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
     next: super::ActiveProgramNext::Initialize,
     steps,
 
-    run_continues: super::RunContinuesUntil::None,
     run_error: None,
 
     matrix_nozzles: BTreeMap::new(),

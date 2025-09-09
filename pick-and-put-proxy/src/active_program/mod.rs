@@ -17,5 +17,3 @@ pub use active_program_routes::router;
 
 pub(super) static ACTIVE_PROGRAM: SubscribableValue<Option<ActiveProgram>> =
   SubscribableValue::new(None);
-
-pub(super) static RUNNING_PROGRAM: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);

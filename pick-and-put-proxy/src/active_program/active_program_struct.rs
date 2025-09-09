@@ -25,10 +25,7 @@ pub struct ActiveProgram {
   /// This is computed from the program definition and which feeder are loaded into the machine.
   pub steps: Vec<ActiveProgramStep>,
 
-  /// If true, the program will continue to run after the current board is finished.
-  pub run_continues: RunContinuesUntil,
-
-  /// If a continuous run cycle has errored, this will contain the error message.
+  /// Wether to run the program continues.
   pub run_error: Option<String>,
 
   /// Wether we rotated the board 90 degrees.
@@ -101,19 +98,20 @@ impl NozzleScan {
   }
 }
 
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
-pub enum RunContinuesUntil {
+pub enum RunContinuesState {
   CompleteAll,
   CompleteOne,
   Step(usize),
+  Errored(String),
   None,
 }
 
-impl RunContinuesUntil {
+impl RunContinuesState {
   pub fn is_none(&self) -> bool {
-    matches!(self, RunContinuesUntil::None)
+    matches!(self, Self::None | Self::Errored(_))
   }
 }
 
@@ -141,7 +139,7 @@ pub enum ActiveProgramNext {
     /// Which step it was that placed the component.
     placedown_step: usize,
     /// Wether this step was interrupting a continuous run.
-    run_continues: RunContinuesUntil,
+    run_continues: RunContinuesState,
   },
 
   /// Retries a slice of the steps.

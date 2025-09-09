@@ -102,12 +102,12 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
     nozzleman.set_air_control(nzid, Blow).await?;
     nozzleman.wait_for_idle().await?;
     sleep(Duration::from_millis(20)).await;
+
     nozzleman.set_air_control(nzid, Stop).await?;
     nozzleman.move_nozzle(nzid, 20., None, None).await?;
-
-    // Reset rotation for next cycle
   }
   nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
+  nozzleman.wait_for_idle().await?;
 
   Ok(())
 }
