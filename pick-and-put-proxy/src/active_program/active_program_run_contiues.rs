@@ -18,7 +18,7 @@ pub async fn take_running_continues() -> RunContinuesState {
 }
 
 pub async fn start_run_continues(to: RunContinuesState) {
-  RUN_STATE.replace(to);
+  RUN_STATE.replace(to).await;
 
   // TODO: why not spawn task?
   if !RUN_STATE.read().await.is_none() {
