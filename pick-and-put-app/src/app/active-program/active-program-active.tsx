@@ -393,7 +393,7 @@ function Actions({
         Initialize
       </Button>,
     );
-  } else if (continues !== "none") {
+  } else if (continues && continues !== "none") {
     actions.push(
       <Button variant="solid" color="red" onClick={() => runContinues("none")}>
         Stop continuous
