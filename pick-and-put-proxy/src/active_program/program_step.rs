@@ -86,8 +86,6 @@ impl ActiveProgramStep {
         let positional_error = Matrix3::new_rotation(-rotation_error)
           .transform_vector(&Vector2::new(-scan.scanned_x, -scan.scanned_y));
 
-        let point = point - positional_error;
-
         println!("+ matrix nozzle: {point:?} {rotation:?}");
 
         // We rotate in the nozzle scan step. However, let's rotate back when we can.
@@ -100,6 +98,10 @@ impl ActiveProgramStep {
           pcb_height,
         }
         .into_xy()?;
+
+        // let point = point + ctor2::new(positional_error.x, -positional_error.y);
+        let x = x + positional_error.x;
+        let y = y - positional_error.y;
 
         pickplace::placedown(&pickplace::PlaceDown {
           nozzle_id: *nozzle_id,
@@ -333,6 +335,7 @@ async fn scan_single_nozzle(
     //   .homogeneous_matrix()
     //   .transform_point(&Point2::new(0.0, 0.0));
 
+    // TODO: in some edge cases this causes up to 45deg error
     let rotation_error = (-scanned_angle.to_radians()
       - (if placement_angle < 0. {
         placement_angle
