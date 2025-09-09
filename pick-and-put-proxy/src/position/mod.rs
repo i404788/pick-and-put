@@ -30,6 +30,24 @@ impl Position {
 
   const BOARD_BOTTOM_RIGHT: (f32, f32) = (532.6, 92.0);
 
+  pub fn rotation(&self) -> f32 {
+    match self {
+      Position::Feeder(feeder_id) => match feeder_id {
+        1..=33 => 0.,
+        34..=66 => 180.,
+        _ => {
+          unimplemented!("Currently hardcoded feeders, need to add modular feeder system")
+        }
+      },
+
+      Position::OnPcb { .. } => 0.,
+      Position::CameraBack => 0.,
+      Position::CameraFront => 0.,
+      Position::Wastebasket => 0.,
+      Position::Pcb => 0.,
+    }
+  }
+
   pub fn get_xy(&self) -> crate::Result<(f32, f32)> {
     let result = match self {
       Position::Feeder(feeder_id) => {
