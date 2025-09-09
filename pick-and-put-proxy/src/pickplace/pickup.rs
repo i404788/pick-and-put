@@ -140,6 +140,8 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
     let mut feederman = feederman_mutex.lock().await;
     feederman.close_one(feeder_id as usize).await?;
+    // TODO: this delays is only needed between feeders with same id
+    sleep(Duration::from_millis(50)).await;
   }
 
   Ok(())
