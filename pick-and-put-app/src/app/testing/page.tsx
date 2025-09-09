@@ -24,13 +24,18 @@ export default function TestingPage() {
 
   const [msg, context] = useMessage();
   async function reinitializeNozzle() {
-    await api.nozzle.initialize.mutate().then(unwrap);
+    await api.nozzle.reset.mutate().then(unwrap);
     msg.success("Reinitialized nozzle");
   }
 
   async function reinitializeHead() {
     await api.head.initialize.mutate().then(unwrap);
     msg.success("Reinitialized head");
+  }
+
+  async function reinitializeOffsetNozzles() {
+    await api.head.scanOffsetNozzles.mutate().then(unwrap);
+    msg.success("Reinitialized offset nozzles");
   }
 
   return (
@@ -49,6 +54,9 @@ export default function TestingPage() {
         </Button>
         <Button className="flex-1" onClick={reinitializeNozzle}>
           Reinitialize nozzle
+        </Button>
+        <Button className="flex-1" onClick={reinitializeOffsetNozzles}>
+          Reinitialize offset nozzle
         </Button>
       </div>
     </div>

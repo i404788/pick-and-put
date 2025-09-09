@@ -105,7 +105,7 @@ pub async fn move_wait(args: HeadMoveTo) -> crate::Result<()> {
     }
 
     push_position(status).await?;
-    tokio::time::sleep(Duration::from_millis(25)).await;
+    tokio::time::sleep(Duration::from_millis(125)).await;
   }
   Ok(())
 }
