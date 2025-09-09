@@ -24,6 +24,10 @@ impl<T: Clone> WatchValue<T> {
     }
   }
 
+  pub async fn read_clone(&self) -> T {
+    self.lock.read().await.clone()
+  }
+
   /// Locks the value for reading, and returns a guard.
   pub async fn read(&self) -> RwLockReadGuard<'_, T> {
     self.lock.read().await

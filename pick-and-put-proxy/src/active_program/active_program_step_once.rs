@@ -13,12 +13,13 @@ use super::ActiveProgramNext;
 
 pub async fn active_program_step_once() -> crate::Result<()> {
   let mut active = super::ACTIVE_PROGRAM.write().await;
-  let mut active = active.as_mut().ok_or(PnpError::NoActiveProgram)?;
+  let active = active.as_mut().ok_or(PnpError::NoActiveProgram)?;
 
   let (pcb_width, pcb_height) = active.board_size_transformed();
 
   match active.next {
     ActiveProgramNext::Initialize => {
+      // FIXME: seems like there might be a deadlock here or in to continuous
       crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Unblock).await?;
       crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Lower).await?;
 
@@ -84,7 +85,7 @@ pub async fn active_program_step_once() -> crate::Result<()> {
       return_to,
     } => {
       let mut steps = steps.clone();
-      let _ignore = step_step(&mut active, steps.pop().unwrap()).await?;
+      let _ignore = step_step(active, steps.pop().unwrap()).await?;
 
       if steps.is_empty() {
         // If this was the last step, we will return to the step that called us.

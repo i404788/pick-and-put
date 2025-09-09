@@ -10,7 +10,7 @@ pub static RUN_STATE: LazyLock<WatchValue<RunContinuesState>> =
   LazyLock::new(|| WatchValue::new(RunContinuesState::None));
 
 pub async fn get_running_continues() -> RunContinuesState {
-  RUN_STATE.read().await.clone()
+  RUN_STATE.read_clone().await.clone()
 }
 
 pub async fn take_running_continues() -> RunContinuesState {
@@ -21,38 +21,34 @@ pub async fn start_run_continues(to: RunContinuesState) {
   RUN_STATE.replace(to).await;
 
   // TODO: why not spawn task?
-  if !RUN_STATE.read().await.is_none() {
-    if let Some(handle) = RUNNING_PROGRAM.lock().await.take() {
-      log::error!("Run continues is already running, aborting previous run");
-      handle.await.unwrap();
-    }
-
-    RUNNING_PROGRAM
+  if !RUN_STATE.read_clone().await.is_none() {
+    if let Some(old_task) = RUNNING_PROGRAM
       .lock()
       .await
-      .replace(tokio::spawn(run_continues()));
-  }
-
-  if RUN_STATE.read().await.is_none()
-    && let Some(handle) = RUNNING_PROGRAM.lock().await.take()
-  {
-    handle.await.unwrap();
+      .replace(tokio::spawn(run_continues()))
+    {
+      old_task.abort();
+    }
+  } else if let Some(handle) = RUNNING_PROGRAM.lock().await.take() {
+    log::error!("Run continues is still running, aborting previous run");
+    handle.abort();
   }
 }
 
 async fn run_continues() {
   loop {
-    if super::ACTIVE_PROGRAM.read().await.is_none() {
+    if super::ACTIVE_PROGRAM.read_clone().await.is_none() {
       log::error!("No active program to run continues");
       return;
     };
 
-    if RUN_STATE.read().await.is_none() {
+    if RUN_STATE.read_clone().await.is_none() {
       log::info!("Run continues is disabled, stopping execution");
       return;
     }
 
-    if let Err(e) = super::active_program_step_once().await {
+    // Prevent cancellation through spawning
+    if let Err(e) = tokio::spawn(super::active_program_step_once()).await {
       log::error!("Error in active program step: {e}");
       RUN_STATE.replace(RunContinuesState::None).await;
 
@@ -71,7 +67,7 @@ async fn run_continues() {
       return;
     };
 
-    match RUN_STATE.read().await.clone() {
+    match RUN_STATE.read_clone().await.clone() {
       // Handled by the error case above.
       RunContinuesState::Errored(_) => unreachable!(),
 
