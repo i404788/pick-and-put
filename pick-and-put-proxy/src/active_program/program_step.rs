@@ -24,7 +24,7 @@ pub enum ActiveProgramStep {
     nozzle_id: u8,
     pcb_x: f32,
     pcb_y: f32,
-    rotation: Option<f32>,
+    rotation: f32,
     comp_def_id: uuid::Uuid,
   },
 

@@ -27,7 +27,7 @@ pub struct ProgramDefFiducial {
   pub y: f32,
 }
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, PartialEq, PartialOrd)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct ProgramDefComp {

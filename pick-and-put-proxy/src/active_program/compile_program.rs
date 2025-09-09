@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use super::ActiveProgramStep;
 use crate::{
@@ -42,6 +42,24 @@ pub enum CompileCompIn {
   Ignore,
 }
 
+impl CompileCompIn {
+  pub fn rotation(&self) -> f32 {
+    match self {
+      Self::Feeder { feeder_id: 34..=66 } => 180.,
+      _ => 0.,
+    }
+  }
+
+  pub fn nearest_cam(&self) -> CameraSide {
+    match self {
+      CompileCompIn::Feeder { feeder_id, .. } if *feeder_id > 33 => CameraSide::Back,
+      CompileCompIn::Feeder { .. } => CameraSide::Front,
+      CompileCompIn::Tray { .. } => CameraSide::Back,
+      _ => unreachable!("Ignore component should not be used for pickup"),
+    }
+  }
+}
+
 struct TrayMemory {
   nr_memory: BTreeMap<uuid::Uuid, u32>,
 }
@@ -78,6 +96,10 @@ impl NozzleMemory {
       definitions,
       occupied: BTreeMap::new(),
     })
+  }
+
+  pub fn clear(&mut self) {
+    self.occupied.clear()
   }
 
   /// Returns true if any nozzle is okay following the requirements.
@@ -147,7 +169,7 @@ impl NozzleMemory {
         nozzle_id: *nozzle_id,
         pcb_x: program_def_comp.x,
         pcb_y: program_def_comp.y,
-        rotation: program_def_comp.angle,
+        rotation: program_def_comp.angle.unwrap_or(0.),
         comp_def_id: program_def_comp.id,
       });
     }
@@ -174,70 +196,116 @@ pub fn save_compile_args(args: CompileProgramArgs) -> crate::Result<()> {
   Ok(())
 }
 
-pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActiveProgram> {
-  let program = ProgramDef::db_get(&args.program_id)?;
-
+/// Partially optimized by clustering feeders
+///
+/// TODO: mix feeder usage optimisitcally
+pub fn gen_steps(
+  args: &CompileProgramArgs,
+  program: &ProgramDef,
+) -> crate::Result<Vec<ActiveProgramStep>> {
   let mut tray_mem: TrayMemory = TrayMemory::new();
   let mut nozzle_mem = NozzleMemory::new(args.nozzles.clone())?;
 
   let mut steps: Vec<ActiveProgramStep> = Vec::new();
 
-  // The best scan camera where the head is closest to after last pickup.
-  let mut best_scan_cam = CameraSide::Front;
+  // Sorted program index
+  let prog_index = program
+    .components
+    .iter()
+    .enumerate()
+    .map(|(i, v)| ((v.id, v.value.clone(), i), v))
+    .collect::<BTreeMap<_, _>>();
 
-  for p_component in program.components.iter() {
-    let component = CompDef::db_get(&p_component.id)?;
-    let found_in = args
-      .components
-      .iter()
-      .find(|c| c.comp_def_id == p_component.id && c.value == p_component.value)
-      .map(|c| &c.found_in)
-      .ok_or(crate::PnpError::MissingComponent {
-        component_id: p_component.id,
-        program_id: args.program_id,
-      })?;
+  // Sorted feeder index
+  let feeder_index = args
+    .components
+    .iter()
+    .map(|v| ((v.comp_def_id, v.value.clone()), v.found_in.clone()))
+    .collect::<BTreeMap<(uuid::Uuid, Option<String>), CompileCompIn>>();
 
-    if matches!(found_in, CompileCompIn::Ignore) {
-      continue; // Skip components that are marked as Ignore
+  // All information needed to generate steps
+  type PnpCommitment = (CompileCompIn, u8, ProgramDefComp);
+  let mut commitments = Vec::<PnpCommitment>::new();
+
+  fn flush_commitments(
+    commitments: Vec<(CompileCompIn, u8, ProgramDefComp)>,
+    output: &mut Vec<ActiveProgramStep>,
+  ) {
+    if commitments.is_empty() {
+      return;
     }
 
-    let nozzles_allowed = component.allowed_nozzle_ids.as_ref().map(|ids| &ids[..]);
+    let best_cam = commitments.last().unwrap().0.nearest_cam();
 
-    // Check if this component can be picked up by any nozzle.
-    if let Some(nozzles) = nozzles_allowed
-      && !nozzle_mem.any_ok(nozzles)
-    {
-      return Err(crate::PnpError::NoAllowedNozzlesForComponent {
-        program_id: args.program_id,
-        component_id: p_component.id,
+    // Pickup
+    for commit in commitments.iter() {
+      output.push(match commit.0 {
+        CompileCompIn::Feeder { feeder_id } => ActiveProgramStep::PickUpFeeder {
+          feeder_id,
+          comp_def_id: commit.2.id,
+          nozzle_id: commit.1,
+        },
+
+        CompileCompIn::Tray { .. } => todo!(),
+        CompileCompIn::Ignore => unreachable!("Ignore component should not be used for pickup"),
       });
     }
 
-    if nozzle_mem.next_dry(nozzles_allowed, found_in).is_none() {
-      nozzle_mem.placedown_nozzles(&mut steps, best_scan_cam);
-    }
-
-    let nozzle_id = nozzle_mem.next(nozzles_allowed, found_in, p_component.clone())?;
-    steps.push(match found_in {
-      CompileCompIn::Feeder { feeder_id } => ActiveProgramStep::PickUpFeeder {
-        feeder_id: *feeder_id,
-        comp_def_id: p_component.id,
-        nozzle_id,
-      },
-
-      CompileCompIn::Tray { .. } => todo!(),
-      CompileCompIn::Ignore => unreachable!("Ignore component should not be used for pickup"),
+    // Scan
+    output.push(ActiveProgramStep::ScanNozzles {
+      expected: commitments
+        .iter()
+        .map(|(_, nozzle, prog)| (*nozzle, prog.clone()))
+        .collect(),
+      capture_args: Default::default(),
+      side: best_cam,
     });
 
-    best_scan_cam = match found_in {
-      CompileCompIn::Feeder { feeder_id, .. } if *feeder_id > 30 => CameraSide::Back,
-      CompileCompIn::Feeder { .. } => CameraSide::Front,
-      CompileCompIn::Tray { .. } => CameraSide::Back,
-      _ => unreachable!("Ignore component should not be used for pickup"),
-    };
+    // Placedown
+    for (feeder, nozzle_id, program_def_comp) in commitments.iter() {
+      output.push(ActiveProgramStep::PlaceDown {
+        nozzle_id: *nozzle_id,
+        pcb_x: program_def_comp.x,
+        pcb_y: program_def_comp.y,
+        rotation: program_def_comp.angle.unwrap_or(0.) + feeder.rotation(),
+        comp_def_id: program_def_comp.id,
+      });
+    }
   }
 
-  nozzle_mem.placedown_nozzles(&mut steps, best_scan_cam);
+  for (comp_id, feeder) in feeder_index.iter() {
+    if matches!(feeder, CompileCompIn::Ignore) {
+      continue; // Skip components that are marked as Ignore
+    }
+
+    let footprint = CompDef::db_get(&comp_id.0)?;
+
+    for (_, placement) in prog_index.range((
+      std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MIN)),
+      std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MAX)),
+    )) {
+      let nozzles_allowed = footprint.allowed_nozzle_ids.as_ref().map(|ids| &ids[..]);
+
+      // No space for this component on nozzles, flush steps to program
+      if nozzle_mem.next_dry(nozzles_allowed, feeder).is_none() {
+        flush_commitments(std::mem::take(&mut commitments), &mut steps);
+        nozzle_mem.clear();
+      }
+
+      let nozzle_id = nozzle_mem.next(nozzles_allowed, feeder, (*placement).clone())?;
+      commitments.push((feeder.clone(), nozzle_id, (*placement).clone()));
+    }
+  }
+
+  flush_commitments(std::mem::take(&mut commitments), &mut steps);
+
+  Ok(steps)
+}
+
+pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActiveProgram> {
+  let program = ProgramDef::db_get(&args.program_id)?;
+
+  let steps = gen_steps(&args, &program)?;
 
   let mut feeders_attached = FeedersAttached::get();
   for comp in &args.components {
