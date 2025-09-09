@@ -47,6 +47,15 @@ async fn main() {
     .nest_service("/rpc", qubit_service)
     .nest_service("/files", ServeDir::new(axum_file_handler::PATH))
     .route("/mjpeg/{side}", get(stream_mjpeg))
+    .route(
+      "/healthz/runtime",
+      get(|| async {
+        use tokio::runtime::Handle;
+        let metrics = Handle::current().metrics();
+
+        axum::Json(serde_json::json!({ "tasks": metrics.num_alive_tasks(), "workers": metrics.num_workers()  }))
+      }),
+    )
     .route("/upload/{path}", post(axum_file_handler::save_request_body))
     .layer(cors);
 

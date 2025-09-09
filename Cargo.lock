@@ -4879,6 +4879,7 @@ dependencies = [
  "pnp-protocol",
  "qubit",
  "serde",
+ "serde_json",
  "socket2",
  "svg",
  "thiserror 2.0.16",
