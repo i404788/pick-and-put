@@ -18,10 +18,10 @@ pub async fn take_running_continues() -> RunContinuesState {
 }
 
 pub async fn start_run_continues(to: RunContinuesState) {
-  let mut state = RUN_STATE.write().await;
-  *state = to;
+  RUN_STATE.replace(to);
 
-  if !state.is_none() {
+  // TODO: why not spawn task?
+  if !RUN_STATE.read().await.is_none() {
     if let Some(handle) = RUNNING_PROGRAM.lock().await.take() {
       log::error!("Run continues is already running, aborting previous run");
       handle.await.unwrap();
@@ -33,7 +33,7 @@ pub async fn start_run_continues(to: RunContinuesState) {
       .replace(tokio::spawn(run_continues()));
   }
 
-  if state.is_none()
+  if RUN_STATE.read().await.is_none()
     && let Some(handle) = RUNNING_PROGRAM.lock().await.take()
   {
     handle.await.unwrap();
