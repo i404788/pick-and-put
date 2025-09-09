@@ -2,6 +2,7 @@ use std::sync::LazyLock;
 
 use tokio::sync::{Mutex, RwLock, mpsc::Sender};
 
+#[deprecated = "use `RwValueChannel` instead"]
 pub struct Notifier<T: Clone> {
   subs: LazyLock<Mutex<Vec<Sender<T>>>>,
 }
@@ -47,12 +48,14 @@ impl<T: Clone> Default for Notifier<T> {
   }
 }
 
+#[deprecated = "use `RwValueChannel` instead"]
 pub struct SubscribableValue<T: Clone> {
   pub value: RwLock<T>,
   pub notifier: Notifier<T>,
 }
 
 impl<T: Clone> SubscribableValue<T> {
+  /// @deprecated hello use `RwValueChannel` instead
   pub const fn new(value: T) -> Self {
     Self {
       value: RwLock::const_new(value),

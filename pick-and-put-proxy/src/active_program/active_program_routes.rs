@@ -212,6 +212,11 @@ async fn run_continues(_ctx: RouteCtx, to: RunContinuesState) -> crate::Result<(
   Ok(())
 }
 
+#[qubit::handler(query, name = "runContinuesGet")]
+pub async fn run_continues_get(_ctx: RouteCtx) -> crate::Result<RunContinuesState> {
+  Ok(get_running_continues().await)
+}
+
 #[qubit::handler(query, name = "getMatrix")]
 pub async fn get_matrix(_ctx: RouteCtx, nozzle_id: Option<u8>) -> crate::Result<String> {
   // Get the current active program
@@ -243,6 +248,7 @@ make_router!(
   step_once,
   realign_current,
   run_continues,
+  run_continues_get,
   pcb_xy_capture,
   pcb_xy_point,
   get_matrix,

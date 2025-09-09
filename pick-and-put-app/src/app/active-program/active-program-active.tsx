@@ -26,7 +26,7 @@ import type {
   ActiveProgram,
   ActiveProgramNext,
   ActiveProgramStep,
-  RunContinuesUntil,
+  RunContinuesState,
 } from "@/bindings";
 import { OverlayPcb } from "@/components/overlay-pcb";
 import { getWebP, unwrap, useApiContext } from "@/lib/api";
@@ -38,7 +38,6 @@ import { type ActiveProgramProps, QuickLoading } from "./page";
 export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
   const { api, active } = $.context;
   const [modal, Context] = useModal();
-  const router = useRouter();
 
   const [speed, $speed] = useState(active?.speedPrec ?? 1);
 

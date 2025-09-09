@@ -1,3 +1,4 @@
+mod channel_value;
 mod clean_temp_images;
 mod make_db_routes;
 mod make_router;
@@ -8,6 +9,7 @@ mod route_args;
 mod seq;
 mod subscribable;
 
+pub use channel_value::*;
 pub use clean_temp_images::*;
 pub use packet_builder::*;
 pub use quick_conversions::*;

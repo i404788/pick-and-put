@@ -1,31 +1,31 @@
 use tokio::{sync::Mutex, task::yield_now};
 
-use crate::active_program::{ACTIVE_PROGRAM, RunContinuesState};
+use crate::{
+  RwValueChannel,
+  active_program::{ACTIVE_PROGRAM, RunContinuesState},
+};
 
 static RUNNING_PROGRAM: Mutex<Option<tokio::task::JoinHandle<()>>> = Mutex::const_new(None);
-static RUN_STATE: Mutex<RunContinuesState> = Mutex::const_new(RunContinuesState::None);
+
+static RUN_STATE: RwValueChannel<RunContinuesState> =
+  RwValueChannel::const_new(RunContinuesState::None);
 
 pub async fn get_running_continues() -> RunContinuesState {
-  RUN_STATE.lock().await.clone()
+  RUN_STATE.read().await.clone()
 }
 
 pub async fn take_running_continues() -> RunContinuesState {
-  let mut state = RUN_STATE.lock().await;
-  let old = state.clone();
-  *state = RunContinuesState::None;
-  old
+  RUN_STATE.replace(RunContinuesState::None).await
 }
 
 pub async fn start_run_continues(to: RunContinuesState) {
-  let mut state = RUN_STATE.lock().await;
+  let mut state = RUN_STATE.write().await;
   *state = to;
 
   if !state.is_none() {
     if let Some(handle) = RUNNING_PROGRAM.lock().await.take() {
-      if !handle.is_finished() {
-        log::error!("Run continues is already running, aborting previous run");
-        handle.await;
-      }
+      log::error!("Run continues is already running, aborting previous run");
+      handle.await.unwrap();
     }
 
     RUNNING_PROGRAM
@@ -34,10 +34,10 @@ pub async fn start_run_continues(to: RunContinuesState) {
       .replace(tokio::spawn(run_continues()));
   }
 
-  if state.is_none() {
-    if let Some(handle) = RUNNING_PROGRAM.lock().await.take() {
-      handle.await;
-    }
+  if state.is_none()
+    && let Some(handle) = RUNNING_PROGRAM.lock().await.take()
+  {
+    handle.await.unwrap();
   }
 }
 
@@ -48,14 +48,14 @@ async fn run_continues() {
       return;
     };
 
-    if RUN_STATE.lock().await.is_none() {
+    if RUN_STATE.read().await.is_none() {
       log::info!("Run continues is disabled, stopping execution");
       return;
     }
 
     if let Err(e) = super::active_program_step_once().await {
       log::error!("Error in active program step: {e}");
-      *RUN_STATE.lock().await = RunContinuesState::None;
+      RUN_STATE.replace(RunContinuesState::None).await;
       ACTIVE_PROGRAM
         .modify(|p| {
           if let Some(p) = p {
@@ -72,7 +72,7 @@ async fn run_continues() {
       return;
     };
 
-    match RUN_STATE.lock().await.clone() {
+    match RUN_STATE.read().await.clone() {
       // Handled by the error case above.
       RunContinuesState::Errored(_) => unreachable!(),
 
@@ -81,7 +81,7 @@ async fn run_continues() {
 
       RunContinuesState::CompleteOne => {
         if matches!(program.next, super::ActiveProgramNext::DetectMatrix) {
-          *RUN_STATE.lock().await = RunContinuesState::None;
+          RUN_STATE.replace(RunContinuesState::None).await;
           return;
         }
       }
@@ -95,7 +95,7 @@ async fn run_continues() {
         if let super::ActiveProgramNext::Step { step } = program.next
           && step == until
         {
-          *RUN_STATE.lock().await = RunContinuesState::None;
+          RUN_STATE.replace(RunContinuesState::None).await;
           return;
         }
       }
