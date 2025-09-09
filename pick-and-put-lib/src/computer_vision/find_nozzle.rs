@@ -1,10 +1,8 @@
 use imageproc::{
-  contours::{find_contours, find_contours_with_threshold},
-  drawing::draw_filled_circle_mut,
+  contours::find_contours,
   geometry::min_area_rect,
-  image::{DynamicImage, GrayImage, Rgba, imageops::colorops::contrast},
+  image::{GrayImage, imageops::colorops::contrast},
   point::Point,
-  template_matching::find_extremes,
 };
 
 pub fn find_nozzle(image: impl Into<GrayImage>) -> Option<Point<f32>> {

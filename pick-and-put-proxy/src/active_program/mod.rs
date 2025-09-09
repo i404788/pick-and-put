@@ -5,15 +5,15 @@ mod active_program_struct;
 mod compile_program;
 mod program_step;
 
-use std::sync::Mutex;
+use std::sync::LazyLock;
 
 pub use active_program_step_once::active_program_step_once;
 pub use active_program_struct::*;
 pub use program_step::*;
-use tokio::task::JoinHandle;
 
-use crate::SubscribableValue;
 pub use active_program_routes::router;
 
-pub(super) static ACTIVE_PROGRAM: SubscribableValue<Option<ActiveProgram>> =
-  SubscribableValue::new(None);
+use crate::WatchValue;
+
+pub(super) static ACTIVE_PROGRAM: LazyLock<WatchValue<Option<ActiveProgram>>> =
+  LazyLock::new(|| WatchValue::new(None));

@@ -36,7 +36,7 @@ import { ActiveProgramLogs } from "./active-program-logs";
 import { type ActiveProgramProps, QuickLoading } from "./page";
 
 export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
-  const { api, active } = $.context;
+  const { api, active, continues } = $.context;
   const [modal, Context] = useModal();
 
   const [speed, $speed] = useState(active?.speedPrec ?? 1);
@@ -75,7 +75,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
 
     async function continueRunning() {
       if (next.run_continues !== "none") {
-        await api.activeProgram.runContinues.mutate(next.run_continues).then(unwrap);
+        await api.activeProgram.runContinuesSet.mutate(next.run_continues).then(unwrap);
       } else {
         await api.activeProgram.stepOnce.mutate().then(unwrap);
       }
@@ -226,7 +226,7 @@ export function ActiveProgramSteps({
   }
 
   function stepUntil(index: number) {
-    api.activeProgram.runContinues.mutate({ step: index }).then(unwrap);
+    api.activeProgram.runContinuesSet.mutate({ step: index }).then(unwrap);
   }
 
   return (
@@ -289,7 +289,7 @@ export function ActiveProgramSteps({
   );
 }
 
-function Contineus({ until }: { until: RunContinuesUntil }) {
+function Contineus({ until }: { until: RunContinuesState }) {
   if (until === "completeAll") {
     return <Tag color="green">Complete all</Tag>;
   } else if (until === "completeOne") {
@@ -303,7 +303,12 @@ function Contineus({ until }: { until: RunContinuesUntil }) {
   return <Tag color="default">{JSON.stringify(until, null, 2)}</Tag>;
 }
 
-function Actions({ active, $, send }: { active: ActiveProgram } & ActiveProgramProps) {
+function Actions({
+  continues,
+  active,
+  send,
+  $,
+}: { continues: RunContinuesState; active: ActiveProgram } & ActiveProgramProps) {
   const [modal, Context] = useModal();
   const { api } = $.context;
   const actions = [];
@@ -345,8 +350,8 @@ function Actions({ active, $, send }: { active: ActiveProgram } & ActiveProgramP
     }
   }
 
-  async function runContinues(until: RunContinuesUntil) {
-    await api.activeProgram.runContinues.mutate(until).then(unwrap);
+  async function runContinues(until: RunContinuesState) {
+    await api.activeProgram.runContinuesSet.mutate(until).then(unwrap);
   }
 
   if ($.can({ type: "step.realignCurrent" })) {
@@ -388,7 +393,7 @@ function Actions({ active, $, send }: { active: ActiveProgram } & ActiveProgramP
         Initialize
       </Button>,
     );
-  } else if (active.runContinues !== "none") {
+  } else if (continues !== "none") {
     actions.push(
       <Button variant="solid" color="red" onClick={() => runContinues("none")}>
         Stop continuous

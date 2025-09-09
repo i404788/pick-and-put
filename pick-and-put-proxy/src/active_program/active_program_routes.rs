@@ -1,3 +1,5 @@
+use std::ops::DerefMut;
+
 use futures::Stream;
 use nalgebra::Point2;
 
@@ -5,7 +7,7 @@ use crate::{
   RouteCtx,
   active_program::{
     ACTIVE_PROGRAM, ActiveProgram, ActiveProgramNext, RunContinuesState,
-    active_program_run_contiues::{get_running_continues, start_run_continues},
+    active_program_run_contiues::{RUN_STATE, get_running_continues, start_run_continues},
     compile_program::CompileProgramArgs,
   },
   camera,
@@ -65,39 +67,35 @@ pub async fn active_program_align(
 #[warn(missing_docs)]
 #[qubit::handler(query)]
 async fn get(_ctx: RouteCtx) -> crate::Result<Option<super::ActiveProgram>> {
-  Ok(super::ACTIVE_PROGRAM.cloned().await.clone())
+  Ok(super::ACTIVE_PROGRAM.cloned().await)
 }
 
 #[qubit::handler(subscription)]
 async fn sub(_ctx: RouteCtx) -> impl Stream<Item = Option<ActiveProgram>> {
-  super::ACTIVE_PROGRAM.subscribe().await
+  super::ACTIVE_PROGRAM.stream()
 }
 
 #[warn(missing_docs)]
 #[qubit::handler(mutation)]
 async fn remove(_ctx: RouteCtx) -> crate::Result<()> {
-  super::ACTIVE_PROGRAM.set(None).await;
+  super::ACTIVE_PROGRAM.replace(None).await;
   Ok(())
 }
 
 #[qubit::handler(mutation)]
 async fn compile(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<ActiveProgram> {
   let program = super::compile_program::compile_program_steps(args)?;
-  super::ACTIVE_PROGRAM.set(Some(program.clone())).await;
+  super::ACTIVE_PROGRAM.replace(Some(program.clone())).await;
 
   Ok(program)
 }
 
 #[qubit::handler(mutation, name = "setSpeed")]
 async fn set_speed(_ctx: RouteCtx, speed: f32) -> crate::Result<()> {
-  super::ACTIVE_PROGRAM
-    .modify(|p| {
-      if let Some(p) = p {
-        p.speed_prec = speed;
-      }
-    })
-    .await
-    .unwrap();
+  let mut lock = super::ACTIVE_PROGRAM.write().await;
+  if let Some(p) = lock.deref_mut() {
+    p.speed_prec = speed;
+  };
 
   Ok(())
 }
@@ -119,7 +117,7 @@ async fn step_to(_ctx: RouteCtx, next: ActiveProgramNext) -> crate::Result<()> {
   let mut active = get_program().await?;
 
   active.next = next;
-  super::ACTIVE_PROGRAM.set(Some(active)).await;
+  super::ACTIVE_PROGRAM.replace(Some(active)).await;
 
   Ok(())
 }
@@ -194,16 +192,19 @@ async fn realign_current(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
     ));
   }
 
-  ACTIVE_PROGRAM
-    .modify(|f| f.as_mut().unwrap().next = ActiveProgramNext::RealignCurrent)
-    .await;
+  {
+    let mut lock = super::ACTIVE_PROGRAM.write().await;
+    if let Some(p) = lock.deref_mut() {
+      p.next = ActiveProgramNext::RealignCurrent;
+    };
+  }
 
   super::active_program_step_once().await?;
   get_program().await
 }
 
-#[qubit::handler(mutation, name = "runContinues")]
-async fn run_continues(_ctx: RouteCtx, to: RunContinuesState) -> crate::Result<()> {
+#[qubit::handler(mutation, name = "runContinuesSet")]
+async fn run_continues_set(_ctx: RouteCtx, to: RunContinuesState) -> crate::Result<()> {
   if super::ACTIVE_PROGRAM.cloned().await.is_none() {
     return Err(crate::PnpError::NoActiveProgram);
   }
@@ -217,6 +218,11 @@ pub async fn run_continues_get(_ctx: RouteCtx) -> crate::Result<RunContinuesStat
   Ok(get_running_continues().await)
 }
 
+#[qubit::handler(subscription, name = "runContinuesSub")]
+pub async fn run_continues_sub(_ctx: RouteCtx) -> impl Stream<Item = RunContinuesState> {
+  RUN_STATE.stream()
+}
+
 #[qubit::handler(query, name = "getMatrix")]
 pub async fn get_matrix(_ctx: RouteCtx, nozzle_id: Option<u8>) -> crate::Result<String> {
   // Get the current active program
@@ -224,14 +230,14 @@ pub async fn get_matrix(_ctx: RouteCtx, nozzle_id: Option<u8>) -> crate::Result<
 
   let mut result = nalgebra::Matrix3::<f32>::identity();
   if let Some(ref matrix_pcb) = program.matrix_pcb {
-    result = result * matrix_pcb;
+    result *= matrix_pcb;
   }
 
   if let Some(matrix_nozzle) = nozzle_id
     .and_then(|id| program.matrix_nozzles.get(&id))
     .map(|n| n.homogeneous_matrix())
   {
-    result = result * matrix_nozzle;
+    result *= matrix_nozzle;
   }
 
   Ok(result.to_string())
@@ -247,8 +253,9 @@ make_router!(
   step_to,
   step_once,
   realign_current,
-  run_continues,
+  run_continues_set,
   run_continues_get,
+  run_continues_sub,
   pcb_xy_capture,
   pcb_xy_point,
   get_matrix,

@@ -1,14 +1,13 @@
+use std::{ops::DerefMut, sync::LazyLock};
+
 use tokio::{sync::Mutex, task::yield_now};
 
-use crate::{
-  RwValueChannel,
-  active_program::{ACTIVE_PROGRAM, RunContinuesState},
-};
+use crate::{WatchValue, active_program::RunContinuesState};
 
 static RUNNING_PROGRAM: Mutex<Option<tokio::task::JoinHandle<()>>> = Mutex::const_new(None);
 
-static RUN_STATE: RwValueChannel<RunContinuesState> =
-  RwValueChannel::const_new(RunContinuesState::None);
+pub static RUN_STATE: LazyLock<WatchValue<RunContinuesState>> =
+  LazyLock::new(|| WatchValue::new(RunContinuesState::None));
 
 pub async fn get_running_continues() -> RunContinuesState {
   RUN_STATE.read().await.clone()
@@ -43,7 +42,7 @@ pub async fn start_run_continues(to: RunContinuesState) {
 
 async fn run_continues() {
   loop {
-    if super::ACTIVE_PROGRAM.lock().await.is_none() {
+    if super::ACTIVE_PROGRAM.read().await.is_none() {
       log::error!("No active program to run continues");
       return;
     };
@@ -56,13 +55,13 @@ async fn run_continues() {
     if let Err(e) = super::active_program_step_once().await {
       log::error!("Error in active program step: {e}");
       RUN_STATE.replace(RunContinuesState::None).await;
-      ACTIVE_PROGRAM
-        .modify(|p| {
-          if let Some(p) = p {
-            p.run_error = Some(format!("{e}"));
-          }
-        })
-        .await;
+
+      {
+        let mut lock = super::ACTIVE_PROGRAM.write().await;
+        if let Some(p) = lock.deref_mut() {
+          p.run_error = Some(format!("{e}"));
+        };
+      }
 
       return;
     }

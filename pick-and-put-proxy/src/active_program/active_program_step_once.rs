@@ -12,7 +12,7 @@ use crate::{
 use super::ActiveProgramNext;
 
 pub async fn active_program_step_once() -> crate::Result<()> {
-  let mut active = super::ACTIVE_PROGRAM.lock().await;
+  let mut active = super::ACTIVE_PROGRAM.write().await;
   let mut active = active.as_mut().ok_or(PnpError::NoActiveProgram)?;
 
   let (pcb_width, pcb_height) = active.board_size_transformed();

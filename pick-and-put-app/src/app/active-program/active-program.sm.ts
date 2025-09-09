@@ -1,6 +1,12 @@
 import { uniqueBy } from "remeda";
 import { assign, fromCallback, setup, spawnChild, stopChild } from "xstate";
-import type { ActiveProgram, ActiveProgramNext, CompileProgramArgs, ProgramDef } from "@/bindings";
+import type {
+  ActiveProgram,
+  ActiveProgramNext,
+  CompileProgramArgs,
+  ProgramDef,
+  RunContinuesState,
+} from "@/bindings";
 import { type Api, unwrap } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { makeActors } from "@/lib/state-machines/make-actors";
@@ -11,6 +17,7 @@ export default setup({
     context: {} as {
       api: Api;
       active?: ActiveProgram;
+      continues?: RunContinuesState;
       definition?: ProgramDef;
 
       error?: any;
@@ -58,9 +65,15 @@ export default setup({
       },
     }),
 
-    subscribe: fromCallback<any, { api: Api }>(({ sendBack, input }) => {
+    subscribeActiveProgram: fromCallback<any, { api: Api }>(({ sendBack, input }) => {
       return input.api.activeProgram.sub.subscribe({
         on_data: (data) => sendBack({ type: "set.active", output: data }),
+      });
+    }),
+
+    subscribeRunContinues: fromCallback<any, { api: Api }>(({ sendBack, input }) => {
+      return input.api.activeProgram.runContinuesSub.subscribe({
+        on_data: (data) => sendBack({ type: "set.continues", output: data }),
       });
     }),
   },
@@ -286,10 +299,12 @@ export default setup({
     },
 
     "active-program": {
-      entry: spawnChild("subscribe", {
-        id: "active-program-sub",
-        input: ({ context }) => ({ api: context.api }),
-      }),
+      entry: [
+        spawnChild("subscribeActiveProgram", {
+          id: "active-program-sub",
+          input: ({ context }) => ({ api: context.api }),
+        }),
+      ],
 
       exit: stopChild("active-program-sub"),
 
@@ -297,6 +312,11 @@ export default setup({
         "set.active": {
           actions: assign({
             active: ({ event }) => event.output,
+          }),
+        },
+        "set.continues": {
+          actions: assign({
+            continues: ({ event }) => event.output,
           }),
         },
       },
