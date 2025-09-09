@@ -86,8 +86,7 @@ impl ActiveProgramStep {
         let positional_error = Matrix3::new_rotation(-rotation_error)
           .transform_vector(&Vector2::new(-scan.scanned_x, -scan.scanned_y));
 
-        // Flip x for no fucking reason
-        let point = point - nalgebra::Point2::new(-positional_error.x, positional_error.y);
+        let point = point - positional_error;
 
         println!("+ matrix nozzle: {point:?} {rotation:?}");
 
@@ -349,6 +348,7 @@ async fn scan_single_nozzle(
 
     println!("Offset applied: {point:?} err={rotation_error:?}rad");
 
+    // X||Y negated for some reason?
     head::move_wait(
       head::HeadMoveTo::new_nozzle(cam_x + point.x, cam_y - point.y, nozzle_id)
         .with_speed_prec(speed_prec),
