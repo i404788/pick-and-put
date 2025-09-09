@@ -9,12 +9,11 @@ use crate::computer_vision::ImageWasm;
 
 pub fn find_fiducial(image: &ImageWasm) -> Option<Point<f32>> {
   let gray_image = image.gray_image();
-  let size = image.width() as f32;
 
   let threshold = find_extremes(&gray_image).max_value.saturating_sub(50);
   let contours = find_contours_with_threshold::<i32>(&gray_image, threshold);
 
-  let mut tl_points = contours
+  let tl_points = contours
     .iter()
     .filter_map(|contour| {
       if contour.border_type == BorderType::Hole {
@@ -44,12 +43,5 @@ pub fn find_fiducial(image: &ImageWasm) -> Option<Point<f32>> {
     })
     .collect::<Vec<_>>();
 
-  tl_points.sort_by(|a, b| {
-    let offset = size / 2.0;
-    let dist_a = (a.x - offset).abs() + (a.y - offset).abs();
-    let dist_b = (b.x - offset).abs() + (b.y - offset).abs();
-    dist_a.total_cmp(&dist_b)
-  });
-
-  tl_points.first().cloned()
+  super::find_most_center(&tl_points, image.width() as f32).cloned()
 }

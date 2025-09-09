@@ -1,10 +1,8 @@
 use std::time::Duration;
 
 use image::Rgba;
-use imageproc::image::GrayImage;
 use pick_and_put_lib::computer_vision::find_fiducial;
 use protocol::neoden_k1830::conveyor::NeodenConveyorCommand;
-use tokio::time::Timeout;
 
 use crate::{
   PnpError, conveyor::get_conveyorman, format_aplog, head::move_wait, nozzle::get_nozzleman,

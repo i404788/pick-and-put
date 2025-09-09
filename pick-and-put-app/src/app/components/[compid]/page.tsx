@@ -1,13 +1,24 @@
 "use client";
 
 import { CameraFilled } from "@ant-design/icons";
-import { Button, Card, Descriptions, Divider, Empty, Image, Input, InputNumber, Tag } from "antd";
+import {
+  Button,
+  Card,
+  Descriptions,
+  Divider,
+  Empty,
+  Image,
+  Input,
+  InputNumber,
+  Select,
+  Tag,
+} from "antd";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
+import { use, useContext, useEffect, useState } from "react";
 // import { FeederParams } from "@/app/feeder-params/[paramId]/page";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { unwrap, useWebP } from "@/lib/api";
+import { unwrap, useFn, useWebP } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { PickupParamsDescription } from "./pickup-params-description";
 
@@ -17,19 +28,21 @@ export default function ComponentPage() {
   const router = useRouter();
 
   const { data: component } = useApi(api.db.compDefs.get, id);
+  const { data: nozzles } = useApi(async () => {
+    const ids = await api.db.nozzleDefs.ids.query().then(unwrap);
+    return Promise.all(ids.map((id) => api.db.nozzleDefs.get.query(id).then(unwrap)));
+  });
+
   const { src: imageSrc } = useWebP(component?.image);
 
-  const [sizeZ, setSizeZ] = useState(component?.sizeZ ?? 0);
-  useEffect(() => setSizeZ(component?.sizeZ ?? 0), [component]);
-  async function submitSizeZ() {
-    if (!component) return;
-    await api.db.compDefs.put
-      .mutate({
-        ...component,
-        sizeZ: sizeZ ?? null,
-      })
-      .then(unwrap);
-  }
+  const [value, $value] = useState(component);
+  useEffect(() => $value(component), [component]);
+
+  const { run: submit, running: submitting } = useFn(async () => {
+    if (!value || !component) return;
+
+    await api.db.compDefs.put.mutate({ ...value, id: component.id }).then(unwrap);
+  });
 
   if (!component) return <div>Loading...</div>;
 
@@ -54,6 +67,8 @@ export default function ComponentPage() {
       <div className="grid gap-8">
         <Card title={component.name}>
           <Descriptions
+            className="w-xl"
+            column={2}
             items={[
               {
                 label: "Size X",
@@ -67,9 +82,10 @@ export default function ComponentPage() {
                 label: "Size Z",
                 children: (
                   <InputNumber
-                    value={sizeZ}
-                    onChange={(e) => setSizeZ(e!)}
-                    onPressEnter={submitSizeZ}
+                    value={value?.sizeZ}
+                    onChange={(e) => $value({ ...value!, sizeZ: e ?? undefined })}
+                    onPressEnter={submit}
+                    className="w-full!"
                     suffix="mm"
                     size="small"
                   />
@@ -77,7 +93,24 @@ export default function ComponentPage() {
               },
               {
                 label: "Allowed Nozzles",
-                children: component.allowedNozzleIds?.join(", ") ?? "All",
+                span: "filled",
+                children: (
+                  <Select
+                    showSearch
+                    size="small"
+                    className="w-full"
+                    mode="multiple"
+                    placeholder="All nozzles"
+                    value={value?.allowedNozzleIds ?? []}
+                    allowClear
+                    onChange={(v) => $value({ ...value!, allowedNozzleIds: v })}
+                    onClear={() => $value({ ...value!, allowedNozzleIds: undefined })}
+                    options={nozzles?.map((n) => ({
+                      label: n.name,
+                      value: n.id,
+                    }))}
+                  />
+                ),
               },
               {
                 label: "Values",
@@ -98,6 +131,12 @@ export default function ComponentPage() {
           <Divider />
 
           <p className="opacity-50">{component.description}</p>
+
+          <div className="flex justify-end">
+            <Button onClick={submit} loading={submitting} type="primary">
+              Submit
+            </Button>
+          </div>
         </Card>
 
         <Card

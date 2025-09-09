@@ -1,6 +1,7 @@
 mod head_move_to;
 mod head_routes;
 mod initialize;
+mod offset_nozzles;
 mod offsets;
 
 pub use head_routes::router;
@@ -18,6 +19,8 @@ use log::debug;
 use tokio::sync::OnceCell;
 
 use crate::{Notifier, ensure, nozzle::get_nozzleman};
+
+pub const NOZZLE_COUNT: usize = 8;
 
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
