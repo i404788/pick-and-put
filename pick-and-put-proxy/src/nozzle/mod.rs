@@ -9,7 +9,7 @@ use protocol::neoden_k1830::move_nozzle::{AirMode, NozzleMan, NozzleStatusResp};
 
 use std::collections::BTreeMap;
 
-use tokio::sync::OnceCell;
+use tokio::{sync::OnceCell, time::sleep};
 
 pub use nozzle_status::*;
 pub use nozzles_memory::NozzleMemory;
@@ -117,6 +117,22 @@ static NOZZLEMAN: tokio::sync::OnceCell<NozzleMan> = OnceCell::const_new();
 
 pub async fn get_nozzleman() -> &'static NozzleMan {
   NOZZLEMAN.get_or_init(async || NozzleMan::new().await).await
+}
+
+pub async fn move_wait(
+  nozzle_id: u8,
+  mm: f32,
+  speed: Option<u8>,
+  accel: Option<u8>,
+) -> crate::Result<()> {
+  let nozzleman = get_nozzleman().await;
+  nozzleman.move_nozzle(nozzle_id, mm, speed, accel).await?;
+  nozzleman.wait_for_idle().await?;
+
+  // TODO: Necessary?
+  sleep(std::time::Duration::from_millis(50)).await;
+
+  Ok(())
 }
 
 impl From<NozzleAction> for AirMode {

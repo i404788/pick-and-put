@@ -1,3 +1,4 @@
+use image::Luma;
 use pick_and_put_lib::computer_vision::find_nozzle;
 
 use crate::{
@@ -35,7 +36,7 @@ impl OffsetNozzles {
   }
 
   pub fn set(&mut self, id: usize, x: f32, y: f32) {
-    self.nozzles[id] = OffsetNozzle { x, y };
+    self.nozzles[id - 1] = OffsetNozzle { x, y };
   }
 
   pub fn save(&self) {
@@ -51,24 +52,38 @@ const EXPECTED_OFFSET_X: f32 = -21.0;
 
 pub async fn scan_offset_nozzles() -> crate::Result<()> {
   use crate::camera::{CameraSide, CaptureArgs, capture};
-  use crate::head::{HeadMoveTo, move_wait};
+  use crate::head::{HeadMoveTo, move_wait as move_head};
+  use crate::nozzle::move_wait as move_nozzle;
   use crate::utils::QuickConversions;
 
   let mut current = OffsetNozzles::get();
+  let (cam_x, cam_y) = crate::position::Position::CameraFront.get_xy()?;
 
-  for nozzle_id in 0..NOZZLE_COUNT {
+  let mut cargs = CaptureArgs::flash();
+  cargs.brightness_prec = Some(0.99);
+  cargs.flash_inner = Some(false);
+
+  for nozzle_id in 1..=NOZZLE_COUNT {
     let expected_offset_x = EXPECTED_OFFSET_X * (nozzle_id as f32 - 4.5);
     let expected_offset_y = 0.45;
-    move_wait(HeadMoveTo::new(
-      319.0 + expected_offset_x,
-      7.0 + expected_offset_y, // Nozzle offset y
+
+    move_head(HeadMoveTo::new(
+      cam_x + expected_offset_x,
+      cam_y + expected_offset_y, // Nozzle offset y
       crate::head::Align::Center,
     ))
     .await?;
 
-    let image = capture(CameraSide::Front, &CaptureArgs::flash()).await?;
-    let image_width = image.width() as f32; // To make it a center point.
+    move_nozzle(nozzle_id as u8, 8.0, None, None).await?;
 
+    let image = capture(CameraSide::Front, &cargs).await?;
+
+    if let Some(p) = find_nozzle(image.clone()) {
+      let img = imageproc::drawing::draw_cross(&image, Luma([255]), p.x as i32, p.y as i32);
+      img.save(format!("./nozzle_{nozzle_id}.png")).unwrap();
+    }
+
+    let image_width = image.width() as f32; // To make it a center point.
     let Some(center_point) = find_nozzle(image)
       .map(|p| p.into_center_xy(image_width))
       .map(|p| p.into_to_mm(CameraSide::Front))
@@ -76,17 +91,23 @@ pub async fn scan_offset_nozzles() -> crate::Result<()> {
       log::warn!("Could not find nozzle {nozzle_id}. Skipping");
       continue;
     };
-    let offset_x = center_point.x + expected_offset_x;
-    let offset_y = center_point.y + expected_offset_y;
 
-    move_wait(HeadMoveTo::new(
-      319.0 + offset_x,
-      7.0 + offset_y,
+    dbg!(center_point);
+    let offset_x = expected_offset_x - center_point.x;
+    let offset_y = expected_offset_y + center_point.y;
+
+    move_nozzle(nozzle_id as u8, 8.0, None, None).await?;
+    move_head(HeadMoveTo::new(
+      cam_x + offset_x,
+      cam_y + offset_y,
       crate::head::Align::Center,
     ))
     .await?;
 
-    let image = capture(CameraSide::Front, &CaptureArgs::flash()).await?;
+    move_nozzle(nozzle_id as u8, 8.0, None, None).await?;
+    let image = capture(CameraSide::Front, &cargs).await?;
+    move_nozzle(nozzle_id as u8, 20.0, None, None).await?;
+
     let second_scan = find_nozzle(image)
       .map(|p| p.into_center_xy(image_width))
       .map(|p| p.into_to_mm(CameraSide::Front))
@@ -94,7 +115,8 @@ pub async fn scan_offset_nozzles() -> crate::Result<()> {
         "Second scan failed {nozzle_id}. Skipping"
       )))?;
 
-    if second_scan.x > 1.0 || second_scan.y.abs() > 1.0 {
+    dbg!(second_scan);
+    if second_scan.x > 0.1 || second_scan.y.abs() > 0.1 {
       log::warn!(
         "Second scan out of bounds {nozzle_id} x: {}, y: {}. Skipping",
         second_scan.x,

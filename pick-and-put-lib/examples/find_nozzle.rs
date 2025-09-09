@@ -9,7 +9,7 @@ use kicad_parser::common::Point;
 use pick_and_put_lib::computer_vision::find_nozzle;
 
 fn main() {
-  let mut image = open("examples/no-flash-inner.webp").unwrap();
+  let mut image = open("examples/4ee6092a-ce99-4cbc-b968-569d270e5c0a.webp").unwrap();
 
   let nozzle = find_nozzle(image.clone()).unwrap();
 

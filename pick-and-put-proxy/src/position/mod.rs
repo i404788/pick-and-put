@@ -24,7 +24,7 @@ impl Position {
   const FEEDER_OFFSET: f32 = 21.0;
 
   const CAM_FRONT: (f32, f32) = (319.0, 7.3);
-  const CAM_BACK: (f32, f32) = (320.45, 515.25);
+  const CAM_BACK: (f32, f32) = (320.45, 514.8);
 
   const WASTE: (f32, f32) = (350.0, 400.0);
 
