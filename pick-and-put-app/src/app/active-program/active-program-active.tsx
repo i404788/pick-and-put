@@ -164,7 +164,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
             },
             {
               label: "Continuous",
-              children: <Contineus until={active.runContinues} />,
+              children: $.context.continues ? <Continues until={$.context.continues} /> : null,
             },
             {
               label: "Speed",
@@ -289,7 +289,7 @@ export function ActiveProgramSteps({
   );
 }
 
-function Contineus({ until }: { until: RunContinuesState }) {
+function Continues({ until }: { until: RunContinuesState }) {
   if (until === "completeAll") {
     return <Tag color="green">Complete all</Tag>;
   } else if (until === "completeOne") {
@@ -403,7 +403,7 @@ function Actions({
     actions.push(
       <Dropdown.Button
         menu={{
-          items: [{ key: "until.done", label: "Run contineus" }],
+          items: [{ key: "until.done", label: "Run continues" }],
           onClick: () => runContinues("completeAll"),
         }}
         disabled={!$.can({ type: "step.once" })}
