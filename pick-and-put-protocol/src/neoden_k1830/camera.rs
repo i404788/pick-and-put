@@ -318,6 +318,7 @@ impl CameraMan {
                 }
             } else {
                 // Error occured or timed out
+                // FIXME: race condition possible which inf loops here
                 println!("Stopped capture with timeout");
                 break;
             }

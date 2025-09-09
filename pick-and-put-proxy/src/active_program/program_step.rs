@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::f32::consts::PI;
+use std::ops::{Add, Neg, RangeInclusive, Sub};
 
 use nalgebra::{Matrix3, Vector2};
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
@@ -65,15 +66,10 @@ impl ActiveProgramStep {
           active_program::NozzleScan::default()
         });
 
-        let rotation_error = (-scan.scanned_angle.to_radians()
-          - (if scan.placement_angle < 0. {
-            scan.placement_angle
-          } else {
-            scan.placement_angle - 180.
-          })
-          .to_radians()
-            % (PI / 2.))
-          % (PI / 4.);
+        let rotation_error = find_nearest_scan_theta(
+          scan.scanned_angle.to_radians(),
+          scan.placement_angle.to_radians(),
+        );
 
         let positional_error = Matrix3::new_rotation(-rotation_error)
           .transform_vector(&Vector2::new(-scan.scanned_x, -scan.scanned_y));
@@ -184,6 +180,104 @@ impl ActiveProgramStep {
       }
     }
   }
+}
+
+#[derive(Debug)]
+pub struct RangeFieldF32<'a>(f32, &'a RangeInclusive<f32>);
+
+impl<'a> RangeFieldF32<'a> {
+  pub fn new(val: f32, range: &'a RangeInclusive<f32>) -> Self {
+    Self(val, range).resolve_self()
+  }
+
+  #[inline]
+  fn size(&self) -> f32 {
+    -self.1.start() + self.1.end()
+  }
+
+  #[inline]
+  fn resolve_self(mut self) -> Self {
+    if self.0 < *self.1.start() {
+      self.0 += (self.0 / self.size()).abs().ceil() * self.size();
+    }
+
+    if self.0 > *self.1.end() {
+      self.0 -= (self.0 / self.size()).abs().ceil() * self.size();
+    }
+
+    self
+  }
+
+  #[inline]
+  fn resolve(&self, mut val: f32) -> f32 {
+    if val < *self.1.start() {
+      val += (val / self.size()).abs().ceil() * self.size();
+    }
+
+    if val > *self.1.end() {
+      val -= (val / self.size()).abs().ceil() * self.size();
+    }
+
+    val
+  }
+}
+
+impl<'a> Add for RangeFieldF32<'a> {
+  type Output = RangeFieldF32<'a>;
+
+  fn add(self, rhs: Self) -> Self::Output {
+    debug_assert!(
+      std::ptr::eq(self.1, rhs.1),
+      "FiniteField add not between equal fields"
+    );
+
+    let res = self.0 + rhs.0;
+    let res = self.resolve(res);
+
+    RangeFieldF32(res, self.1)
+  }
+}
+
+impl<'a> Sub for RangeFieldF32<'a> {
+  type Output = RangeFieldF32<'a>;
+
+  fn sub(self, rhs: Self) -> Self::Output {
+    debug_assert!(
+      std::ptr::eq(self.1, rhs.1),
+      "FiniteField add not between equal fields"
+    );
+
+    let res = self.0 - rhs.0;
+    let res = self.resolve(res);
+
+    RangeFieldF32(res, self.1)
+  }
+}
+
+impl<'a> Neg for RangeFieldF32<'a> {
+  type Output = RangeFieldF32<'a>;
+
+  fn neg(self) -> Self::Output {
+    RangeFieldF32::new(-self.0, self.1)
+  }
+}
+
+impl<'a> From<RangeFieldF32<'a>> for f32 {
+  fn from(value: RangeFieldF32<'a>) -> Self {
+    value.0
+  }
+}
+
+/// In radians
+fn find_nearest_scan_theta(scan_angle: f32, placement_angle: f32) -> f32 {
+  let field = -(PI / 4.0)..=(PI / 4.0);
+
+  let scan_angle = RangeFieldF32::new(scan_angle, &field);
+  let placement_angle = RangeFieldF32::new(placement_angle, &field);
+  println!("scan {scan_angle:?} {placement_angle:?}");
+
+  // Negative scan angle since it's inverted compared to placement angle
+  (-scan_angle - placement_angle).into()
 }
 
 async fn find_pickup_step(
@@ -302,16 +396,8 @@ async fn scan_single_nozzle(
       }
     };
 
-    // TODO: in some edge cases this causes up to 45deg error
-    let rotation_error = (-scanned_angle.to_radians()
-      - (if placement_angle < 0. {
-        placement_angle
-      } else {
-        placement_angle - 180.
-      })
-      .to_radians()
-        % (PI / 2.))
-      % (PI / 4.);
+    let rotation_error =
+      find_nearest_scan_theta(scanned_angle.to_radians(), placement_angle.to_radians());
 
     let point = Matrix3::new_rotation(-rotation_error)
       .transform_vector(&Vector2::new(-scan.scanned_x, -scan.scanned_y));
@@ -374,4 +460,51 @@ async fn scan_single_nozzle(
     scanned_angle,
     placement_angle,
   }))
+}
+
+#[cfg(test)]
+mod test {
+  use super::*;
+
+  #[test]
+  pub fn test_nearest_scan_theta() {
+    // Positive deltas
+    let delta = find_nearest_scan_theta(19f32.to_radians(), 155f32.to_radians()).to_degrees();
+    assert!((delta - 6.).abs() < 1e-4, "{delta}");
+
+    let delta = find_nearest_scan_theta(25f32.to_radians(), 155f32.to_radians()).to_degrees();
+    assert!(delta.abs() < 1e-4, "{delta}");
+
+    let delta = find_nearest_scan_theta(-13f32.to_radians(), -175f32.to_radians()).to_degrees();
+    assert!((delta - 8.).abs() < 1e-4, "{delta}");
+
+    let delta = find_nearest_scan_theta(3.58f32.to_radians(), 170f32.to_radians()).to_degrees();
+    assert!((delta - 6.42).abs() < 1e-4, "{delta}");
+
+    let delta = find_nearest_scan_theta(4f32.to_radians(), 170f32.to_radians()).to_degrees();
+    assert!((delta - 6.).abs() < 1e-4, "{delta}");
+
+    let delta = find_nearest_scan_theta(2f32.to_radians(), 170f32.to_radians()).to_degrees();
+    assert!((delta - 8.).abs() < 1e-4, "{delta}");
+
+    let delta = find_nearest_scan_theta(19f32.to_radians(), 155f32.to_radians()).to_degrees();
+    assert!((delta - 6.).abs() < 1e-4, "{delta}");
+
+    // Negative deltas
+    let delta = find_nearest_scan_theta(10.74f32.to_radians(), 80f32.to_radians()).to_degrees();
+    assert!((delta + 0.74).abs() < 1e-4, "{delta}");
+
+    let delta = find_nearest_scan_theta(1f32.to_radians(), -175f32.to_radians()).to_degrees();
+    assert!((delta + 6.).abs() < 1e-4, "{delta}");
+
+    let delta = find_nearest_scan_theta(3.58f32.to_radians(), -170f32.to_radians()).to_degrees();
+    assert!((delta + 13.58).abs() < 1e-4, "{delta}");
+
+    // Sign unalgined
+    let delta = find_nearest_scan_theta(-5f32.to_radians(), -80f32.to_radians()).to_degrees();
+    assert!((delta + 5.).abs() < 1e-4, "{delta}");
+
+    let delta = find_nearest_scan_theta(5f32.to_radians(), 80f32.to_radians()).to_degrees();
+    assert!((delta - 5.).abs() < 1e-4, "{delta}");
+  }
 }
