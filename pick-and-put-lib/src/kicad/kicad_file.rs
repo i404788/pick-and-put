@@ -194,7 +194,7 @@ impl KicadPcbFile {
           continue;
         }
 
-        if pad.size.0 < 1.7 || pad.size.1 < 1.7 {
+        if pad.size.0 < 2. || pad.size.1 < 2. {
           continue;
         }
 

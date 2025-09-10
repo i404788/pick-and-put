@@ -53,7 +53,7 @@ pub enum PnpError {
     program_id: uuid::Uuid,
   },
 
-  #[error("Missing nozzle (required: {allowed:?} for {value:?})")]
+  #[error("Missing nozzle or feeder not reachable (required: {allowed:?} for {value:?})")]
   MissingNozzle {
     allowed: Option<Vec<uuid::Uuid>>,
     value: Option<String>,

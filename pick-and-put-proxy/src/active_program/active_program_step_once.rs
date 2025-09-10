@@ -250,8 +250,8 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
   let matrix = crate::vision::get_matrix(&dataset_a, &dataset_b);
 
   // Check with the matrix the first fiducial again
-  for fiducial in &active.program.fiducials[0..2] {
-    let fiducial = nalgebra::Point2::new(fiducial.x, fiducial.y);
+  for fiducial_info in &active.program.fiducials[0..2] {
+    let fiducial = nalgebra::Point2::new(fiducial_info.x, fiducial_info.y);
     let fiducial = matrix.transform_point(&fiducial);
 
     let (x, y) = Position::OnPcb {
@@ -273,7 +273,11 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     )
     .await?;
 
-    let image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
+    let mut image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
+
+    if fiducial_info.inverted.is_some_and(|v| v) {
+      imageproc::image::imageops::invert(&mut image);
+    }
 
     let image_size = image.width() as f32;
     let on_image_xy = find_fiducial(&image.clone().into());
