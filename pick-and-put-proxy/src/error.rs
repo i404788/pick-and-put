@@ -53,8 +53,11 @@ pub enum PnpError {
     program_id: uuid::Uuid,
   },
 
-  #[error("Missing nozzle (required: {allowed:?})")]
-  MissingNozzle { allowed: Option<Vec<uuid::Uuid>> },
+  #[error("Missing nozzle (required: {allowed:?} for {value:?})")]
+  MissingNozzle {
+    allowed: Option<Vec<uuid::Uuid>>,
+    value: Option<String>,
+  },
 
   #[error("No fiducial detected at ({x}, {y})")]
   FailedFiducialDetection { x: f32, y: f32 },

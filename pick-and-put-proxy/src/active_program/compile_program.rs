@@ -146,6 +146,7 @@ impl NozzleMemory {
     let Some(nozzle_id) = self.next_dry(allowed, from) else {
       return Err(PnpError::MissingNozzle {
         allowed: allowed.map(|a| a.to_vec()),
+        value: comp.value,
       });
     };
 
