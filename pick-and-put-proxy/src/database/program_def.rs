@@ -25,6 +25,7 @@ pub struct ProgramDefFiducial {
   pub name: Option<String>,
   pub x: f32,
   pub y: f32,
+  pub inverted: Option<bool>,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, PartialEq, PartialOrd)]

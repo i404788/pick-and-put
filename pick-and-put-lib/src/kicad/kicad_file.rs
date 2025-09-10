@@ -95,6 +95,7 @@ impl KicadPcbFile {
         name: Some(c.name.clone()),
         x: c.x.unwrap(),
         y: c.y.unwrap(),
+        inverted: false,
       })
       .collect::<Vec<_>>();
 
@@ -172,7 +173,7 @@ impl KicadPcbFile {
         continue;
       };
 
-      if attrs.footprint_type != FootprintType::Smd {
+      if attrs.footprint_type == FootprintType::Smd {
         continue;
       }
 
@@ -185,7 +186,7 @@ impl KicadPcbFile {
       };
 
       for pad in &footprint.pads {
-        if pad.pad_type != PadType::ThroughHole {
+        if pad.pad_type != PadType::ThroughHole && pad.pad_type != PadType::NonPlatedThroughHole {
           continue;
         }
 
@@ -193,7 +194,7 @@ impl KicadPcbFile {
           continue;
         }
 
-        if pad.size.0 < 1.2 || pad.size.1 < 1.2 {
+        if pad.size.0 < 1.7 || pad.size.1 < 1.7 {
           continue;
         }
 
@@ -211,6 +212,7 @@ impl KicadPcbFile {
           name,
           x: (fp_pos.x + pad.position.x - offset_x) as f32,
           y: (fp_pos.y + pad.position.y - offset_y) as f32,
+          inverted: true,
         });
 
         break;

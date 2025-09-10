@@ -193,7 +193,11 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     )
     .await?;
 
-    let image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
+    let mut image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
+
+    if fiducial.inverted.is_some_and(|v| v) {
+      imageproc::image::imageops::invert(&mut image);
+    }
 
     let image_size = image.width() as f32;
 
