@@ -156,7 +156,7 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
     nalgebra::Matrix3::identity()
   };
 
-  let capture_args = crate::camera::CaptureArgs {
+  let mut capture_args = crate::camera::CaptureArgs {
     brightness_prec: Some(0.2),
     flash_inner: Some(false),
     flash_middle: Some(true),
@@ -192,6 +192,12 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
       .with_speed_prec(active.speed_prec),
     )
     .await?;
+
+    if fiducial.inverted.is_some_and(|v| v) {
+      capture_args.brightness_prec = Some(0.4)
+    } else {
+      capture_args.brightness_prec = Some(0.2)
+    }
 
     let mut image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
 
@@ -272,6 +278,12 @@ async fn step_detect_matrix(active: &mut super::ActiveProgram) -> crate::Result<
       .with_speed_prec(active.speed_prec),
     )
     .await?;
+
+    if fiducial_info.inverted.is_some_and(|v| v) {
+      capture_args.brightness_prec = Some(0.4)
+    } else {
+      capture_args.brightness_prec = Some(0.2)
+    }
 
     let mut image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
 
