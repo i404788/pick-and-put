@@ -100,11 +100,14 @@ impl KicadPcbFile {
       .collect::<Vec<_>>();
 
     if all.len() < 3 {
-      all = self.get_backup_fiducials()?;
-    }
-
-    if all.len() < 3 {
-      return Err("Not enough fiducials or pads found".to_string());
+      let pre_backup_len = all.len();
+      all.extend(self.get_backup_fiducials()?);
+      if all.len() < 3 {
+        return Err(format!(
+          "Not enough fiducials found, {pre_backup_len} true fiducials, {} backup fiducials:\n {all:?}",
+          all.len()
+        ));
+      }
     }
 
     if all.len() <= 4 {
@@ -168,14 +171,15 @@ impl KicadPcbFile {
     use kicad_parser::common::*;
     let mut out: Vec<FiducialPoint> = Vec::new();
 
-    for footprint in self.pcb_file.footprints.iter() {
-      let Some(attrs) = &footprint.attributes else {
-        continue;
-      };
+    let aux_fiducial_layer = &Layer("Eco1.User".to_string());
 
-      if attrs.footprint_type == FootprintType::Smd {
-        continue;
-      }
+    for footprint in self.pcb_file.footprints.iter() {
+      // let Some(attrs) = &footprint.attributes else {
+      //   continue;
+      // };
+      // if attrs.footprint_type == FootprintType::Smd {
+      //   continue;
+      // }
 
       if footprint.layer != *"F.Cu" {
         continue;
@@ -186,36 +190,62 @@ impl KicadPcbFile {
       };
 
       for pad in &footprint.pads {
-        if pad.pad_type != PadType::ThroughHole && pad.pad_type != PadType::NonPlatedThroughHole {
-          continue;
+        if pad.layers.contains(aux_fiducial_layer) {
+          // User specified this pad is explicitly a fiducial
+          let name = footprint
+            .properties
+            .get("Reference")
+            .or_else(|| footprint.properties.get("reference"))
+            .or_else(|| footprint.properties.get("Reference"))
+            .or_else(|| footprint.properties.get("value"))
+            .or_else(|| footprint.properties.get("Value"))
+            .or(footprint.library_link.as_ref())
+            .cloned();
+
+          let pad_pos = fp_pos.transform_position(&pad.position);
+          out.push(FiducialPoint {
+            name,
+            x: (pad_pos.x - offset_x) as f32,
+            y: (pad_pos.y - offset_y) as f32,
+            inverted: false,
+          });
+
+          break;
+        } else {
+          // A large enough hole is also a goal
+
+          if pad.pad_type != PadType::ThroughHole && pad.pad_type != PadType::NonPlatedThroughHole {
+            continue;
+          }
+
+          if pad.shape != PadShape::Circle {
+            continue;
+          }
+
+          if pad.size.0 < 2. || pad.size.1 < 2. {
+            continue;
+          }
+
+          let name = footprint
+            .properties
+            .get("Reference")
+            .or_else(|| footprint.properties.get("reference"))
+            .or_else(|| footprint.properties.get("Reference"))
+            .or_else(|| footprint.properties.get("value"))
+            .or_else(|| footprint.properties.get("Value"))
+            .or(footprint.library_link.as_ref())
+            .cloned();
+
+          let pad_pos = fp_pos.transform_position(&pad.position);
+          out.push(FiducialPoint {
+            name,
+            x: (pad_pos.x - offset_x) as f32,
+            y: (pad_pos.y - offset_y) as f32,
+            inverted: true,
+          });
+
+          break;
         }
-
-        if pad.shape != PadShape::Circle {
-          continue;
-        }
-
-        if pad.size.0 < 2. || pad.size.1 < 2. {
-          continue;
-        }
-
-        let name = footprint
-          .properties
-          .get("Reference")
-          .or_else(|| footprint.properties.get("reference"))
-          .or_else(|| footprint.properties.get("Reference"))
-          .or_else(|| footprint.properties.get("value"))
-          .or_else(|| footprint.properties.get("Value"))
-          .or(footprint.library_link.as_ref())
-          .cloned();
-
-        out.push(FiducialPoint {
-          name,
-          x: (fp_pos.x + pad.position.x - offset_x) as f32,
-          y: (fp_pos.y + pad.position.y - offset_y) as f32,
-          inverted: true,
-        });
-
-        break;
       }
     }
 
