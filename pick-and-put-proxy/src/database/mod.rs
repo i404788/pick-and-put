@@ -127,7 +127,7 @@ pub trait DatabaseEntryDb: DatabaseEntry {
 
 impl<T> DatabaseEntryDb for T where T: DatabaseEntry {}
 
-pub fn router() -> ::qubit::Router<crate::RouteCtx> {
+pub fn router() -> ::qubit::Router<()> {
   ::qubit::Router::new()
     .nest("compDefs", comp_def::router())
     .nest("nozzleDefs", nozzle_def::router())

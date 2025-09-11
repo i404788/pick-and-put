@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use super::ActiveProgramStep;
 use crate::{
   CameraSide, PnpError,
-  active_program::ActiveProgram,
+  active_run::ActiveRun,
   database::{CompDef, DatabaseEntryDb, NozzleDef, ProgramDef, ProgramDefComp},
   feeder::FeedersAttached,
   head::is_head_xy_ok,
@@ -14,7 +14,7 @@ use crate::{
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
-pub struct CompileProgramArgs {
+pub struct ActiveRunCompileArgs {
   pub program_id: uuid::Uuid,
   pub components: Vec<CompileComp>,
   pub nozzles: BTreeMap<u8, uuid::Uuid>,
@@ -179,7 +179,7 @@ impl NozzleMemory {
   }
 }
 
-pub fn save_compile_args(args: CompileProgramArgs) -> crate::Result<()> {
+pub fn save_compile_args(args: ActiveRunCompileArgs) -> crate::Result<()> {
   let mut feeders_attached = FeedersAttached::get();
   for comp in &args.components {
     if let CompileCompIn::Feeder { feeder_id } = comp.found_in {
@@ -201,7 +201,7 @@ pub fn save_compile_args(args: CompileProgramArgs) -> crate::Result<()> {
 ///
 /// TODO: mix feeder usage optimisitcally
 pub fn gen_steps(
-  args: &CompileProgramArgs,
+  args: &ActiveRunCompileArgs,
   program: &ProgramDef,
 ) -> crate::Result<Vec<ActiveProgramStep>> {
   let mut tray_mem: TrayMemory = TrayMemory::new();
@@ -303,7 +303,7 @@ pub fn gen_steps(
   Ok(steps)
 }
 
-pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActiveProgram> {
+pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<ActiveRun> {
   let program = ProgramDef::db_get(&args.program_id)?;
 
   let steps = gen_steps(&args, &program)?;
@@ -322,11 +322,11 @@ pub fn compile_program_steps(args: CompileProgramArgs) -> crate::Result<ActivePr
   }
   nozzles_attached.save();
 
-  Ok(ActiveProgram {
+  Ok(ActiveRun {
     program,
     finished: 0,
     total_requested: args.request_amount,
-    next: super::ActiveProgramNext::Initialize,
+    next: super::ActiveRunNext::Initialize,
     steps,
 
     run_error: None,

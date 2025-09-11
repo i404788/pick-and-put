@@ -4,7 +4,7 @@ use image::{DynamicImage, GenericImage, GenericImageView};
 
 use crate::{
   SubscribableValue,
-  active_program::ActiveProgramNext,
+  active_run::ActiveRunNext,
   database::{DatabaseEntryDb, ImageEntry},
   quick_crosshair, quick_crosshair_mut,
 };
@@ -21,7 +21,7 @@ static ACTIVE_PROGRAM_LOGS: SubscribableValue<Vec<APLog>> = SubscribableValue::n
 pub struct APLog {
   pub id: uuid::Uuid,
   pub image: Option<uuid::Uuid>,
-  pub step: Option<ActiveProgramNext>,
+  pub step: Option<ActiveRunNext>,
   pub message: String,
 }
 
@@ -60,7 +60,7 @@ impl APLog {
     })
   }
 
-  pub fn with_step(mut self, step: ActiveProgramNext) -> Self {
+  pub fn with_step(mut self, step: ActiveRunNext) -> Self {
     self.step = Some(step);
     self
   }

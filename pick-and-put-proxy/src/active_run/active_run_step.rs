@@ -1,13 +1,11 @@
 use std::collections::BTreeMap;
 use std::f32::consts::PI;
-use std::ops::{Add, Neg, RangeInclusive, Sub};
 
 use nalgebra::{Matrix3, Vector2};
 use protocol::math::RangeFieldF32;
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
-use crate::active_program::ActiveProgramNext;
-use crate::active_program::active_program_run_contiues::take_running_continues;
+use crate::active_run::{ActiveRunNext, active_run_step_continues};
 use crate::database::{CompDef, DatabaseEntryDb, ProgramDefComp};
 use crate::nozzle::get_nozzleman;
 use crate::*;
@@ -40,9 +38,9 @@ pub enum ActiveProgramStep {
 impl ActiveProgramStep {
   pub async fn run(
     &self,
-    active: &mut super::ActiveProgram,
+    active: &mut super::ActiveRun,
     current_index: usize,
-  ) -> crate::Result<Option<ActiveProgramNext>> {
+  ) -> crate::Result<Option<ActiveRunNext>> {
     match self {
       ActiveProgramStep::PlaceDown {
         nozzle_id,
@@ -64,7 +62,7 @@ impl ActiveProgramStep {
 
         let scan = active.matrix_nozzles.remove(nozzle_id).unwrap_or_else(|| {
           log::warn!("No nozzle matrix set, using identity matrix");
-          active_program::NozzleScan::default()
+          active_run::NozzleScan::default()
         });
 
         let rotation_error = find_nearest_scan_theta(
@@ -107,8 +105,11 @@ impl ActiveProgramStep {
         if comp_def.feeder_params.is_none()
           || comp_def.feeder_params.unwrap().confirmed != Some(true)
         {
-          let was_running_continues = take_running_continues().await;
-          return Ok(Some(ActiveProgramNext::ConfirmPlacedComponent {
+          let was_running_continues = active_run_step_continues::RUN_STATE
+            .replace(active_run::ActiveRunContinues::None)
+            .await;
+
+          return Ok(Some(ActiveRunNext::ConfirmPlacedComponent {
             placedown_step: current_index,
             comp_def_id: *comp_def_id,
             run_continues: was_running_continues,
@@ -172,7 +173,7 @@ impl ActiveProgramStep {
         if retry_steps.is_empty() {
           Ok(None)
         } else {
-          Ok(Some(ActiveProgramNext::RetrySteps {
+          Ok(Some(ActiveRunNext::RetrySteps {
             // Return to ME. To get scanned again.
             return_to: current_index,
             steps: retry_steps,
@@ -196,7 +197,7 @@ fn find_nearest_scan_theta(scan_angle: f32, placement_angle: f32) -> f32 {
 }
 
 async fn find_pickup_step(
-  active: &mut super::ActiveProgram,
+  active: &mut super::ActiveRun,
   current_index: usize,
   nozzle_id: u8,
 ) -> crate::Result<usize> {

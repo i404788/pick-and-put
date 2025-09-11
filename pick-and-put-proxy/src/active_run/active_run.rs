@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use nalgebra::Matrix3;
 
+use super::active_run_next::ActiveRunNext;
 use crate::database::ProgramDef;
 
 use super::ActiveProgramStep;
@@ -9,7 +10,8 @@ use super::ActiveProgramStep;
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
-pub struct ActiveProgram {
+pub struct ActiveRun {
+  /// The program that is currently running.
   pub program: ProgramDef,
 
   /// How many boards were finished of this program.
@@ -19,7 +21,7 @@ pub struct ActiveProgram {
   pub total_requested: usize,
 
   /// The current step in the program.
-  pub next: ActiveProgramNext,
+  pub next: ActiveRunNext,
 
   /// The compiled list of steps in the program.
   /// This is computed from the program definition and which feeder are loaded into the machine.
@@ -44,7 +46,7 @@ pub struct ActiveProgram {
   pub matrix_pcb: Option<Matrix3<f32>>,
 }
 
-impl ActiveProgram {
+impl ActiveRun {
   /// Applied the `rotate_90` to the board size.
   /// This is used to get the correct dimensions for the PCB when it is rotated.
   pub fn board_size_transformed(&self) -> (f32, f32) {
@@ -101,7 +103,7 @@ impl NozzleScan {
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
-pub enum RunContinuesState {
+pub enum ActiveRunContinues {
   CompleteAll,
   CompleteOne,
   Step(usize),
@@ -109,44 +111,8 @@ pub enum RunContinuesState {
   None,
 }
 
-impl RunContinuesState {
+impl ActiveRunContinues {
   pub fn is_none(&self) -> bool {
     matches!(self, Self::None | Self::Errored(_))
   }
-}
-
-#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[serde(tag = "type")]
-#[qubit::ts]
-pub enum ActiveProgramNext {
-  #[default]
-  Initialize,
-
-  ConveyerMove,
-  RealignCurrent,
-
-  DetectMatrix,
-
-  Step {
-    step: usize,
-  },
-
-  /// Confirm the just placed component.
-  /// This happens when the previous step is a PlaceDown step and the component has never been placed before.
-  ConfirmPlacedComponent {
-    /// The component definition ID that was placed.
-    comp_def_id: uuid::Uuid,
-    /// Which step it was that placed the component.
-    placedown_step: usize,
-    /// Wether this step was interrupting a continuous run.
-    run_continues: RunContinuesState,
-  },
-
-  /// Retries a slice of the steps.
-  /// This will happen after NozzlesScan when one or more nozzles failed to detect the component.
-  /// The `return_to` most likely points to the NozzlesScan step itself so the scan can be repeated.
-  RetrySteps {
-    steps: Vec<usize>,
-    return_to: usize,
-  },
 }

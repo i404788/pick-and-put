@@ -1,0 +1,173 @@
+use std::time::Duration;
+
+use protocol::neoden_k1830::conveyor::NeodenConveyorCommand;
+
+use crate::{
+  active_run::{ActiveRun, ActiveRunContinues},
+  conveyor::get_conveyorman,
+};
+
+#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(tag = "type")]
+#[qubit::ts]
+pub enum ActiveRunNext {
+  #[default]
+  Initialize,
+
+  ConveyerMove,
+  RealignCurrent,
+
+  DetectMatrix,
+
+  Step {
+    step: usize,
+  },
+
+  /// Confirm the just placed component.
+  /// This happens when the previous step is a PlaceDown step and the component has never been placed before.
+  ConfirmPlacedComponent {
+    /// The component definition ID that was placed.
+    comp_def_id: uuid::Uuid,
+    /// Which step it was that placed the component.
+    placedown_step: usize,
+    /// Wether this step was interrupting a continuous run.
+    run_continues: ActiveRunContinues,
+  },
+
+  /// Retries a slice of the steps.
+  /// This will happen after NozzlesScan when one or more nozzles failed to detect the component.
+  /// The `return_to` most likely points to the NozzlesScan step itself so the scan can be repeated.
+  RetrySteps {
+    steps: Vec<usize>,
+    return_to: usize,
+  },
+}
+
+/// Advances the active run to the next step.
+pub async fn active_run_next() -> crate::Result<()> {
+  let mut lock = super::ACTIVE_RUN.write().await;
+  let active = lock.as_mut().ok_or(crate::PnpError::NoActiveRun)?;
+  let next = run_next(active).await?;
+  active.next = next;
+
+  Ok(())
+}
+
+async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
+  let (pcb_width, pcb_height) = active.board_size_transformed();
+
+  match active.next {
+    ActiveRunNext::Initialize => {
+      // FIXME: seems like there might be a deadlock here or in to continuous
+      crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Unblock).await?;
+      crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Lower).await?;
+
+      crate::conveyor::conveyor_set_track_size(pcb_height + 0.25).await?;
+
+      let nozzleman = crate::nozzle::get_nozzleman().await;
+      nozzleman.reset().await?;
+
+      crate::head::initialize(false).await?;
+
+      Ok(ActiveRunNext::ConveyerMove)
+    }
+
+    ActiveRunNext::ConveyerMove => {
+      let conveyorman = get_conveyorman().await;
+
+      tokio::time::timeout(Duration::from_secs(5), conveyorman.load_pcb(pcb_width))
+        .await
+        .map_err(|_| crate::PnpError::UnexpectedError("Timeout loading pcb".to_string()))??;
+
+      active.matrix_pcb = None;
+
+      Ok(ActiveRunNext::DetectMatrix)
+    }
+    ActiveRunNext::RealignCurrent => {
+      let conveyorman = get_conveyorman().await;
+
+      conveyorman
+        .command(NeodenConveyorCommand::SetClamp { pressure: 0. })
+        .await?;
+
+      // FIXME: we don't know how to go back
+      // move_and_wait(&[1, 2], &ConveyorMoveArgs::new_step(-50, 1.0)).await?;
+
+      conveyorman
+        .command(NeodenConveyorCommand::SetBlock {
+          state: protocol::neoden_k1830::conveyor::BlockState::Block,
+        })
+        .await?;
+
+      conveyorman.move_track(1, 50.).await?;
+      conveyorman.move_track(2, 50.).await?;
+      // conveyorman.command(NeodenConveyorCommand::Move { tack_id: 1, torque: , steps: (), speed: (), accel: () })
+      conveyorman.wait_until_idle().await?;
+
+      conveyorman
+        .command(NeodenConveyorCommand::SetBlock {
+          state: protocol::neoden_k1830::conveyor::BlockState::Unblock,
+        })
+        .await?;
+      // conveyor_action(&Action::Raise).await?;
+
+      active.matrix_pcb = None;
+
+      Ok(ActiveRunNext::DetectMatrix)
+    }
+
+    ActiveRunNext::DetectMatrix => {
+      use super::active_run_step_next_detect_matrix::step_detect_matrix;
+
+      step_detect_matrix(active).await?;
+      Ok(ActiveRunNext::Step { step: 0 })
+    }
+
+    ActiveRunNext::RetrySteps {
+      ref steps,
+      return_to,
+    } => {
+      let mut steps = steps.clone();
+      let _ignore = run_certain_step(active, steps.pop().unwrap()).await?;
+
+      if steps.is_empty() {
+        // If this was the last step, we will return to the step that called us.
+        Ok(ActiveRunNext::Step { step: return_to })
+      } else {
+        // If there are more steps to retry, we will retry the next one.
+        Ok(ActiveRunNext::RetrySteps { steps, return_to })
+      }
+    }
+
+    ActiveRunNext::Step { step } => run_certain_step(active, step).await,
+
+    ActiveRunNext::ConfirmPlacedComponent { placedown_step, .. } => {
+      Ok(if placedown_step + 1 < active.steps.len() {
+        ActiveRunNext::Step {
+          step: placedown_step + 1,
+        }
+      } else {
+        ActiveRunNext::ConveyerMove
+      })
+    }
+  }
+}
+
+async fn run_certain_step(
+  active: &mut super::ActiveRun,
+  index: usize,
+) -> crate::Result<ActiveRunNext> {
+  let Some(step) = active.steps.get(index).cloned() else {
+    return Err(crate::PnpError::UnexpectedError(format!(
+      "No step at index {index}"
+    )));
+  };
+
+  Ok(step.run(active, index).await?.unwrap_or_else(|| {
+    if index + 1 < active.steps.len() {
+      ActiveRunNext::Step { step: index + 1 }
+    } else {
+      ActiveRunNext::ConveyerMove
+    }
+  }))
+}

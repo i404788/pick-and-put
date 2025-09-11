@@ -68,8 +68,8 @@ pub enum PnpError {
     program_id: uuid::Uuid,
   },
 
-  #[error("No active program compiled")]
-  NoActiveProgram,
+  #[error("No active run compiled")]
+  NoActiveRun,
 
   #[error("Bad request: {0}")]
   BadRequest(String),
@@ -78,7 +78,7 @@ pub enum PnpError {
   Unreachable,
 
   #[error("No active program set")]
-  ActiveProgramNotSet,
+  ActiveRunNotSet,
 }
 
 impl From<protocol::PnpCommunicationError> for PnpError {

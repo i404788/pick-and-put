@@ -4,12 +4,6 @@ use futures::Stream;
 use nalgebra::Point2;
 
 use crate::{
-  RouteCtx,
-  active_program::{
-    ACTIVE_PROGRAM, ActiveProgram, ActiveProgramNext, RunContinuesState,
-    active_program_run_contiues::{RUN_STATE, get_running_continues, start_run_continues},
-    compile_program::CompileProgramArgs,
-  },
   camera,
   database::ImageEntry,
   head::{self, move_wait},
@@ -18,13 +12,15 @@ use crate::{
   position::Position,
 };
 
+use super::*;
+
 #[inline(always)]
-pub async fn get_program() -> crate::Result<super::ActiveProgram> {
-  super::ACTIVE_PROGRAM
+pub async fn get_program() -> crate::Result<ActiveRun> {
+  super::ACTIVE_RUN
     .cloned()
     .await
     .clone()
-    .ok_or(crate::PnpError::NoActiveProgram)
+    .ok_or(crate::PnpError::NoActiveRun)
 }
 
 #[inline(always)]
@@ -66,33 +62,36 @@ pub async fn active_program_align(
 
 #[warn(missing_docs)]
 #[qubit::handler(query)]
-async fn get(_ctx: RouteCtx) -> crate::Result<Option<super::ActiveProgram>> {
-  Ok(super::ACTIVE_PROGRAM.cloned().await)
+async fn get(_ctx: ()) -> crate::Result<Option<ActiveRun>> {
+  Ok(ACTIVE_RUN.cloned().await)
 }
 
 #[qubit::handler(subscription)]
-async fn sub(_ctx: RouteCtx) -> impl Stream<Item = Option<ActiveProgram>> {
-  super::ACTIVE_PROGRAM.stream()
+async fn sub(_ctx: ()) -> impl Stream<Item = Option<ActiveRun>> {
+  ACTIVE_RUN.stream()
 }
 
 #[warn(missing_docs)]
 #[qubit::handler(mutation)]
-async fn remove(_ctx: RouteCtx) -> crate::Result<()> {
-  super::ACTIVE_PROGRAM.replace(None).await;
+async fn remove(_ctx: ()) -> crate::Result<()> {
+  ACTIVE_RUN.replace(None).await;
   Ok(())
 }
 
 #[qubit::handler(mutation)]
-async fn compile(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<ActiveProgram> {
-  let program = super::compile_program::compile_program_steps(args)?;
-  super::ACTIVE_PROGRAM.replace(Some(program.clone())).await;
+async fn compile(
+  _ctx: (),
+  args: active_run_compile::ActiveRunCompileArgs,
+) -> crate::Result<ActiveRun> {
+  let program = active_run_compile::compile_program_steps(args)?;
+  ACTIVE_RUN.replace(Some(program.clone())).await;
 
   Ok(program)
 }
 
 #[qubit::handler(mutation, name = "setSpeed")]
-async fn set_speed(_ctx: RouteCtx, speed: f32) -> crate::Result<()> {
-  let mut lock = super::ACTIVE_PROGRAM.write().await;
+async fn set_speed(_ctx: (), speed: f32) -> crate::Result<()> {
+  let mut lock = ACTIVE_RUN.write().await;
   if let Some(p) = lock.deref_mut() {
     p.speed_prec = speed;
   };
@@ -101,30 +100,29 @@ async fn set_speed(_ctx: RouteCtx, speed: f32) -> crate::Result<()> {
 }
 
 #[qubit::handler(mutation, name = "saveArgs")]
-async fn save_args(_ctx: RouteCtx, args: CompileProgramArgs) -> crate::Result<()> {
-  super::compile_program::save_compile_args(args)?;
+async fn save_args(_ctx: (), args: active_run_compile::ActiveRunCompileArgs) -> crate::Result<()> {
+  active_run_compile::save_compile_args(args)?;
   Ok(())
 }
 
 #[qubit::handler(mutation, name = "stepOnce")]
-async fn step_once(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
-  super::active_program_step_once().await?;
-  get_program().await
+async fn step_once(_ctx: ()) -> crate::Result<()> {
+  active_run_next::active_run_next().await
 }
 
 #[qubit::handler(mutation, name = "stepTo")]
-async fn step_to(_ctx: RouteCtx, next: ActiveProgramNext) -> crate::Result<()> {
+async fn step_to(_ctx: (), next: active_run_next::ActiveRunNext) -> crate::Result<()> {
   let mut active = get_program().await?;
 
   active.next = next;
-  super::ACTIVE_PROGRAM.replace(Some(active)).await;
+  ACTIVE_RUN.replace(Some(active)).await;
 
   Ok(())
 }
 
 #[qubit::handler(mutation, name = "pcbXYCapture")]
 async fn pcb_xy_capture(
-  _ctx: RouteCtx,
+  _ctx: (),
   x: f32,
   y: f32,
   nozzle_id: Option<u8>,
@@ -154,7 +152,7 @@ async fn pcb_xy_capture(
 }
 
 #[qubit::handler(mutation, name = "pcbXYPoint")]
-async fn pcb_xy_point(_ctx: RouteCtx, x: f32, y: f32, nozzle_id: u8) -> crate::Result<()> {
+async fn pcb_xy_point(_ctx: (), x: f32, y: f32, nozzle_id: u8) -> crate::Result<()> {
   let point = active_program_align(x, y, Some(nozzle_id)).await?;
   move_wait(head::HeadMoveTo {
     x: point.x,
@@ -176,55 +174,57 @@ async fn pcb_xy_point(_ctx: RouteCtx, x: f32, y: f32, nozzle_id: u8) -> crate::R
 /// It also realigns the PCB by moving it back and forth once so its tightly aligned with the blocker.
 ///
 #[qubit::handler(mutation, name = "realignCurrent")]
-async fn realign_current(_ctx: RouteCtx) -> crate::Result<ActiveProgram> {
-  use super::ActiveProgramNext;
-
-  let program = get_program().await?;
-  if !matches!(program.next, ActiveProgramNext::ConveyerMove) {
-    return Err(crate::PnpError::UnexpectedError(
-      "Cannot reuse PCB when not in ConveyerMove state".to_string(),
-    ));
-  }
-
-  if !matches!(get_running_continues().await, RunContinuesState::None) {
-    return Err(crate::PnpError::UnexpectedError(
-      "Cannot realign current PCB when run continues is active".to_string(),
-    ));
-  }
-
+async fn realign_current(_ctx: ()) -> crate::Result<()> {
   {
-    let mut lock = super::ACTIVE_PROGRAM.write().await;
-    if let Some(p) = lock.deref_mut() {
-      p.next = ActiveProgramNext::RealignCurrent;
-    };
+    let program = get_program().await?;
+    if !matches!(program.next, active_run_next::ActiveRunNext::ConveyerMove) {
+      return Err(crate::PnpError::UnexpectedError(
+        "Cannot reuse PCB when not in ConveyerMove state".to_string(),
+      ));
+    }
+
+    if !matches!(
+      active_run_step_continues::RUN_STATE.cloned().await,
+      ActiveRunContinues::None
+    ) {
+      return Err(crate::PnpError::UnexpectedError(
+        "Cannot realign current PCB when run continues is active".to_string(),
+      ));
+    }
+
+    {
+      let mut lock = ACTIVE_RUN.write().await;
+      if let Some(p) = lock.deref_mut() {
+        p.next = active_run_next::ActiveRunNext::RealignCurrent;
+      };
+    }
   }
 
-  super::active_program_step_once().await?;
-  get_program().await
+  active_run_next::active_run_next().await
 }
 
 #[qubit::handler(mutation, name = "runContinuesSet")]
-async fn run_continues_set(_ctx: RouteCtx, to: RunContinuesState) -> crate::Result<()> {
-  if super::ACTIVE_PROGRAM.cloned().await.is_none() {
-    return Err(crate::PnpError::NoActiveProgram);
+async fn run_continues_set(_ctx: (), to: ActiveRunContinues) -> crate::Result<()> {
+  if ACTIVE_RUN.cloned().await.is_none() {
+    return Err(crate::PnpError::NoActiveRun);
   }
 
-  start_run_continues(to).await;
+  active_run_step_continues::start_run_continues(to).await;
   Ok(())
 }
 
 #[qubit::handler(query, name = "runContinuesGet")]
-pub async fn run_continues_get(_ctx: RouteCtx) -> crate::Result<RunContinuesState> {
-  Ok(get_running_continues().await)
+pub async fn run_continues_get(_ctx: ()) -> crate::Result<ActiveRunContinues> {
+  Ok(active_run_step_continues::RUN_STATE.cloned().await)
 }
 
 #[qubit::handler(subscription, name = "runContinuesSub")]
-pub async fn run_continues_sub(_ctx: RouteCtx) -> impl Stream<Item = RunContinuesState> {
-  RUN_STATE.stream()
+pub async fn run_continues_sub(_ctx: ()) -> impl Stream<Item = ActiveRunContinues> {
+  active_run_step_continues::RUN_STATE.stream()
 }
 
 #[qubit::handler(query, name = "getMatrix")]
-pub async fn get_matrix(_ctx: RouteCtx, nozzle_id: Option<u8>) -> crate::Result<String> {
+pub async fn get_matrix(_ctx: (), nozzle_id: Option<u8>) -> crate::Result<String> {
   // Get the current active program
   let program = get_program().await?;
 

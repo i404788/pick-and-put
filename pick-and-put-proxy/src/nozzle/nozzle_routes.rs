@@ -8,8 +8,8 @@ use crate::{
   nozzle::get_nozzleman,
 };
 
-#[handler(mutation)]
-async fn moveTo(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()> {
+#[handler(mutation, name = "moveTo")]
+async fn move_to(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()> {
   let nozzleman = get_nozzleman().await;
 
   nozzleman
@@ -54,8 +54,8 @@ async fn rotate(_ctx: RouteCtx, args: super::NozzleRotate) -> crate::Result<()> 
 
 /// Returns all the components that are expected to be in feeders.
 /// The key is the feeder ID, and the value is the component.
-#[qubit::handler(query)]
-async fn getAttached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> {
+#[qubit::handler(query, name = "getAttached")]
+async fn get_attached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> {
   super::NozzlesAttached::get()
     .nozzles
     .iter()
@@ -67,8 +67,8 @@ async fn getAttached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> {
 }
 
 /// Marks the following feeder to have component with the given ID in it.
-#[qubit::handler(mutation)]
-async fn setAttached(_ctx: RouteCtx, id: u8, nozzle_def_id: uuid::Uuid) -> crate::Result<()> {
+#[qubit::handler(mutation, name = "setAttached")]
+async fn set_attached(_ctx: RouteCtx, id: u8, nozzle_def_id: uuid::Uuid) -> crate::Result<()> {
   let mut nozzles = super::NozzlesAttached::get();
   nozzles.insert(id, nozzle_def_id);
   nozzles.save();
@@ -77,8 +77,8 @@ async fn setAttached(_ctx: RouteCtx, id: u8, nozzle_def_id: uuid::Uuid) -> crate
 }
 
 /// Marks the following feeder to have component with the given ID in it.
-#[qubit::handler(mutation)]
-async fn clearAttached(_ctx: RouteCtx, id: u8) -> crate::Result<()> {
+#[qubit::handler(mutation, name = "clearAttached")]
+async fn clear_attached(_ctx: RouteCtx, id: u8) -> crate::Result<()> {
   let mut nozzles = super::NozzlesAttached::get();
   nozzles.clear(id);
   nozzles.save();
@@ -90,8 +90,8 @@ make_router!(
   reset,
   action,
   rotate,
-  moveTo,
-  getAttached,
-  setAttached,
-  clearAttached,
+  move_to,
+  get_attached,
+  set_attached,
+  clear_attached,
 );

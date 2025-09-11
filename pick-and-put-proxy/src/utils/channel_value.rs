@@ -24,6 +24,10 @@ impl<T: Clone> WatchValue<T> {
     }
   }
 
+  /// Reads and then immediately clones the value.
+  /// Same as `.read().await.clone()`
+  #[inline(always)]
+  #[deprecated(note = "use .cloned() instead")]
   pub async fn read_clone(&self) -> T {
     self.lock.read().await.clone()
   }
