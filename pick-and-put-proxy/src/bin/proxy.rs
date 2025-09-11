@@ -17,17 +17,17 @@ use tower_http::{cors::CorsLayer, services::ServeDir};
 
 #[tokio::main]
 async fn main() {
-  use std::{collections::BTreeMap, sync::Arc};
-
   env_logger::init();
 
-  info!("Initializing nozzles");
-  let nozzleman = pick_and_put_proxy::nozzle::get_nozzleman().await;
-  nozzleman.reset().await.unwrap();
+  if !args().any(|a| a.contains("--no-init")) {
+    info!("Initializing nozzles");
+    let nozzleman = pick_and_put_proxy::nozzle::get_nozzleman().await;
+    nozzleman.reset().await.unwrap();
 
-  info!("Initializing head");
-  let force = args().any(|a| a.contains("--init"));
-  pick_and_put_proxy::head_initialize(force).await.unwrap();
+    info!("Initializing head");
+    let force = args().any(|a| a.contains("--init"));
+    pick_and_put_proxy::head_initialize(force).await.unwrap();
+  }
 
   info!("Cleaning images");
   pick_and_put_proxy::clean_temp_images().unwrap();

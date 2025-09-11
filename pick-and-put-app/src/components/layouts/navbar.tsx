@@ -55,6 +55,11 @@ export default function Navbar() {
       label: <Link href="/active-program">Active Program</Link>,
       type: "item",
     },
+    {
+      key: "/active-feeders",
+      label: <Link href="/active-feeders">Active Feeders</Link>,
+      type: "item",
+    },
   ];
 
   return (

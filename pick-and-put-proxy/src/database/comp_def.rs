@@ -76,9 +76,9 @@ impl DatabaseEntry for CompDef {
   }
 }
 
-#[qubit::handler(query)]
-pub fn findByFootprintIds(
-  _ctx: crate::RouteCtx,
+#[qubit::handler(query, name = "findByFootprintIds")]
+pub fn find_by_footprint_ids(
+  _ctx: (),
   footprint_ids: Vec<String>,
 ) -> crate::Result<BTreeMap<String, CompDef>> {
   let mut out = BTreeMap::new();
@@ -95,9 +95,21 @@ pub fn findByFootprintIds(
 
   Ok(out)
 }
+#[qubit::handler(query, name = "findReferencedPrograms")]
+pub fn find_referenced_programs(_ctx: (), id: uuid::Uuid) -> crate::Result<Vec<uuid::Uuid>> {
+  let mut out = Vec::new();
+  for program in super::ProgramDef::db_get_all()? {
+    if program.components.iter().any(|c| c.id == id) {
+      out.push(program.id);
+    }
+  }
+
+  Ok(out)
+}
 
 make_db_routes!(
   CompDef,
   // Other routes
-  findByFootprintIds
+  find_by_footprint_ids,
+  find_referenced_programs
 );

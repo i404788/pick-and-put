@@ -29,7 +29,7 @@ export default function RootLayout({
 
           <Content>
             <div
-              className="px-4 py-6 grid justify-center items-start"
+              className="px-4 py-6 m-auto"
               style={{ minHeight: "calc(100svh - 64px)", boxSizing: "border-box" }}
             >
               {children}
