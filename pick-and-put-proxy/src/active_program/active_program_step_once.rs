@@ -23,7 +23,7 @@ pub async fn active_program_step_once() -> crate::Result<()> {
       crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Unblock).await?;
       crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Lower).await?;
 
-      crate::conveyor::conveyor_set_track_size(pcb_height + 0.5).await?;
+      crate::conveyor::conveyor_set_track_size(pcb_height + 0.25).await?;
 
       let nozzleman = get_nozzleman().await;
       nozzleman.reset().await?;

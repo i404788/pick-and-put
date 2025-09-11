@@ -181,10 +181,6 @@ impl KicadPcbFile {
       //   continue;
       // }
 
-      if footprint.layer != *"F.Cu" {
-        continue;
-      }
-
       let Some(ref fp_pos) = footprint.position else {
         continue;
       };
@@ -207,7 +203,10 @@ impl KicadPcbFile {
             name,
             x: (pad_pos.x - offset_x) as f32,
             y: (pad_pos.y - offset_y) as f32,
-            inverted: false,
+            inverted: matches!(
+              pad.pad_type,
+              PadType::ThroughHole | PadType::NonPlatedThroughHole
+            ),
           });
 
           break;
