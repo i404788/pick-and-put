@@ -1,6 +1,6 @@
-use std::{net::Ipv4Addr, time::Duration};
+use std::{f32::consts::PI, net::Ipv4Addr, time::Duration};
 
-use crate::PnpCommunicationError;
+use crate::{PnpCommunicationError, math::RangeFieldF32};
 
 use super::{NeodenCommand, SeqUdp};
 use deku::prelude::*;
@@ -183,10 +183,15 @@ impl NozzleMan {
         accel: Option<u16>,
     ) -> Result<NozzleStatusResp, PnpCommunicationError> {
         assert!((1..=8).contains(&nozzle_id), "Nozzle id range 1..=8");
-        assert!(degrees < 270. && degrees > -270., "degrees out of range");
+        assert!(
+            degrees < 180. * 8. && degrees > -180. * 8.,
+            "degrees out of range"
+        );
+        let range = -180f32..=180f32;
+        let degrees = RangeFieldF32::new(degrees, &range);
 
         // NOTE: the returned value is 1000x rather than 100x
-        let deg = (degrees * 100.).round() as i64;
+        let deg = (f32::from(degrees) * 100.).round() as i64;
         let resp = self
             .socket
             .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::MoveNozzle {

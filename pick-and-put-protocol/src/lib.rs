@@ -1,3 +1,4 @@
+pub mod math;
 pub mod neoden_k1830;
 
 use thiserror::Error;

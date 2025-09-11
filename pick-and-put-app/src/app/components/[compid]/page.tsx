@@ -21,6 +21,7 @@ import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap, useFn, useWebP } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { PickupParamsDescription } from "./pickup-params-description";
+import { PickupParams } from "@/bindings";
 
 export default function ComponentPage() {
   const id = useParams().compid as string;
@@ -150,7 +151,9 @@ export default function ComponentPage() {
           }
         >
           {component.feederParams ? (
-            <PickupParamsDescription params={component.feederParams} />
+            <PickupParamsDescription params={value?.feederParams!} onChange={(v: PickupParams) => {
+              $value({...value!, feederParams: v ?? undefined })
+            }} />
           ) : (
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}

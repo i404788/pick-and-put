@@ -268,7 +268,7 @@ pub fn gen_steps(
         nozzle_id: *nozzle_id,
         pcb_x: program_def_comp.x,
         pcb_y: program_def_comp.y,
-        rotation: program_def_comp.angle.unwrap_or(0.) + feeder.rotation(),
+        rotation: program_def_comp.angle.unwrap_or(0.),
         comp_def_id: program_def_comp.id,
       });
     }

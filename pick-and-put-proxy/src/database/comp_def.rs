@@ -51,7 +51,7 @@ pub struct PickupParams {
 impl PickupParams {
   pub fn into_reverse(self) -> Self {
     Self {
-      angle: self.angle,
+      angle: self.angle.map(|o| o + 180.),
       offset_z: self.offset_z,
       offset_x: self.offset_x.map(|o| -o),
       offset_y: self.offset_y.map(|o| -o),
