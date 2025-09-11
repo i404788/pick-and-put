@@ -12,6 +12,11 @@ macro_rules! make_db_routes {
         $ident::db_get(&uuid)
       }
 
+      #[qubit::handler(query, name = "getAll")]
+      fn get_all(_ctx: $crate::RouteCtx) -> $crate::Result<Vec<$ident>> {
+        $ident::db_get_all()
+      }
+
       #[qubit::handler(query)]
       async fn ids(_ctx: $crate::RouteCtx, ) -> $crate::Result<Vec<uuid::Uuid>> {
         $ident::db_list_ids()
@@ -30,6 +35,7 @@ macro_rules! make_db_routes {
 
       $crate::make_router!(
         get,
+        get_all,
         ids,
         put,
         remove,

@@ -13,17 +13,16 @@ use protocol::{
   neoden_k1830::move_xy::{MoveMan, NeodenMoveResp, Waypoint},
 };
 
-use std::{fmt::Display, time::Duration};
+use std::{fmt::Display, sync::LazyLock, time::Duration};
 
-use log::debug;
 use tokio::sync::OnceCell;
 
-use crate::{Notifier, ensure, nozzle::get_nozzleman};
+use crate::{WatchValue, nozzle::get_nozzleman};
 
 pub const NOZZLE_COUNT: usize = 8;
 
 #[qubit::ts]
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct HeadPosition {
   pub current_x: f32,
   pub target_x: f32,
@@ -74,10 +73,11 @@ pub async fn get_moveman() -> &'static MoveMan {
     .await
 }
 
-pub(crate) static POSITION: Notifier<HeadPosition> = Notifier::new();
+pub(crate) static POSITION: LazyLock<WatchValue<HeadPosition>> =
+  LazyLock::new(|| WatchValue::new(HeadPosition::default()));
 
 pub async fn push_position(resp: NeodenMoveResp) -> crate::Result<()> {
-  POSITION.send(&HeadPosition::try_from(resp)?).await;
+  POSITION.replace(HeadPosition::try_from(resp)?).await;
   Ok(())
 }
 

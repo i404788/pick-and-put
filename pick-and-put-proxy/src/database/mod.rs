@@ -49,6 +49,13 @@ pub trait DatabaseEntryDb: DatabaseEntry {
     })
   }
 
+  fn db_get_all() -> crate::Result<Vec<Self>> {
+    Self::db_list_ids()?
+      .into_iter()
+      .map(|id| Self::db_get(&id))
+      .collect()
+  }
+
   fn db_get_maybe(id: &uuid::Uuid) -> crate::Result<Option<Self>> {
     let Some(data) = Self::db().get(id.to_string())? else {
       return Ok(None);

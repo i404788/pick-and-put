@@ -1,17 +1,19 @@
 mod draw_text;
 
+use std::sync::LazyLock;
+
 use image::{DynamicImage, GenericImage, GenericImageView};
 
 use crate::{
-  SubscribableValue,
+  WatchValue,
   active_run::ActiveRunNext,
   database::{DatabaseEntryDb, ImageEntry},
-  quick_crosshair, quick_crosshair_mut,
 };
 
 use futures::Stream;
 
-static ACTIVE_PROGRAM_LOGS: SubscribableValue<Vec<APLog>> = SubscribableValue::new(Vec::new());
+static ACTIVE_PROGRAM_LOGS: LazyLock<WatchValue<Vec<APLog>>> =
+  LazyLock::new(|| WatchValue::new(vec![]));
 
 /// Active Program Log (aka. APLog) cam be used to message the frontend about
 /// progression in an active program.
@@ -85,7 +87,9 @@ impl APLog {
 
   pub fn publish(self) {
     log::info!("Publishing APLog: {}", self.message);
-    tokio::spawn(async move { ACTIVE_PROGRAM_LOGS.modify(|f| f.insert(0, self)).await });
+    tokio::spawn(async move {
+      ACTIVE_PROGRAM_LOGS.write().await.push(self);
+    });
   }
 }
 
@@ -103,5 +107,5 @@ pub async fn get_active_program_logs(_ctx: crate::RouteCtx) -> Vec<APLog> {
 
 #[qubit::handler(subscription, name = "subActiveProgramLogs")]
 pub async fn sub_active_program_logs(_ctx: crate::RouteCtx) -> impl Stream<Item = Vec<APLog>> {
-  ACTIVE_PROGRAM_LOGS.subscribe().await
+  ACTIVE_PROGRAM_LOGS.stream()
 }

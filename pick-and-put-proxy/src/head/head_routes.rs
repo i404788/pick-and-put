@@ -22,7 +22,7 @@ async fn scan_offset_nozzles(_ctx: RouteCtx) -> crate::Result<()> {
 
 #[handler(subscription, name = "subscribePos")]
 async fn subscribe_pos(_ctx: RouteCtx) -> impl Stream<Item = HeadPosition> {
-  POSITION.subscribe().await
+  POSITION.stream()
 }
 
 #[handler(query, name = "getPos")]

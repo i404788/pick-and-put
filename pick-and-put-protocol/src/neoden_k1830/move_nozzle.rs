@@ -1,4 +1,4 @@
-use std::{f32::consts::PI, net::Ipv4Addr, time::Duration};
+use std::{net::Ipv4Addr, time::Duration};
 
 use crate::{PnpCommunicationError, math::RangeFieldF32};
 

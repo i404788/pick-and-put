@@ -1,5 +1,4 @@
 use crate::{PnpCommunicationError, neoden_k1830::SeqUdp};
-use core::panic;
 use deku::prelude::*;
 use std::{collections::BTreeMap, net::Ipv4Addr};
 

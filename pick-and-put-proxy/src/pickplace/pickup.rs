@@ -7,7 +7,7 @@ use tokio::time::sleep;
 
 use crate::{
   database::{self, DatabaseEntryDb, PickupParams},
-  feeder::{self, get_feederman},
+  feeder::get_feederman,
   head::{self, Align, move_wait},
   nozzle::get_nozzleman,
   position::Position,
