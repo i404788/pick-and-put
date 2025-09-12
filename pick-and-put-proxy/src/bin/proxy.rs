@@ -128,7 +128,7 @@ async fn main() {
         fs::create_dir(&path).unwrap();
       }
 
-      dump_to!(Tray, path);
+      // dump_to!(Tray, path);
       // dump_to!(NozzleDef, path);
       dump_to!(ProgramDef, path);
       dump_to!(ImageEntry, path);

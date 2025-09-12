@@ -75,7 +75,7 @@ macro_rules! make_feox_db_routes {
       #[qubit::handler(mutation)]
       async fn remove(_ctx: $crate::RouteCtx, uuid: uuid::Uuid) -> $crate::Result<()> {
         let table = Table::<$ident>::new();
-        Ok(table.remove_one(ulid::Ulid::from(uuid))?)
+        Ok(table.delete_one(ulid::Ulid::from(uuid))?)
       }
 
       #[qubit::handler(mutation)]

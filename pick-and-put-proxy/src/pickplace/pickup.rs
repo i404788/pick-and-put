@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use feox_db::Table;
 use protocol::neoden_k1830::move_nozzle::AirMode::Suck;
 use tokio::time::sleep;
 
@@ -70,7 +71,10 @@ impl PickUpFrom {
         params,
       } => {
         let params = params.unwrap_or_default();
-        let tray = database::tray::Tray::db_get(trayId)?;
+        let table = Table::<database::Tray>::new();
+
+        let tray = table.get_one(ulid::Ulid::from(*trayId))?;
+        let tray = tray.unarchived()?;
 
         let slotY = slotNr % tray.slot_count_y;
         let slotX = (slotNr - slotY) / tray.slot_count_y;
