@@ -1,30 +1,27 @@
 use std::iter;
 
-use crate::database::DatabaseEntry;
+use facet::Facet;
+use feox_db::DatabaseModel;
+use rkyv::{Archive, Deserialize, Serialize};
+use ulid::Ulid;
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(
+  Debug, Clone, serde::Deserialize, serde::Serialize, Archive, Serialize, Deserialize, Facet,
+)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct NozzleDef {
-  pub id: uuid::Uuid,
+  #[ts(as = "uuid::Uuid")]
+  pub id: ulid::Ulid,
   pub name: String,
-  pub image: uuid::Uuid,
+  #[ts(as = "uuid::Uuid")]
+  pub image: ulid::Ulid,
 }
 
-impl DatabaseEntry for NozzleDef {
-  const PARTITION: &'static str = "nozzle_defs";
-
-  fn get_id(&self) -> uuid::Uuid {
-    self.id
-  }
-
-  fn set_id(&mut self, id: uuid::Uuid) {
-    self.id = id;
-  }
-
-  fn image_ids(&self) -> impl Iterator<Item = &uuid::Uuid> {
-    iter::once(&self.image)
+impl DatabaseModel for NozzleDef {
+  fn partition() -> &'static str {
+    "nozzle_defs"
   }
 }
 
-crate::make_db_routes!(NozzleDef);
+crate::make_feox_db_routes!(NozzleDef, Ulid);

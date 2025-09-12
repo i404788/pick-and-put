@@ -79,11 +79,20 @@ pub enum PnpError {
 
   #[error("No active program set")]
   ActiveRunNotSet,
+
+  #[error("Database error: {0}")]
+  FeoxDb(String),
 }
 
 impl From<protocol::PnpCommunicationError> for PnpError {
   fn from(err: protocol::PnpCommunicationError) -> Self {
     PnpError::MachineError(err.to_string())
+  }
+}
+
+impl From<feox_db::FeoxDbError> for PnpError {
+  fn from(err: feox_db::FeoxDbError) -> Self {
+    PnpError::FeoxDb(err.to_string())
   }
 }
 

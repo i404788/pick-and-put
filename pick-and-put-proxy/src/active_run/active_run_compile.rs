@@ -1,5 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
+use feox_db::Table;
+use ulid::Ulid;
+
 use super::ActiveProgramStep;
 use crate::{
   CameraSide, PnpError,
@@ -86,10 +89,11 @@ struct NozzleMemory {
 impl NozzleMemory {
   pub fn new(map: BTreeMap<u8, uuid::Uuid>) -> crate::Result<Self> {
     let mut definitions: BTreeMap<u8, NozzleDef> = BTreeMap::new();
+    let table = Table::<NozzleDef>::new();
 
     for (id, nozzle_id) in map {
-      let nozzle = NozzleDef::db_get(&nozzle_id)?;
-      definitions.insert(id, nozzle);
+      let nozzle = table.get_one(Ulid::from(nozzle_id))?;
+      definitions.insert(id, nozzle.unarchived()?);
     }
 
     Ok(Self {
@@ -103,7 +107,7 @@ impl NozzleMemory {
   }
 
   /// Returns true if any nozzle is okay following the requirements.
-  pub fn any_ok(&self, allowed: &[uuid::Uuid]) -> bool {
+  pub fn any_ok(&self, allowed: &[ulid::Ulid]) -> bool {
     for nozzle in self.definitions.values() {
       if allowed.is_empty() || allowed.contains(&nozzle.id) {
         return true;
@@ -113,7 +117,7 @@ impl NozzleMemory {
     false
   }
 
-  pub fn next_dry(&self, allowed: Option<&[uuid::Uuid]>, from: &CompileCompIn) -> Option<u8> {
+  pub fn next_dry(&self, allowed: Option<&[ulid::Ulid]>, from: &CompileCompIn) -> Option<u8> {
     for (index, nozzle) in &self.definitions {
       if self.occupied.contains_key(index) {
         continue;
@@ -139,13 +143,13 @@ impl NozzleMemory {
 
   pub fn next(
     &mut self,
-    allowed: Option<&[uuid::Uuid]>,
+    allowed: Option<&[ulid::Ulid]>,
     from: &CompileCompIn,
     comp: ProgramDefComp,
   ) -> crate::Result<u8> {
     let Some(nozzle_id) = self.next_dry(allowed, from) else {
       return Err(PnpError::MissingNozzle {
-        allowed: allowed.map(|a| a.to_vec()),
+        allowed: allowed.map(|a| a.into_iter().map(|v| (*v).into()).collect()),
         value: comp.value,
       });
     };
@@ -285,7 +289,11 @@ pub fn gen_steps(
       std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MIN)),
       std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MAX)),
     )) {
-      let nozzles_allowed = footprint.allowed_nozzle_ids.as_ref().map(|ids| &ids[..]);
+      let nozzles_allowed = footprint
+        .allowed_nozzle_ids
+        .as_ref()
+        .map(|ids| ids.into_iter().map(|v| Ulid::from(*v)).collect::<Vec<_>>());
+      let nozzles_allowed = nozzles_allowed.as_ref().map(|v| v.as_ref());
 
       // No space for this component on nozzles, flush steps to program
       if nozzle_mem.next_dry(nozzles_allowed, feeder).is_none() {

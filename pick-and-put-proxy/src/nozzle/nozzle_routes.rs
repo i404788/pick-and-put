@@ -1,3 +1,4 @@
+use feox_db::Table;
 use qubit::handler;
 use std::collections::BTreeMap;
 
@@ -56,12 +57,13 @@ async fn rotate(_ctx: RouteCtx, args: super::NozzleRotate) -> crate::Result<()> 
 /// The key is the feeder ID, and the value is the component.
 #[qubit::handler(query, name = "getAttached")]
 async fn get_attached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> {
+  let table = Table::<NozzleDef>::new();
   super::NozzlesAttached::get()
     .nozzles
     .iter()
     .map(|(&id, &comp_def_id)| {
-      let comp_def = NozzleDef::db_get(&comp_def_id)?;
-      Ok((id, comp_def))
+      let comp_def = table.get_one(ulid::Ulid::from(comp_def_id))?;
+      Ok((id, comp_def.unarchived()?))
     })
     .collect()
 }
