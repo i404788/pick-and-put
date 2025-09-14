@@ -7,7 +7,7 @@ use super::ActiveProgramStep;
 use crate::{
   CameraSide, PnpError,
   active_run::ActiveRun,
-  database::{CompDef, DatabaseEntryDb, NozzleDef, ProgramDef, ProgramDefComp},
+  database::{CompDef, NozzleDef, ProgramDef, ProgramDefComp},
   feeder::FeedersAttached,
   head::is_head_xy_ok,
   nozzle::NozzlesAttached,

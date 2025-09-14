@@ -7,7 +7,7 @@ use protocol::math::RangeFieldF32;
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_run::{ActiveRunNext, active_run_step_continues};
-use crate::database::{CompDef, DatabaseEntryDb, ProgramDefComp};
+use crate::database::{CompDef, ProgramDefComp};
 use crate::nozzle::get_nozzleman;
 use crate::*;
 

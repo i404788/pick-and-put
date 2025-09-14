@@ -1,14 +1,16 @@
-use crate::{
-  PnpError,
-  database::{DatabaseEntryDb, ImageEntry},
-};
+use feox_db::Table;
+
+use crate::{PnpError, database::ImageEntry};
 
 pub fn clean_temp_images() -> Result<(), PnpError> {
+  let table = Table::<ImageEntry>::new();
   let mut count = 0;
-  for id in ImageEntry::db_list_ids()? {
-    if ImageEntry::db_get(&id)?.temp {
-      ImageEntry::db_remove(&id)?;
-      count += 1;
+
+  for entry in table.iter() {
+    let image = entry.unarchived()?;
+    if image.temp {
+      table.delete_one(entry.key)?;
+      count += 1
     }
   }
 

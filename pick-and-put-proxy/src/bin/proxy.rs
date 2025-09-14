@@ -131,7 +131,7 @@ async fn main() {
       // dump_to!(Tray, path);
       // dump_to!(NozzleDef, path);
       // dump_to!(ProgramDef, path);
-      dump_to!(ImageEntry, path);
+      // dump_to!(ImageEntry, path);
       // dump_to!(CompDef, path);
 
       println!("Database dumped to {path:?}");

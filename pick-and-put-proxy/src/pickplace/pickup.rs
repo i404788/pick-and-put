@@ -7,7 +7,7 @@ use protocol::neoden_k1830::move_nozzle::AirMode::Suck;
 use tokio::time::sleep;
 
 use crate::{
-  database::{self, DatabaseEntryDb, PickupParams},
+  database::{self, PickupParams},
   feeder::get_feederman,
   head::{self, Align, move_wait},
   nozzle::get_nozzleman,

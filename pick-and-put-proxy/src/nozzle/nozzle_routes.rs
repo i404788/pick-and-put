@@ -2,12 +2,7 @@ use feox_db::Table;
 use qubit::handler;
 use std::collections::BTreeMap;
 
-use crate::{
-  RouteCtx,
-  database::{DatabaseEntryDb, NozzleDef},
-  make_router,
-  nozzle::get_nozzleman,
-};
+use crate::{RouteCtx, database::NozzleDef, make_router, nozzle::get_nozzleman};
 
 #[handler(mutation, name = "moveTo")]
 async fn move_to(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()> {
