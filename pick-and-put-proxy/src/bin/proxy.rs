@@ -1,8 +1,13 @@
-use std::{fs, path::Path};
+use std::{
+  fs,
+  path::{Path, PathBuf},
+};
 
 use axum::routing::{get, post};
+use feox_db::DatabaseModel;
 use log::*;
 use pick_and_put_proxy::{axum_file_handler, get_router, stream_mjpeg};
+use serde::{Serialize, de::DeserializeOwned};
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
@@ -40,11 +45,22 @@ enum Commands {
     init_head: bool,
   },
 
-  /// does testing things
+  /// Dump database to directory
   DumpDatabase {
-    /// lists values
+    /// Output directory
+    #[arg(id = "output")]
+    output: PathBuf,
+  },
+
+  /// Restore database from directory
+  RestoreDatabase {
+    // Clear databases that are imported
     #[arg(short, long)]
-    list: bool,
+    clear: bool,
+
+    /// Dumped directory input
+    #[arg(id = "input")]
+    input: PathBuf,
   },
 }
 
@@ -103,12 +119,40 @@ async fn run_proxy(init_head: bool, no_init: bool) {
   qubit_handle.stop().unwrap();
 }
 
-macro_rules! dump_to {
-  ($t: tt, $dir: expr) => {
-    let records = $t::db_get_all().unwrap();
-    let file = std::fs::File::create($dir.join($t::PARTITION)).expect("Could not create file!");
-    serde_json::to_writer(file, &records).unwrap();
-  };
+// TODO: convert to facet-json?
+pub fn dump_to<T: DatabaseModel + Serialize>(dir: &PathBuf) {
+  let table = feox_db::Table::<T>::new();
+  let dump: Vec<_> = table
+    .iter()
+    .map(|v| {
+      (
+        ulid::Ulid::try_from(v.key.clone()).unwrap(),
+        v.unarchived().unwrap(),
+      )
+    })
+    .collect();
+  let partition = <T as feox_db::DatabaseModel>::partition();
+  let file =
+    std::fs::File::create(dir.join(format!("{}.json", partition))).expect("Could not create file!");
+  serde_json::to_writer(file, &dump).unwrap();
+}
+
+pub fn restore_from<T: DatabaseModel + DeserializeOwned>(dir: &PathBuf, clear: bool) {
+  let table = feox_db::Table::<T>::new();
+  let partition = <T as feox_db::DatabaseModel>::partition();
+
+  let file =
+    std::fs::File::open(dir.join(format!("{}.json", partition))).expect("Could not create file!");
+
+  let data: Vec<(ulid::Ulid, T)> = serde_json::from_reader(file).unwrap();
+
+  assert!(!clear, "not implemented");
+  // let table = table.clear(None).unwrap();
+  for entry in &data {
+    table.set_one(entry.0, &entry.1).unwrap();
+  }
+
+  println!("Restored {partition}, {} records", data.len());
 }
 
 #[tokio::main]
@@ -121,20 +165,28 @@ async fn main() {
     Some(Commands::Run { init_head, no_init }) => {
       run_proxy(*init_head, *no_init).await;
     }
-    Some(Commands::DumpDatabase { list }) => {
+    Some(Commands::DumpDatabase { output }) => {
       use pick_and_put_proxy::database::*;
-      let path = Path::new("./dump/").to_path_buf();
-      if !path.exists() {
-        fs::create_dir(&path).unwrap();
+      if !output.exists() {
+        fs::create_dir(&output).unwrap();
       }
 
-      // dump_to!(Tray, path);
-      // dump_to!(NozzleDef, path);
-      // dump_to!(ProgramDef, path);
-      // dump_to!(ImageEntry, path);
-      // dump_to!(CompDef, path);
+      // TODO: option for msgpack format
+      dump_to::<Tray>(output);
+      dump_to::<NozzleDef>(output);
+      dump_to::<ProgramDef>(output);
+      dump_to::<ImageEntry>(output);
+      dump_to::<CompDef>(output);
 
-      println!("Database dumped to {path:?}");
+      println!("Database dumped to {output:?}");
+    }
+    Some(Commands::RestoreDatabase { clear, input }) => {
+      use pick_and_put_proxy::database::*;
+      restore_from::<Tray>(input, *clear);
+      restore_from::<NozzleDef>(input, *clear);
+      restore_from::<ProgramDef>(input, *clear);
+      restore_from::<ImageEntry>(input, *clear);
+      restore_from::<CompDef>(input, *clear);
     }
     None => {
       run_proxy(false, false).await;
