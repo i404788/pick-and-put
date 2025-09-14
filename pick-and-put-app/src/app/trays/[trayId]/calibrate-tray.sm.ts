@@ -53,7 +53,7 @@ export default setup({
 
   actors: makeActors({
     async save(api: Api, tray: Tray) {
-      return api.db.trays.put.mutate(tray).then(unwrap);
+      return api.db.trays.set.mutate(tray.id, tray).then(unwrap);
     },
     async load(api: Api, trayId?: string) {
       return trayId ? api.db.trays.get.query(trayId).then(unwrap) : null;

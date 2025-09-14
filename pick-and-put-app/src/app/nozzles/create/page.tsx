@@ -27,7 +27,7 @@ export default function TestingPage() {
       return;
     }
 
-    await api.db.nozzleDefs.put.mutate(nozzle).then(unwrap);
+    await api.db.nozzleDefs.set.mutate(nozzle.id, nozzle).then(unwrap);
     router.push("/nozzles");
   }
 
