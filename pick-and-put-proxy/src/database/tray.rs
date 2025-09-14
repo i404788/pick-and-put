@@ -1,5 +1,5 @@
 use facet::Facet;
-use feox_db::{DatabaseModel, Key};
+use feox_db::{DatabaseModel, Key, Table};
 use rkyv::{Archive, Deserialize, Serialize};
 use ulid::Ulid;
 
@@ -44,6 +44,7 @@ impl DatabaseModel for Tray {
     let entry = table
       .get_one(key)
       .expect("Entry deleted before pre_remove hook");
+    let entry = entry.unarchived().unwrap();
 
     for image in entry
       .slot_empty_image

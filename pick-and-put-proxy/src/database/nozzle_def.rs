@@ -24,10 +24,11 @@ impl DatabaseModel for NozzleDef {
   }
 
   fn pre_remove(key: Key) {
-    let table = Table::<NozzleDef>::new();
+    let table = feox_db::Table::<NozzleDef>::new();
     let entry = table
       .get_one(key)
       .expect("Entry deleted before pre_remove hook");
+    let entry = entry.unarchived().unwrap();
 
     let image_id = uuid::Uuid::from_u128(entry.image.0.into());
     ImageEntry::mark_permanent(&image_id).unwrap();

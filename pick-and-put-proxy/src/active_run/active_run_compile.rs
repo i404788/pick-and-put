@@ -175,7 +175,7 @@ impl NozzleMemory {
         pcb_x: program_def_comp.x,
         pcb_y: program_def_comp.y,
         rotation: program_def_comp.angle.unwrap_or(0.),
-        comp_def_id: program_def_comp.id,
+        comp_def_id: program_def_comp.id.into(),
       });
     }
 
@@ -247,7 +247,7 @@ pub fn gen_steps(
       output.push(match commit.0 {
         CompileCompIn::Feeder { feeder_id } => ActiveProgramStep::PickUpFeeder {
           feeder_id,
-          comp_def_id: commit.2.id,
+          comp_def_id: commit.2.id.into(),
           nozzle_id: commit.1,
         },
 
@@ -273,21 +273,23 @@ pub fn gen_steps(
         pcb_x: program_def_comp.x,
         pcb_y: program_def_comp.y,
         rotation: program_def_comp.angle.unwrap_or(0.),
-        comp_def_id: program_def_comp.id,
+        comp_def_id: program_def_comp.id.into(),
       });
     }
   }
 
+  let table = Table::<CompDef>::new();
   for (comp_id, feeder) in feeder_index.iter() {
     if matches!(feeder, CompileCompIn::Ignore) {
       continue; // Skip components that are marked as Ignore
     }
 
-    let footprint = CompDef::db_get(&comp_id.0)?;
+    let footprint = table.get_one(ulid::Ulid::from(comp_id.0))?;
+    let footprint = footprint.unarchived()?;
 
     for (_, placement) in prog_index.range((
-      std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MIN)),
-      std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MAX)),
+      std::ops::Bound::Included(&(comp_id.0.into(), comp_id.1.clone(), usize::MIN)),
+      std::ops::Bound::Included(&(comp_id.0.into(), comp_id.1.clone(), usize::MAX)),
     )) {
       let nozzles_allowed = footprint
         .allowed_nozzle_ids
@@ -312,7 +314,9 @@ pub fn gen_steps(
 }
 
 pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<ActiveRun> {
-  let program = ProgramDef::db_get(&args.program_id)?;
+  let table = Table::<ProgramDef>::new();
+  let program = table.get_one(Ulid::from(args.program_id))?;
+  let program = program.unarchived()?;
 
   let steps = gen_steps(&args, &program)?;
 

@@ -46,7 +46,7 @@ impl PickUpFrom {
   fn coords(&self) -> crate::Result<NozzlePosition> {
     let result: NozzlePosition = match self {
       PickUpFrom::Feeder { feeder_id, params } => {
-        let params = params.unwrap_or_default();
+        let params = params.clone().unwrap_or_default();
         let (x, y) = Position::Feeder(*feeder_id).into_xy()?;
 
         NozzlePosition::new(x, y, PICKUP_Z + params.offset_z.unwrap_or(0)).with_params(
@@ -70,7 +70,7 @@ impl PickUpFrom {
         startY,
         params,
       } => {
-        let params = params.unwrap_or_default();
+        let params = params.clone().unwrap_or_default();
         let table = Table::<database::Tray>::new();
 
         let tray = table.get_one(ulid::Ulid::from(*trayId))?;

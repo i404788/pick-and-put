@@ -1,13 +1,16 @@
+use facet::Facet;
+use feox_db::{DatabaseModel, Table};
 use std::collections::BTreeMap;
+use ulid::Ulid;
 
-use crate::database::DatabaseEntry;
-use crate::make_db_routes;
+use crate::database::ImageEntry;
 
-#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct CompDef {
-  pub id: uuid::Uuid,
+  #[ts(as = "uuid::Uuid")]
+  pub id: Ulid,
   pub name: String,
   pub description: Option<String>,
 
@@ -18,13 +21,15 @@ pub struct CompDef {
 
   /// Tested nozzle types for this component.
   /// If none are specified, the component is compatible with all nozzle types.
-  pub allowed_nozzle_ids: Option<Vec<uuid::Uuid>>,
+  #[ts(as = "Option<Vec<uuid::Uuid>>")]
+  pub allowed_nozzle_ids: Option<Vec<Ulid>>,
 
   pub size_x: Option<f32>,
   pub size_y: Option<f32>,
   pub size_z: Option<f32>,
 
-  pub image: Option<uuid::Uuid>,
+  #[ts(as = "Option<uuid::Uuid>")]
+  pub image: Option<Ulid>,
 
   /// The different types of this component.
   /// A component can have different values but the same footprint.
@@ -34,7 +39,7 @@ pub struct CompDef {
   pub values: Vec<String>,
 }
 
-#[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct PickupParams {
@@ -60,19 +65,22 @@ impl PickupParams {
   }
 }
 
-impl DatabaseEntry for CompDef {
-  const PARTITION: &'static str = "components_def";
-
-  fn get_id(&self) -> uuid::Uuid {
-    self.id
+impl DatabaseModel for CompDef {
+  fn partition() -> &'static str {
+    "components_def"
   }
 
-  fn set_id(&mut self, id: uuid::Uuid) {
-    self.id = id;
-  }
+  fn pre_remove(key: feox_db::Key) {
+    let table = Table::<Self>::new();
+    let entry = table
+      .get_one(key)
+      .expect("Entry deleted before pre_remove hook");
+    let entry = entry.unarchived().unwrap();
 
-  fn image_ids(&self) -> impl Iterator<Item = &uuid::Uuid> {
-    self.image.iter()
+    for image in entry.image.iter() {
+      let image_id = uuid::Uuid::from_u128(image.0);
+      ImageEntry::mark_permanent(&image_id).unwrap();
+    }
   }
 }
 
@@ -82,9 +90,10 @@ pub fn find_by_footprint_ids(
   footprint_ids: Vec<String>,
 ) -> crate::Result<BTreeMap<String, CompDef>> {
   let mut out = BTreeMap::new();
-  for id in CompDef::db_list_ids()? {
-    let comp = CompDef::db_get(&id)?;
 
+  let table = Table::<super::CompDef>::new();
+  for comp_entry in table.iter() {
+    let comp = comp_entry.unarchived()?;
     if let Some(matched_footprint) = footprint_ids
       .iter()
       .find(|id| comp.kicad_footprint == Some(id.to_string()))
@@ -97,18 +106,23 @@ pub fn find_by_footprint_ids(
 }
 #[qubit::handler(query, name = "findReferencedPrograms")]
 pub fn find_referenced_programs(_ctx: (), id: uuid::Uuid) -> crate::Result<Vec<uuid::Uuid>> {
+  let id = Ulid::from(id);
+  let table = Table::<super::ProgramDef>::new();
+  let programs: Vec<_> = Result::from_iter(table.iter().map(|v| v.unarchived()))?;
+
   let mut out = Vec::new();
-  for program in super::ProgramDef::db_get_all()? {
+  for program in &programs {
     if program.components.iter().any(|c| c.id == id) {
-      out.push(program.id);
+      out.push(program.id.into());
     }
   }
 
   Ok(out)
 }
 
-make_db_routes!(
+crate::make_feox_db_routes!(
   CompDef,
+  Ulid,
   // Other routes
   find_by_footprint_ids,
   find_referenced_programs
