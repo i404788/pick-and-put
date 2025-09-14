@@ -21,6 +21,7 @@ pub struct Feeder {
 }
 
 impl Feeder {
+  // TODO: add constraint_z & verify that z is the only rotation affected
   pub fn new(name: usize, pos: Vec3, z_rad: f32) -> Self {
     Feeder {
       id: Ulid::new(),
