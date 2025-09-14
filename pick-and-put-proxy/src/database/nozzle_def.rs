@@ -1,12 +1,11 @@
 use facet::Facet;
 use feox_db::{DatabaseModel, Key};
-use rkyv::{Archive, Deserialize, Serialize};
 use ulid::Ulid;
 
 use crate::database::ImageEntry;
 
 #[derive(
-  Debug, Clone, serde::Deserialize, serde::Serialize, Archive, Serialize, Deserialize, Facet,
+  Debug, Clone, serde::Deserialize, serde::Serialize, Facet,
 )]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]

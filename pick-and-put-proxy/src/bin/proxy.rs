@@ -4,15 +4,22 @@ use std::{
 };
 
 use axum::routing::{get, post};
-use feox_db::DatabaseModel;
+use feox_db::{DatabaseModel, Table};
 use log::*;
-use pick_and_put_proxy::{axum_file_handler, get_router, stream_mjpeg};
+use pick_and_put_proxy::{
+  axum_file_handler,
+  database::Feeder,
+  get_router,
+  math::{Quaternion, Transform, Vec3},
+  stream_mjpeg,
+};
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
 use clap::{Parser, Subcommand};
 use log::*;
+use ulid::Ulid;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -64,6 +71,47 @@ enum Commands {
   },
 }
 
+fn preload_db() {
+  let feeder_table = Table::<Feeder>::new();
+  if feeder_table.is_empty().unwrap() {
+    for feeder_id in 1..=17 {
+      let feeder = Feeder::new(
+        feeder_id,
+        Vec3::new(-66.525 + 21. * feeder_id as f32, 6.573, 0.),
+        0.,
+      );
+      feeder_table.set_one(feeder.id, &feeder).unwrap();
+    }
+
+    for feeder_id in 18..=33 {
+      let feeder = Feeder::new(
+        feeder_id,
+        Vec3::new(-374.119 + 21. * feeder_id as f32, 6.573, 0.),
+        0.,
+      );
+      feeder_table.set_one(feeder.id, &feeder).unwrap();
+    }
+
+    for feeder_id in 34..=50 {
+      let feeder = Feeder::new(
+        feeder_id,
+        Vec3::new(-71.4 + 21. * feeder_id as f32, 515.537, 0.),
+        std::f32::consts::PI,
+      );
+      feeder_table.set_one(feeder.id, &feeder).unwrap();
+    }
+
+    for feeder_id in 50..=66 {
+      let feeder = Feeder::new(
+        feeder_id,
+        Vec3::new(369.535 + 21. * feeder_id as f32, 515.537, 0.),
+        std::f32::consts::PI,
+      );
+      feeder_table.set_one(feeder.id, &feeder).unwrap();
+    }
+  }
+}
+
 async fn run_proxy(init_head: bool, no_init: bool) {
   if !no_init {
     info!("Initializing nozzles");
@@ -78,6 +126,7 @@ async fn run_proxy(init_head: bool, no_init: bool) {
 
   info!("Cleaning images");
   pick_and_put_proxy::database::clean_temp_images().unwrap();
+  preload_db();
 
   fs::create_dir_all("uploads/images/").unwrap();
 
