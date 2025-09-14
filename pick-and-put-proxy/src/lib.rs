@@ -4,8 +4,6 @@ mod stream_mjpeg;
 
 pub use error::*;
 
-pub mod udp;
-
 mod router;
 pub use router::*;
 

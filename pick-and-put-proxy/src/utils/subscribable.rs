@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use tokio::sync::{Mutex, RwLock, mpsc::Sender};
+use tokio::sync::{Mutex, mpsc::Sender};
 
 #[deprecated = "use `RwValueChannel` instead"]
 pub struct Notifier<T: Clone> {
@@ -45,48 +45,5 @@ impl<T: Clone + std::marker::Send + std::marker::Sync> Notifier<T> {
 impl<T: Clone> Default for Notifier<T> {
   fn default() -> Self {
     Self::new()
-  }
-}
-
-#[deprecated = "use `RwValueChannel` instead"]
-pub struct SubscribableValue<T: Clone> {
-  pub value: RwLock<T>,
-  pub notifier: Notifier<T>,
-}
-
-impl<T: Clone> SubscribableValue<T> {
-  /// @deprecated hello use `RwValueChannel` instead
-  pub const fn new(value: T) -> Self {
-    Self {
-      value: RwLock::const_new(value),
-      notifier: Notifier::new(),
-    }
-  }
-
-  pub async fn cloned(&self) -> T {
-    self.value.read().await.clone()
-  }
-
-  pub async fn lock(&self) -> tokio::sync::RwLockWriteGuard<'_, T> {
-    self.value.write().await
-  }
-
-  pub async fn set(&self, value: T) {
-    *self.value.write().await = value.clone();
-    self.notifier.send(&value).await;
-  }
-
-  pub async fn modify<F>(&self, f: F) -> T
-  where
-    F: FnOnce(&mut T),
-  {
-    let mut value = self.value.write().await;
-    f(&mut value);
-    self.notifier.send(&value).await;
-    value.clone()
-  }
-
-  pub async fn subscribe(&self) -> impl futures::Stream<Item = T> {
-    self.notifier.subscribe().await
   }
 }

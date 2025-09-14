@@ -156,4 +156,20 @@ async fn remove(_ctx: crate::RouteCtx, uuid: uuid::Uuid) -> crate::Result<()> {
   Ok(table.delete_one(Ulid::from(uuid))?)
 }
 
+pub fn clean_temp_images() -> Result<(), PnpError> {
+  let table = Table::<ImageEntry>::new();
+  let mut count = 0;
+
+  for entry in table.iter() {
+    let image = entry.unarchived()?;
+    if image.temp {
+      table.delete_one(entry.key)?;
+      count += 1
+    }
+  }
+
+  log::info!("{count} temp images removed");
+  Ok(())
+}
+
 crate::make_router!(get, ids, remove, get_url, get_webp);

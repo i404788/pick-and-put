@@ -77,7 +77,7 @@ async fn run_proxy(init_head: bool, no_init: bool) {
   }
 
   info!("Cleaning images");
-  pick_and_put_proxy::clean_temp_images().unwrap();
+  pick_and_put_proxy::database::clean_temp_images().unwrap();
 
   fs::create_dir_all("uploads/images/").unwrap();
 
