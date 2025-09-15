@@ -169,7 +169,7 @@ async fn run_proxy(init_head: bool, no_init: bool) {
 }
 
 // TODO: convert to facet-json?
-pub fn dump_to<T: DatabaseModel + Serialize>(dir: &PathBuf) {
+pub fn dump_to<T: DatabaseModel + Serialize>(dir: &Path) {
   let table = feox_db::Table::<T>::new();
   let dump: Vec<_> = table
     .iter()
@@ -186,7 +186,7 @@ pub fn dump_to<T: DatabaseModel + Serialize>(dir: &PathBuf) {
   serde_json::to_writer(file, &dump).unwrap();
 }
 
-pub fn restore_from<T: DatabaseModel + DeserializeOwned>(dir: &PathBuf, clear: bool) {
+pub fn restore_from<T: DatabaseModel + DeserializeOwned>(dir: &Path, clear: bool) {
   let table = feox_db::Table::<T>::new();
   let partition = <T as feox_db::DatabaseModel>::partition();
 
@@ -194,14 +194,17 @@ pub fn restore_from<T: DatabaseModel + DeserializeOwned>(dir: &PathBuf, clear: b
     std::fs::File::open(dir.join(format!("{}.json", partition))).expect("Could not create file!");
 
   let data: Vec<(ulid::Ulid, T)> = serde_json::from_reader(file).unwrap();
+  let data_len = data.len();
 
-  assert!(!clear, "not implemented");
-  // let table = table.clear(None).unwrap();
-  for entry in &data {
-    table.set_one(entry.0, &entry.1).unwrap();
+  if clear {
+    let table = table.clear(Some(data.into_iter())).unwrap();
+  } else {
+    for entry in &data {
+      table.set_one(entry.0, &entry.1).unwrap();
+    }
   }
 
-  println!("Restored {partition}, {} records", data.len());
+  println!("Restored {partition}, {} records", data_len);
 }
 
 #[tokio::main]
