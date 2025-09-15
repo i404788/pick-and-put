@@ -7,7 +7,7 @@ use ulid::Ulid;
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct ProgramDef {
-  #[ts(as = "uuid::Uuid")]
+  #[ts(as = "String")]
   pub id: Ulid,
   pub name: String,
   pub description: Option<String>,
@@ -40,7 +40,7 @@ pub struct ProgramDefFiducial {
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct ProgramDefComp {
-  #[ts(as = "uuid::Uuid")]
+  #[ts(as = "String")]
   pub id: Ulid,
   pub value: Option<String>,
   pub angle: Option<f32>,

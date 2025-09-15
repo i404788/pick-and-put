@@ -11,7 +11,7 @@ use crate::database::ImageEntry;
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct Tray {
-  #[ts(as = "uuid::Uuid")]
+  #[ts(as = "String")]
   pub id: ulid::Ulid,
   pub name: String,
 
@@ -23,9 +23,9 @@ pub struct Tray {
   pub slot_count_x: u32,
   pub slot_count_y: u32,
 
-  #[ts(as = "Option<uuid::Uuid>")]
+  #[ts(as = "Option<String>")]
   pub slot_empty_image: Option<ulid::Ulid>,
-  #[ts(as = "Option<uuid::Uuid>")]
+  #[ts(as = "Option<String>")]
   pub slot_filled_image: Option<ulid::Ulid>,
 
   pub last_used_x: f32,
@@ -51,8 +51,7 @@ impl DatabaseModel for Tray {
       .iter()
       .chain(entry.slot_filled_image.iter())
     {
-      let image_id = uuid::Uuid::from_u128(image.0.into());
-      ImageEntry::mark_permanent(&image_id).unwrap();
+      ImageEntry::mark_permanent(*image).unwrap();
     }
   }
 }

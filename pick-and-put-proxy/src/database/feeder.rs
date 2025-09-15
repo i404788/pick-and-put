@@ -10,13 +10,13 @@ use crate::math::{Transform, Vec3};
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct Feeder {
-  #[ts(as = "uuid::Uuid")]
+  #[ts(as = "String")]
   pub id: ulid::Ulid,
 
   pub name: String,
   pub origin: Transform,
 
-  #[ts(as = "Option<uuid::Uuid>")]
+  #[ts(as = "Option<String>")]
   pub tray_template: Option<ulid::Ulid>,
 }
 

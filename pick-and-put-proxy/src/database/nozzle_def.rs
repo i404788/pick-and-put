@@ -8,10 +8,10 @@ use crate::database::ImageEntry;
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct NozzleDef {
-  #[ts(as = "uuid::Uuid")]
+  #[ts(as = "String")]
   pub id: ulid::Ulid,
   pub name: String,
-  #[ts(as = "uuid::Uuid")]
+  #[ts(as = "String")]
   pub image: ulid::Ulid,
 }
 
@@ -27,8 +27,7 @@ impl DatabaseModel for NozzleDef {
       .expect("Entry deleted before pre_remove hook");
     let entry = entry.unarchived().unwrap();
 
-    let image_id = uuid::Uuid::from_u128(entry.image.0.into());
-    ImageEntry::mark_permanent(&image_id).unwrap();
+    ImageEntry::mark_permanent(entry.image).unwrap();
   }
 }
 

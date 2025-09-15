@@ -9,7 +9,7 @@ use crate::database::ImageEntry;
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct CompDef {
-  #[ts(as = "uuid::Uuid")]
+  #[ts(as = "String")]
   pub id: Ulid,
   pub name: String,
   pub description: Option<String>,
@@ -21,14 +21,14 @@ pub struct CompDef {
 
   /// Tested nozzle types for this component.
   /// If none are specified, the component is compatible with all nozzle types.
-  #[ts(as = "Option<Vec<uuid::Uuid>>")]
+  #[ts(as = "Option<Vec<String>>")]
   pub allowed_nozzle_ids: Option<Vec<Ulid>>,
 
   pub size_x: Option<f32>,
   pub size_y: Option<f32>,
   pub size_z: Option<f32>,
 
-  #[ts(as = "Option<uuid::Uuid>")]
+  #[ts(as = "Option<String>")]
   pub image: Option<Ulid>,
 
   /// The different types of this component.
@@ -78,8 +78,7 @@ impl DatabaseModel for CompDef {
     let entry = entry.unarchived().unwrap();
 
     for image in entry.image.iter() {
-      let image_id = uuid::Uuid::from_u128(image.0);
-      ImageEntry::mark_permanent(&image_id).unwrap();
+      ImageEntry::mark_permanent(*image).unwrap();
     }
   }
 }

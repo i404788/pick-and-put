@@ -10,7 +10,7 @@ use crate::PnpError;
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
 pub struct ImageEntry {
-  #[ts(as = "uuid::Uuid")]
+  #[ts(as = "String")]
   pub id: ulid::Ulid,
   pub temp: bool,
   pub width: u32,
@@ -18,9 +18,8 @@ pub struct ImageEntry {
 }
 
 impl ImageEntry {
-  pub fn mark_temp(uuid: &uuid::Uuid) -> Result<ImageEntry, PnpError> {
+  pub fn mark_temp(id: ulid::Ulid) -> Result<ImageEntry, PnpError> {
     let table = Table::<ImageEntry>::new();
-    let id = ulid::Ulid::from(*uuid);
     let entry = table.get_one(id)?;
     let mut image = entry.unarchived()?;
 
@@ -30,9 +29,8 @@ impl ImageEntry {
     Ok(image)
   }
 
-  pub fn mark_permanent(uuid: &uuid::Uuid) -> Result<ImageEntry, PnpError> {
+  pub fn mark_permanent(id: ulid::Ulid) -> Result<ImageEntry, PnpError> {
     let table = Table::<ImageEntry>::new();
-    let id = ulid::Ulid::from(*uuid);
     let entry = table.get_one(id)?;
     let mut image = entry.unarchived()?;
 
@@ -92,6 +90,7 @@ impl DatabaseModel for ImageEntry {
       .get_one(key)
       .expect("Entry deleted before pre_remove hook");
     let entry = entry.unarchived().unwrap();
+    println!("Removing {}", entry.path());
     std::fs::remove_file(entry.path()).expect("Failed to remove image file");
   }
 }
