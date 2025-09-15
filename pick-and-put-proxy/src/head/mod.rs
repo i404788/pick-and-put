@@ -2,7 +2,7 @@ mod head_move_to;
 mod head_routes;
 mod initialize;
 mod offset_nozzles;
-mod offsets;
+pub mod offsets;
 
 pub use head_routes::router;
 
