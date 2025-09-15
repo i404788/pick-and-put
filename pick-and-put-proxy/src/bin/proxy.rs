@@ -171,9 +171,14 @@ async fn run_proxy(init_head: bool, no_init: bool) {
 // TODO: convert to facet-json?
 pub fn dump_to<T: DatabaseModel + Serialize>(dir: &Path) {
   let table = feox_db::Table::<T>::new();
+  if table.is_empty().unwrap() {
+    println!("table {} empty, skipping", T::partition());
+    return;
+  }
   let dump: Vec<_> = table
     .iter()
     .map(|v| {
+      println!("Key {:?}", v.key);
       (
         ulid::Ulid::try_from(v.key.clone()).unwrap(),
         v.unarchived().unwrap(),
@@ -183,21 +188,37 @@ pub fn dump_to<T: DatabaseModel + Serialize>(dir: &Path) {
   let partition = <T as feox_db::DatabaseModel>::partition();
   let file =
     std::fs::File::create(dir.join(format!("{}.json", partition))).expect("Could not create file!");
+  println!("Dumped {}", partition);
   serde_json::to_writer(file, &dump).unwrap();
 }
+
+// #[derive(serde::Deserialize)]
+// pub struct UlidEntry<T>(
+//   #[serde(with = "ulid::serde::ulid_as_uuid")] pub ulid::Ulid,
+//   pub T,
+// );
 
 pub fn restore_from<T: DatabaseModel + DeserializeOwned>(dir: &Path, clear: bool) {
   let table = feox_db::Table::<T>::new();
   let partition = <T as feox_db::DatabaseModel>::partition();
 
-  let file =
-    std::fs::File::open(dir.join(format!("{}.json", partition))).expect("Could not create file!");
+  let file_path = dir.join(format!("{}.json", partition));
+  if !file_path.exists() {
+    println!("{:?} doesn't exist, skipping", file_path);
+    return;
+  }
 
-  let data: Vec<(ulid::Ulid, T)> = serde_json::from_reader(file).unwrap();
+  println!("Restoring path: {file_path:?}");
+  let file = std::fs::File::open(file_path).expect("Could not create file!");
+
+  let data: Vec<(Ulid, T)> = serde_json::from_reader(file).unwrap();
   let data_len = data.len();
 
   if clear {
-    let table = table.clear(Some(data.into_iter())).unwrap();
+    let table = table
+      .clear(Some(data.into_iter().map(|v| (v.0, v.1))))
+      .unwrap();
+    println!("Approx len: {}", table.approx_len());
   } else {
     for entry in &data {
       table.set_one(entry.0, &entry.1).unwrap();
@@ -210,6 +231,9 @@ pub fn restore_from<T: DatabaseModel + DeserializeOwned>(dir: &Path, clear: bool
 #[tokio::main]
 async fn main() {
   env_logger::init();
+  feox_db::init(&feox_db::DbConfig {
+    path: "./data/".to_string(),
+  });
 
   let cli = Cli::parse();
 

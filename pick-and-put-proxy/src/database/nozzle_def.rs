@@ -4,9 +4,7 @@ use ulid::Ulid;
 
 use crate::database::ImageEntry;
 
-#[derive(
-  Debug, Clone, serde::Deserialize, serde::Serialize, Facet,
-)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct NozzleDef {
