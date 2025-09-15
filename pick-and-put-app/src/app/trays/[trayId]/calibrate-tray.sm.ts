@@ -3,6 +3,7 @@ import type { Align, CaptureArgs, ImageEntry, PnpError, Tray } from "@/bindings"
 import { type Api, unwrap } from "@/lib/api";
 import { assignPartial } from "@/lib/partial-assign";
 import { makeActors } from "@/lib/state-machines/make-actors";
+import { ulid } from "ulid";
 
 export function getTraySlotPos(tray: Tray, nr: number): { x: number; y: number } {
   const { slotCountY, slotDeltaX, slotDeltaY, lastUsedX, lastUsedY } = tray;
@@ -132,7 +133,7 @@ export default setup({
     },
 
     tray: {
-      id: self.crypto.randomUUID(),
+      id: ulid(),
       name: "",
 
       slotDeltaX: 0,

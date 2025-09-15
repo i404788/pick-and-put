@@ -21,7 +21,7 @@ export default function Page() {
     const attached = await api.feeder.getAttached.query().then(unwrap);
     const programs = await api.db.programDefs.getAll.query().then(unwrap);
 
-    const values = repeat(60).map(async (nr): Promise<Feeder> => {
+    const values = repeat(66).map(async (nr): Promise<Feeder> => {
       if (!attached[nr]) {
         return { nr, programIds: [], component: null, value: null };
       }
@@ -186,7 +186,7 @@ function ProgramPickTable({
                     .then(unwrap)
                     .then(onUpdate);
                 }}
-                options={repeat(60).map((n) => ({
+                options={repeat(66).map((n) => ({
                   // disabled: occupiedFeeders.includes(n),
                   label: `Feeder ${n}`,
                   value: n,

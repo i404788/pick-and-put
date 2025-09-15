@@ -23,6 +23,7 @@ import { unwrap, useFn } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { uploadFile } from "@/lib/upload-file";
 import { KicadPcbFile } from "@/pnp-lib/pick_and_put_lib";
+import { ulid } from "ulid";
 
 export default function ProgramsPage() {
   const router = useRouter();
@@ -84,7 +85,7 @@ export default function ProgramsPage() {
         const width = kicad.boardWidth;
         const height = kicad.boardHeight;
 
-        const fileId = self.crypto.randomUUID();
+        const fileId = ulid();
         $file(file);
 
         const kicadAllComps = kicad.getComponents();
@@ -107,7 +108,7 @@ export default function ProgramsPage() {
 
           if (!foundComps[footprintId]) {
             const created: CompDef = {
-              id: self.crypto.randomUUID(),
+              id: ulid(),
               name: requested.name,
               description: requested.description,
               kicadFootprint: footprintId,
@@ -150,7 +151,7 @@ export default function ProgramsPage() {
         $mods(mods);
 
         $program({
-          id: self.crypto.randomUUID(),
+          id: ulid(),
           name: file.name,
           kicadFilePath: "unknown!",
           description: "",

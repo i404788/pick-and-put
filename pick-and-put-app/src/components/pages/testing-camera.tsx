@@ -13,7 +13,7 @@ export function TestingCamera({ api }: { api: Api }) {
     { label: "Right", value: "Right" satisfies CameraSide },
   ];
 
-  const [images, $images] = useState<string[]>();
+  const [images, $images] = useState<URL[]>();
   const [loading, $loading] = useState(false);
   const [stream, $stream] = useState(false);
 
@@ -47,7 +47,7 @@ export function TestingCamera({ api }: { api: Api }) {
     try {
       $loading(true);
       const resp = await api.camera.capture.query(side, args).then(unwrap);
-      const url = await getWebP(api, resp).then(URL.createObjectURL);
+      const url = await getWebP(resp);
       $images([url]);
     } finally {
       $loading(false);
@@ -71,7 +71,7 @@ export function TestingCamera({ api }: { api: Api }) {
       const images = await Promise.all(
         Object.values(refs)
           .filter((img) => !!img)
-          .map((img) => getWebP(api, img).then(URL.createObjectURL)),
+          .map((img) => getWebP(img)),
       );
 
       $images(images);

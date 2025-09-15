@@ -29,7 +29,7 @@ import type {
   RunContinuesState,
 } from "@/bindings";
 import { OverlayPcb } from "@/components/overlay-pcb";
-import { getWebP, unwrap, useApiContext } from "@/lib/api";
+import { getRawWebP, getWebP, unwrap, useApiContext } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { quickCrosshair } from "@/lib/quick-crosshair";
 import { ActiveProgramLogs } from "./active-program-logs";
@@ -70,7 +70,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
 
     await api.head.moveToWait.mutate({ align: "Center", x: 300, y: 300 }).then(unwrap);
 
-    const webp = await getWebP(api, image.id);
+    const webp = await getRawWebP(image.id, api);
     const crosshaired = await quickCrosshair(webp);
 
     async function continueRunning() {
@@ -508,7 +508,7 @@ function ActiveProgramStepLine({
     const nzid = step.nozzle_id;
     const image = await api.activeProgram.pcbXYCapture.mutate(x, y, nzid).then(unwrap);
 
-    const webp = await getWebP(api, image);
+    const webp = await getRawWebP(image, api);
     const src = await quickCrosshair(webp);
 
     modal.info({

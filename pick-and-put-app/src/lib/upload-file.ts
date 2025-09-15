@@ -1,10 +1,11 @@
 import { API_URL } from "./api";
+import { ulid } from "ulid";
 
 const BASE_URL = `http://${API_URL}`;
 
 export async function uploadFile(name: string, data: Uint8Array): Promise<string> {
   const ext = name.split(".").pop() ?? "";
-  const id = self.crypto.randomUUID();
+  const id = ulid();
   const path = `${id}.${ext}`;
 
   const resp = await fetch(`${BASE_URL}/upload/${path}`, {

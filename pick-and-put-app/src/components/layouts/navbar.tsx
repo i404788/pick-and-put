@@ -31,6 +31,11 @@ export default function Navbar() {
       type: "item",
     },
     {
+      key: "/feeders",
+      label: <Link href="/feeders">Feeders</Link>,
+      type: "item",
+    },
+    {
       key: "/components",
       label: <Link href="/components">Components</Link>,
       type: "item",

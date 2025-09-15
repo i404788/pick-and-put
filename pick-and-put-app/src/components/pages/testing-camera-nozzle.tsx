@@ -9,7 +9,7 @@ export function TestingCameraNozzle({ api }: { api: Api }) {
   const [nozzleId, $nozzleId] = useState(1);
   const [side, $side] = useState<CameraSide>("Back");
   const [loading, $loading] = useState(false);
-  const [url, $url] = useState<string>();
+  const [url, $url] = useState<URL>();
 
   async function submit() {
     try {
@@ -21,8 +21,7 @@ export function TestingCameraNozzle({ api }: { api: Api }) {
           flash_outer: true,
         })
         .then(unwrap)
-        .then((img) => getWebP(api, img))
-        .then(URL.createObjectURL);
+        .then((img) => getWebP(img));
 
       $url(image);
     } finally {

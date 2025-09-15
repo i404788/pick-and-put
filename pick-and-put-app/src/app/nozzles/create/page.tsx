@@ -7,13 +7,14 @@ import { useContext, useState } from "react";
 import type { NozzleDef } from "@/bindings";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap, useWebP } from "@/lib/api";
+import { ulid } from "ulid";
 
 export default function TestingPage() {
   const api = useContext(ApiContext);
   const router = useRouter();
 
   const [nozzle, $nozzle] = useState<NozzleDef>({
-    id: crypto.randomUUID(),
+    id: ulid(),
     name: "",
     image: null!,
   });

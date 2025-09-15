@@ -2,11 +2,7 @@ use image::Luma;
 use imageproc::point::Point;
 use pick_and_put_lib::computer_vision::find_nozzle;
 
-use crate::{
-  camera::routes::px_to_mm,
-  head::{NOZZLE_COUNT, get_moveman},
-  nozzle::get_nozzleman,
-};
+use crate::head::NOZZLE_COUNT;
 
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct OffsetNozzle {

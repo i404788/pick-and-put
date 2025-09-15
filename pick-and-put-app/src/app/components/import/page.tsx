@@ -24,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { useContext, useEffect, useState } from "react";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap } from "@/lib/api";
+import { ulid } from "ulid";
 
 export default function TestingPage() {
 	const api = useContext(ApiContext);
@@ -117,7 +118,7 @@ export default function TestingPage() {
 		for (const comp of filtered ?? []) {
 			await api.db_component_put
 				.mutate({
-					id: self.crypto.randomUUID(),
+					id: ulid(),
 					name: comp.name,
 					description: comp.description,
 					value: comp.value,

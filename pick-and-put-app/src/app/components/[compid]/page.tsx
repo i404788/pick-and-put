@@ -42,7 +42,7 @@ export default function ComponentPage() {
   const { run: submit, running: submitting } = useFn(async () => {
     if (!value || !component) return;
 
-    await api.db.compDefs.set.mutate(compontent.id, { ...value, id: component.id }).then(unwrap);
+    await api.db.compDefs.set.mutate(component.id, { ...value, id: component.id }).then(unwrap);
   });
 
   if (!component) return <div>Loading...</div>;

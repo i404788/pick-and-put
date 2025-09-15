@@ -36,18 +36,18 @@ export function ParamsSetup({ $, send }: PickupParamsPageProps) {
               options={[
                 {
                   value: "feeder-front",
-                  label: "Feeder 1-30",
-                  children: repeat(30).map((n) => ({
+                  label: "Feeder 1-33",
+                  children: repeat(33).map((n) => ({
                     label: `Feeder ${n}`,
                     value: n,
                   })),
                 },
                 {
                   value: "feeders-back",
-                  label: "Feeder 31-60",
-                  children: repeat(30).map((n) => ({
-                    label: `Feeder ${n + 30}`,
-                    value: n + 30,
+                  label: "Feeder 33-66",
+                  children: repeat(33).map((n) => ({
+                    label: `Feeder ${n + 33}`,
+                    value: n + 33,
                   })),
                 },
               ]}

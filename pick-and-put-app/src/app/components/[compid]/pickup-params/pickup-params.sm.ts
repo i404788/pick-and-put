@@ -8,10 +8,11 @@ import type {
   NozzleAction,
   PickupParams,
 } from "@/bindings";
-import { type Api, getWebP, unwrap } from "@/lib/api";
+import { type Api, getRawWebP, getWebP, unwrap } from "@/lib/api";
 import { fromPxToMm } from "@/lib/from-px-to-mm";
 import { makeActors } from "@/lib/state-machines/make-actors";
 import { type AngledRect, findBoundingRect, ImageWasm } from "@/pnp-lib/pick_and_put_lib";
+import { ulid } from "ulid";
 
 function getOffset(
   initial: { x: number; y: number; z: number },
@@ -117,7 +118,7 @@ export default setup({
       const imageRef = await api.camera.captureNozzle.query(nozzle, "Front", captA).then(unwrap);
       await api.placedown.mutate(nozzle, { to: "Waste" }).then(unwrap);
 
-      const webp = await getWebP(api, imageRef);
+      const webp = await getRawWebP(imageRef, api);
       const bytes = new Uint8Array(await webp.arrayBuffer());
       const wasmImage = ImageWasm.fromWebp(bytes);
 
@@ -178,7 +179,7 @@ export default setup({
     compDefId: input.compDefId,
 
     value: {
-      id: self.crypto.randomUUID(),
+      id: ulid(),
       offsetX: 0,
       offsetY: 0,
       offsetZ: 0,

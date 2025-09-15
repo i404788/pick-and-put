@@ -75,7 +75,7 @@ impl RunLog {
     };
 
     let table = feox_db::Table::<ImageEntry>::new();
-    let entry = table.get_one(ulid::Ulid::from(id)).unwrap();
+    let entry = table.get_one(id).unwrap();
     let mut image = entry.unarchived().unwrap();
 
     let mut dyn_image = image.get_dynamic_image().unwrap();

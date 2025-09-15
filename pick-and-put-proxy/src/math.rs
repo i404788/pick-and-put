@@ -77,6 +77,23 @@ impl From<Quaternion> for nalgebra::UnitQuaternion<f32> {
   }
 }
 
+/// A position describing XYZ (translational), and C (rotational around Z) axes
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
+#[qubit::ts(optional_fields)]
+pub struct TransformXYZC {
+  pub position: Vec3,
+  pub c: f32,
+}
+
+impl From<TransformXYZC> for Transform {
+  fn from(value: TransformXYZC) -> Self {
+    Transform {
+      position: value.position,
+      rotation: nalgebra::UnitQuaternion::from_axis_angle(&Vector3::z_axis(), value.c).into(),
+    }
+  }
+}
+
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[qubit::ts(optional_fields)]
 pub struct Transform {
