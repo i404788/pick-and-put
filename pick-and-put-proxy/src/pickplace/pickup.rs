@@ -32,7 +32,8 @@ pub enum PickUpFrom {
     rotation: Option<f32>,
   },
   Tray {
-    trayId: uuid::Uuid,
+    #[ts(as = "String")]
+    trayId: ulid::Ulid,
     slotNr: u32,
     startX: f32,
     startY: f32,

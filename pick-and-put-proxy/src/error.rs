@@ -49,13 +49,13 @@ pub enum PnpError {
 
   #[error("Missing component {component_id} in program {program_id}")]
   MissingComponent {
-    component_id: uuid::Uuid,
-    program_id: uuid::Uuid,
+    component_id: String,
+    program_id: String,
   },
 
   #[error("Missing nozzle or feeder not reachable (required: {allowed:?} for {value:?})")]
   MissingNozzle {
-    allowed: Option<Vec<uuid::Uuid>>,
+    allowed: Option<Vec<String>>,
     value: Option<String>,
   },
 
@@ -64,8 +64,8 @@ pub enum PnpError {
 
   #[error("Missing any nozzle for component {component_id} in program {program_id}")]
   NoAllowedNozzlesForComponent {
-    component_id: uuid::Uuid,
-    program_id: uuid::Uuid,
+    component_id: String,
+    program_id: String,
   },
 
   #[error("No active run compiled")]
@@ -82,11 +82,20 @@ pub enum PnpError {
 
   #[error("Database error: {0}")]
   FeoxDb(String),
+
+  #[error("Ulid decode error: {0}")]
+  UlidError(String),
 }
 
 impl From<protocol::PnpCommunicationError> for PnpError {
   fn from(err: protocol::PnpCommunicationError) -> Self {
     PnpError::MachineError(err.to_string())
+  }
+}
+
+impl From<ulid::DecodeError> for PnpError {
+  fn from(err: ulid::DecodeError) -> Self {
+    PnpError::UlidError(err.to_string())
   }
 }
 

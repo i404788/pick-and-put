@@ -17,8 +17,9 @@ static ACTIVE_PROGRAM_LOGS: LazyLock<WatchValue<Vec<APLog>>> =
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct APLog {
-  pub id: uuid::Uuid,
-  #[ts(as = "Option<uuid::Uuid>")]
+  #[ts(as = "String")]
+  pub id: ulid::Ulid,
+  #[ts(as = "Option<String>")]
   pub image: Option<ulid::Ulid>,
   pub step: Option<ActiveRunNext>,
   pub message: String,
@@ -27,7 +28,7 @@ pub struct APLog {
 impl APLog {
   pub fn new(message: impl Into<String>) -> Self {
     Self {
-      id: uuid::Uuid::new_v4(),
+      id: ulid::Ulid::new(),
       image: None,
       step: None,
       message: message.into(),

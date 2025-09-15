@@ -18,7 +18,8 @@ pub enum ActiveProgramStep {
   PickUpFeeder {
     nozzle_id: u8,
     feeder_id: u8,
-    comp_def_id: uuid::Uuid,
+    #[ts(as = "String")]
+    comp_def_id: ulid::Ulid,
   },
 
   PlaceDown {
@@ -26,7 +27,8 @@ pub enum ActiveProgramStep {
     pcb_x: f32,
     pcb_y: f32,
     rotation: f32,
-    comp_def_id: uuid::Uuid,
+    #[ts(as = "String")]
+    comp_def_id: ulid::Ulid,
   },
 
   ScanNozzles {

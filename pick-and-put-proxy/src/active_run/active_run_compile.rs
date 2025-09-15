@@ -18,9 +18,11 @@ use crate::{
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
 pub struct ActiveRunCompileArgs {
-  pub program_id: uuid::Uuid,
+  #[ts(as = "String")]
+  pub program_id: ulid::Ulid,
   pub components: Vec<CompileComp>,
-  pub nozzles: BTreeMap<u8, uuid::Uuid>,
+  #[ts(as = "BTreeMap<u8, String>")]
+  pub nozzles: BTreeMap<u8, ulid::Ulid>,
   pub request_amount: usize,
   pub rotate_90: bool,
 }
@@ -29,7 +31,8 @@ pub struct ActiveRunCompileArgs {
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
 pub struct CompileComp {
-  pub comp_def_id: uuid::Uuid,
+  #[ts(as = "String")]
+  pub comp_def_id: ulid::Ulid,
   pub value: Option<String>,
 
   #[serde(flatten)]
@@ -40,8 +43,15 @@ pub struct CompileComp {
 #[serde(tag = "in")]
 #[qubit::ts]
 pub enum CompileCompIn {
-  Feeder { feeder_id: u8 },
-  Tray { x: f32, y: f32, tray_id: uuid::Uuid },
+  Feeder {
+    feeder_id: u8,
+  },
+  Tray {
+    x: f32,
+    y: f32,
+    #[ts(as = "String")]
+    tray_id: ulid::Ulid,
+  },
   Ignore,
 }
 
@@ -64,7 +74,7 @@ impl CompileCompIn {
 }
 
 struct TrayMemory {
-  nr_memory: BTreeMap<uuid::Uuid, u32>,
+  nr_memory: BTreeMap<ulid::Ulid, u32>,
 }
 
 impl TrayMemory {
@@ -74,7 +84,7 @@ impl TrayMemory {
     }
   }
 
-  pub fn next(&mut self, tray_id: uuid::Uuid) -> u32 {
+  pub fn next(&mut self, tray_id: ulid::Ulid) -> u32 {
     let nr = self.nr_memory.entry(tray_id).or_insert(0);
     *nr += 1;
     *nr - 1
@@ -87,12 +97,12 @@ struct NozzleMemory {
 }
 
 impl NozzleMemory {
-  pub fn new(map: BTreeMap<u8, uuid::Uuid>) -> crate::Result<Self> {
+  pub fn new(map: BTreeMap<u8, ulid::Ulid>) -> crate::Result<Self> {
     let mut definitions: BTreeMap<u8, NozzleDef> = BTreeMap::new();
     let table = Table::<NozzleDef>::new();
 
     for (id, nozzle_id) in map {
-      let nozzle = table.get_one(Ulid::from(nozzle_id))?;
+      let nozzle = table.get_one(nozzle_id)?;
       definitions.insert(id, nozzle.unarchived()?);
     }
 
@@ -226,7 +236,7 @@ pub fn gen_steps(
     .components
     .iter()
     .map(|v| ((v.comp_def_id, v.value.clone()), v.found_in.clone()))
-    .collect::<BTreeMap<(uuid::Uuid, Option<String>), CompileCompIn>>();
+    .collect::<BTreeMap<(ulid::Ulid, Option<String>), CompileCompIn>>();
 
   // All information needed to generate steps
   type PnpCommitment = (CompileCompIn, u8, ProgramDefComp);

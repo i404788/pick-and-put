@@ -104,8 +104,8 @@ pub fn find_by_footprint_ids(
   Ok(out)
 }
 #[qubit::handler(query, name = "findReferencedPrograms")]
-pub fn find_referenced_programs(_ctx: (), id: uuid::Uuid) -> crate::Result<Vec<uuid::Uuid>> {
-  let id = Ulid::from(id);
+pub fn find_referenced_programs(_ctx: (), id: String) -> crate::Result<Vec<String>> {
+  let id = Ulid::from_string(&id)?;
   let table = Table::<super::ProgramDef>::new();
   let programs: Vec<_> = Result::from_iter(table.iter().map(|v| v.unarchived()))?;
 

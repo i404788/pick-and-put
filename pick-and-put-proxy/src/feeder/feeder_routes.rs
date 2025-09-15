@@ -19,8 +19,15 @@ async fn action(_ctx: RouteCtx, id: u8, do_action: FeederAction) -> crate::Resul
 /// Returns all the components that are expected to be in feeders.
 /// The key is the feeder ID, and the value is the component.
 #[qubit::handler(query, name = "getAttached")]
-async fn get_attached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, (uuid::Uuid, Option<String>)>> {
-  Ok(super::FeedersAttached::get().feeders.clone())
+async fn get_attached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, (String, Option<String>)>> {
+  Ok(
+    super::FeedersAttached::get()
+      .feeders
+      .clone()
+      .into_iter()
+      .map(|(k, v)| (k, (v.0.to_string(), v.1)))
+      .collect(),
+  )
 }
 
 /// Marks the following feeder to have component with the given ID in it.
@@ -28,11 +35,11 @@ async fn get_attached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, (uuid::Uuid,
 async fn set_attached(
   _ctx: RouteCtx,
   id: u8,
-  comp_def_id: uuid::Uuid,
+  comp_def_id: String,
   value: Option<String>,
 ) -> crate::Result<()> {
   let mut feeders = super::FeedersAttached::get();
-  feeders.insert(id, comp_def_id, value);
+  feeders.insert(id, ulid::Ulid::from_string(&comp_def_id).unwrap(), value);
   feeders.save();
 
   Ok(())

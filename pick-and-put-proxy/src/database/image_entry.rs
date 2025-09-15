@@ -2,7 +2,6 @@ use facet::Facet;
 use feox_db::{DatabaseModel, Table};
 use image::{DynamicImage, GrayImage};
 use ulid::Ulid;
-use uuid::Uuid;
 
 use crate::PnpError;
 
@@ -102,12 +101,12 @@ impl<T: Into<DynamicImage>> From<T> for ImageEntry {
 }
 
 #[qubit::handler(query, name = "getWebP")]
-pub fn get_webp(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<Vec<u8>> {
+pub fn get_webp(_ctx: crate::RouteCtx, uuid: String) -> crate::Result<Vec<u8>> {
   let mut bytes: Vec<u8> = Vec::new();
   let mut cursor = std::io::Cursor::new(&mut bytes);
 
   let table = Table::<ImageEntry>::new();
-  let entry = table.get_one(ulid::Ulid::from(uuid))?;
+  let entry = table.get_one(ulid::Ulid::from_string(&uuid)?)?;
   let image = entry.unarchived()?;
 
   // let size = image.width / 2;
@@ -122,37 +121,37 @@ pub fn get_webp(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<Vec<u8>> {
 }
 
 #[qubit::handler(query, name = "getUrl")]
-pub fn get_url(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<String> {
+pub fn get_url(_ctx: crate::RouteCtx, uuid: String) -> crate::Result<String> {
   let table = Table::<ImageEntry>::new();
-  let entry = table.get_one(ulid::Ulid::from(uuid))?;
+  let entry = table.get_one(ulid::Ulid::from_string(&uuid)?)?;
   let image = entry.unarchived()?;
 
   Ok(image.path().replace("uploads/", "/files/"))
 }
 
 #[qubit::handler(query)]
-fn get(_ctx: crate::RouteCtx, uuid: uuid::Uuid) -> crate::Result<ImageEntry> {
+fn get(_ctx: crate::RouteCtx, uuid: String) -> crate::Result<ImageEntry> {
   let table = Table::<ImageEntry>::new();
-  let entry = table.get_one(ulid::Ulid::from(uuid))?;
+  let entry = table.get_one(ulid::Ulid::from_string(&uuid)?)?;
   Ok(entry.unarchived()?)
 }
 
 #[qubit::handler(query)]
-async fn ids(_ctx: crate::RouteCtx) -> crate::Result<Vec<uuid::Uuid>> {
+async fn ids(_ctx: crate::RouteCtx) -> crate::Result<Vec<String>> {
   let table = Table::<ImageEntry>::new();
 
   Ok(Result::from_iter(
     table
       .iter_keys()
-      .map(|v| Ulid::try_from(v).map(|v| Uuid::from(v))),
+      .map(|v| Ulid::try_from(v).map(|v| v.to_string())),
   )?)
 }
 
 #[qubit::handler(mutation)]
-async fn remove(_ctx: crate::RouteCtx, uuid: uuid::Uuid) -> crate::Result<()> {
+async fn remove(_ctx: crate::RouteCtx, uuid: String) -> crate::Result<()> {
   let table = Table::<ImageEntry>::new();
 
-  Ok(table.delete_one(Ulid::from(uuid))?)
+  Ok(table.delete_one(Ulid::from_string(&uuid)?)?)
 }
 
 pub fn clean_temp_images() -> Result<(), PnpError> {

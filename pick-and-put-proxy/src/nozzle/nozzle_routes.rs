@@ -65,9 +65,9 @@ async fn get_attached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> 
 
 /// Marks the following feeder to have component with the given ID in it.
 #[qubit::handler(mutation, name = "setAttached")]
-async fn set_attached(_ctx: RouteCtx, id: u8, nozzle_def_id: uuid::Uuid) -> crate::Result<()> {
+async fn set_attached(_ctx: RouteCtx, id: u8, nozzle_def_id: String) -> crate::Result<()> {
   let mut nozzles = super::NozzlesAttached::get();
-  nozzles.insert(id, nozzle_def_id);
+  nozzles.insert(id, ulid::Ulid::from_string(&nozzle_def_id).unwrap());
   nozzles.save();
 
   Ok(())

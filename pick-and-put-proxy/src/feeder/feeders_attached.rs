@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 #[qubit::ts]
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct FeedersAttached {
-  pub feeders: BTreeMap<u8, (uuid::Uuid, Option<String>)>,
+  #[ts(as = "BTreeMap<u8, (String, Option<String>)>")]
+  pub feeders: BTreeMap<u8, (ulid::Ulid, Option<String>)>,
 }
 
 impl FeedersAttached {
@@ -23,7 +24,7 @@ impl FeedersAttached {
     }
   }
 
-  pub fn insert(&mut self, id: u8, comp_def_id: uuid::Uuid, value: Option<String>) {
+  pub fn insert(&mut self, id: u8, comp_def_id: ulid::Ulid, value: Option<String>) {
     self.feeders.insert(id, (comp_def_id, value));
   }
 
