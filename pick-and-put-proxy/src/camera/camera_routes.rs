@@ -78,6 +78,7 @@ async fn capture_all_nozzles(
 make_router!(
   //
   capture,
+  capture_xy,
   capture_nozzle,
   capture_all_nozzles,
 );
