@@ -29,10 +29,9 @@ async fn capture_xy(
   } = moveman.status().await?
   {
     let (align, camera) = closest_head_camera(current_x, current_y, position.x, position.y);
-    let new_pos = get_aligned_xy(position.x, position.y, &align)?;
     move_wait(HeadMoveTo {
-      x: new_pos.0,
-      y: new_pos.1,
+      x: position.x,
+      y: position.y,
       align,
       speed: None,
       acceleration: None,

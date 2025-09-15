@@ -13,8 +13,8 @@ pub fn nozzle_offset_xy(x: f32, y: f32, nozzle_id: u8) -> crate::Result<(f32, f3
 }
 
 pub fn closest_head_camera(head_x: f32, head_y: f32, x: f32, y: f32) -> (Align, CameraSide) {
-  if (head_x + CAMERA_LEFT_OFFSET.0 - x).powf(2.) + (head_y + CAMERA_LEFT_OFFSET.1 - y).powf(2.)
-    < (head_x + CAMERA_RIGHT_OFFSET.0 - x).powf(2.) + (head_y + CAMERA_RIGHT_OFFSET.1 - y).powf(2.)
+  if (head_x - CAMERA_LEFT_OFFSET.0 - x).powf(2.) + (head_y - CAMERA_LEFT_OFFSET.1 - y).powf(2.)
+    < (head_x - CAMERA_RIGHT_OFFSET.0 - x).powf(2.) + (head_y - CAMERA_RIGHT_OFFSET.1 - y).powf(2.)
   {
     (Align::CamLeft, CameraSide::Left)
   } else {

@@ -77,7 +77,7 @@ fn preload_db() {
     for feeder_id in 1..=17 {
       let feeder = Feeder::new(
         feeder_id,
-        Vec3::new(-66.525 + 21. * feeder_id as f32, 6.573, 0.),
+        Vec3::new(-70. + 21. * (feeder_id - 1) as f32, 13.6, 0.),
         0.,
       );
       feeder_table.set_one(feeder.id, &feeder).unwrap();
@@ -86,7 +86,7 @@ fn preload_db() {
     for feeder_id in 18..=33 {
       let feeder = Feeder::new(
         feeder_id,
-        Vec3::new(-374.119 + 21. * feeder_id as f32, 6.573, 0.),
+        Vec3::new(370.64 + 21. * (feeder_id - 18) as f32, 12.6, 0.),
         0.,
       );
       feeder_table.set_one(feeder.id, &feeder).unwrap();
@@ -95,16 +95,16 @@ fn preload_db() {
     for feeder_id in 34..=50 {
       let feeder = Feeder::new(
         feeder_id,
-        Vec3::new(-71.4 + 21. * feeder_id as f32, 515.537, 0.),
+        Vec3::new(-67.64 + 21. * (feeder_id - 34) as f32, 510., 0.),
         std::f32::consts::PI,
       );
       feeder_table.set_one(feeder.id, &feeder).unwrap();
     }
 
-    for feeder_id in 50..=66 {
+    for feeder_id in 51..=66 {
       let feeder = Feeder::new(
         feeder_id,
-        Vec3::new(369.535 + 21. * feeder_id as f32, 515.537, 0.),
+        Vec3::new(373.26 + 21. * (feeder_id - 51) as f32, 509.24, 0.),
         std::f32::consts::PI,
       );
       feeder_table.set_one(feeder.id, &feeder).unwrap();

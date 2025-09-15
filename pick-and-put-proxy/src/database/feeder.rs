@@ -12,8 +12,8 @@ use crate::math::{Transform, Vec3};
 pub struct Feeder {
   #[ts(as = "String")]
   pub id: ulid::Ulid,
-
   pub name: String,
+
   pub origin: Transform,
 
   #[ts(as = "Option<String>")]
@@ -22,10 +22,11 @@ pub struct Feeder {
 
 impl Feeder {
   // TODO: add constraint_z & verify that z is the only rotation affected
-  pub fn new(name: usize, pos: Vec3, z_rad: f32) -> Self {
+  pub fn new(name: u64, pos: Vec3, z_rad: f32) -> Self {
     Feeder {
-      id: Ulid::new(),
+      id: ulid::Ulid::new(),
       name: name.to_string(),
+
       origin: Transform {
         position: pos,
         rotation: nalgebra::UnitQuaternion::from_axis_angle(&Vector3::z_axis(), z_rad).into(),
