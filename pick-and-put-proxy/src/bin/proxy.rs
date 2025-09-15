@@ -106,6 +106,7 @@ async fn run_proxy(init_head: bool, no_init: bool) {
 macro_rules! dump_to {
   ($t: tt, $dir: expr) => {
     let records = $t::db_get_all().unwrap();
+    let records: Vec<_> = records.into_iter().map(|v| (v.id, v)).collect();
     let file = std::fs::File::create($dir.join($t::PARTITION)).expect("Could not create file!");
     serde_json::to_writer(file, &records).unwrap();
   };
