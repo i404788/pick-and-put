@@ -8,7 +8,8 @@ import { repeat } from "@/lib/nozzles";
 import { useApi } from "@/lib/use-api";
 
 interface Feeder {
-  nr: number;
+  id: number;
+  name: string;
   component: CompDef | null;
   programIds: string[];
   value: string | null;
@@ -18,22 +19,22 @@ export default function Page() {
   const api = useApiContext();
 
   const { data: attached, reload: reloadAttached } = useApi(async (): Promise<Feeder[]> => {
-    const attached = await api.feeder.getAttached.query().then(unwrap);
     const programs = await api.db.programDefs.getAll.query().then(unwrap);
+    const feeders = await api.db.feeders.getAll.query().then(unwrap);
 
-    const values = repeat(66).map(async (nr): Promise<Feeder> => {
-      if (!attached[nr]) {
-        return { nr, programIds: [], component: null, value: null };
+    const values = feeders.map(async (feeder: Feeder) => {
+      if (!feeder.attached) {
+        return { id: feeder.id, programIds: [], component: null, value: null};
       }
-
-      const [defId, value] = attached[nr];
-
+      
+      const [fpId, value] = feeder.attached;
       return {
-        nr,
-        component: await api.db.compDefs.get.query(defId).then(unwrap),
-        programIds: await api.db.compDefs.findReferencedPrograms.query(defId).then(unwrap),
+        id: feeder.id,
+        name: feeder.name,
+        component: await api.db.compDefs.get.query(fpId).then(unwrap),
+        programIds: await api.db.compDefs.findReferencedPrograms.query(fpId).then(unwrap),
         value,
-      };
+      }
     });
 
     return Promise.all(values);
@@ -55,9 +56,8 @@ export default function Page() {
         scroll={{ y: "85svh" }}
         columns={[
           {
-            title: "Nr",
-            dataIndex: "nr",
-            render: (nr: number) => nr.toString().padStart(2, "0"),
+            title: "Name",
+            dataIndex: "name",
             width: 50,
             align: "right",
           },
@@ -172,7 +172,7 @@ function ProgramPickTable({
               (a) => a.component?.id === comp.id && a.value === comp.value,
             );
             if (attachedTo) {
-              return <Tag color="green">Feeder {attachedTo.nr}</Tag>;
+              return <Tag color="green">Feeder {attachedTo.name}</Tag>;
             }
 
             return (
@@ -181,16 +181,13 @@ function ProgramPickTable({
                 showSearch
                 style={{ width: "100%" }}
                 onChange={(value) => {
-                  api.feeder.setAttached
-                    .mutate(+value, comp.id, comp.value ?? null)
-                    .then(unwrap)
-                    .then(onUpdate);
+                  api.db.feeders.attachComponent.mutate(value, comp.id, comp.value).then(unwrap).then(onUpdate);
                 }}
-                options={repeat(66).map((n) => ({
-                  // disabled: occupiedFeeders.includes(n),
-                  label: `Feeder ${n}`,
-                  value: n,
-                }))}
+                options={
+                  attached.map((v) => ({
+                    label: v.name,
+                    value: v.id
+                  })}
               />
             );
           },

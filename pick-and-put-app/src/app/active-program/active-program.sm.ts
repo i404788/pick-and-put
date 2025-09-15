@@ -43,7 +43,7 @@ export default setup({
         return api.db.programDefs.get.query(programDefId).then(unwrap);
       },
       async loadFeedersAttached(api: Api) {
-        return api.feeder.getAttached.query().then(unwrap);
+        return api.db.feeders.getAll.query().then(unwrap);
       },
       async loadNozzlesAttached(api: Api) {
         return api.nozzle.getAttached.query().then(unwrap);
@@ -268,24 +268,20 @@ export default setup({
                 target: "overview",
                 actions: assign({
                   compileArgs: ({ context, event }) => {
-                    for (const [feederId, compDef] of Object.entries(event.output)) {
-                      assert(compDef);
-                      const [compId, value] = compDef;
+                    for (const feeder of Object.entries(event.output)) {
+                      if (!feeder.attached) continue;
+                      const [fpId, value] = feeder.attached;
 
-                      if (
-                        context.definition?.components.find(
-                          (c) => c.id === compId && (!c.value || c.value === value),
-                        )
-                      ) {
-                        context.compileArgs?.components.push({
+                      if (context.definition?.components.find((c) => c.id === fpId && (!c.value || c.value === value))) {
+                        context.compileArgs!.components.push({
                           in: "Feeder",
-                          feeder_id: +feederId,
+                          feeder_id: feeder.id,
                           compDefId: compId,
                           value,
                         });
                       }
                     }
-
+                    
                     return context.compileArgs;
                   },
                 }),

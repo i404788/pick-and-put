@@ -6,15 +6,17 @@ import type { PickupParamsPageProps } from "./page";
 
 export function ParamsSetup({ $, send }: PickupParamsPageProps) {
   const { api } = $.context;
-  const { data } = useApi(() => api.feeder.getAttached.query());
+  const { data } = useApi(() => api.db.feeders.getAll.query());
   useEffect(() => {
+    // Find first feeder which contains the correct fpId
     if (!data) return;
-    for (const [feederId, value] of Object.entries(data)) {
-      if (!value) continue;
-      if (value[0] !== $.context.compDefId) continue;
-      send({ type: "set.setup", feederId: +feederId });
+    for (const feeder of data) {
+      if (!feeder.attached) continue;
+      if (feeder.attached[0] !== $.context.compDefId) continue;
+      return send({ type: "set.setup", feederId: feeder.id });
     }
   }, [data]);
+  const { data: feederMap } = useApi(() => api.db.feeders.getFeeders.query());
 
   return (
     <div className="grid gap-4">
@@ -32,25 +34,16 @@ export function ParamsSetup({ $, send }: PickupParamsPageProps) {
             <Cascader
               showSearch
               placeholder="Please select feeder"
-              onChange={(value) => send({ type: "set.setup", feederId: value[value.length - 1] })}
-              options={[
-                {
-                  value: "feeder-front",
-                  label: "Feeder 1-33",
-                  children: repeat(33).map((n) => ({
-                    label: `Feeder ${n}`,
-                    value: n,
-                  })),
-                },
-                {
-                  value: "feeders-back",
-                  label: "Feeder 33-66",
-                  children: repeat(33).map((n) => ({
-                    label: `Feeder ${n + 33}`,
-                    value: n + 33,
-                  })),
-                },
-              ]}
+              onChange={([namespace, id]) => send({ type: "set.setup", feederId: id })}
+              options={Object.entries(feederMap ?? []).map([namespace, feeders] => ({
+                value: namespace,
+                label: namespace,
+                children: Object.entries(feeders).map([name, id] => ({
+                  label: name,
+                  value: id
+                }))
+              }))
+              }
             />
           </Form.Item>
           Found in: {$.context.feederId}

@@ -7,6 +7,7 @@ use ulid::Ulid;
 
 use crate::{
   RouteCtx,
+  feeder::FeederAction,
   math::{TransformXYZC, Vec3},
 };
 
@@ -15,7 +16,7 @@ use crate::{
 #[repr(C)]
 pub enum Behaviour {
   Tray(#[ts(as = "String")] ulid::Ulid),
-  Feeder,
+  FeederMan(u8),
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
@@ -28,21 +29,26 @@ pub struct Feeder {
   pub namespace: String,
 
   pub origin: TransformXYZC,
-
   pub behaviour: Behaviour,
+
+  /// FootprintId/Value
+  #[ts(as = "Option<(String, String)>")]
+  pub attached: Option<(ulid::Ulid, String)>,
 }
 
 impl Feeder {
-  pub fn new(name: u64, namespace: String, pos: Vec3, z_rad: f32) -> Self {
+  /// Construct new feeder using the built-in feederman behaviour
+  pub fn new_feederman(name: u8, namespace: String, pos: Vec3, z_rad: f32) -> Self {
     Feeder {
       id: ulid::Ulid::new(),
-      name: name.to_string(),
+      name: format!("Feeder {name}"),
       namespace,
       origin: TransformXYZC {
         position: pos,
         c: z_rad,
       },
-      behaviour: Behaviour::Feeder,
+      behaviour: Behaviour::FeederMan(name),
+      attached: None,
     }
   }
 }
@@ -55,18 +61,61 @@ impl DatabaseModel for Feeder {
 
 /// Get all feeders by namespace.name
 #[qubit::handler(query, name = "getFeeders")]
-async fn get_feeders(_ctx: RouteCtx) -> crate::Result<BTreeMap<String, BTreeMap<String, Feeder>>> {
+async fn get_feeders(_ctx: RouteCtx) -> crate::Result<BTreeMap<String, BTreeMap<String, String>>> {
   let table = Table::<Feeder>::new();
 
-  let mut namespaces = BTreeMap::<String, BTreeMap<String, Feeder>>::new();
+  let mut namespaces = BTreeMap::<String, BTreeMap<String, String>>::new();
 
   for entry in table.iter() {
     let feeder = entry.unarchived()?;
     let namespace = namespaces.entry(feeder.namespace.clone()).or_default();
-    namespace.entry(feeder.name.clone()).or_insert(feeder);
+    namespace
+      .entry(feeder.name.clone())
+      .or_insert(feeder.id.to_string());
   }
 
   Ok(namespaces)
 }
 
-crate::make_feox_db_routes!(Feeder, Ulid);
+#[qubit::handler(mutation, name = "attachComponent")]
+async fn attach_component(
+  _ctx: RouteCtx,
+  feeder_id: String,
+  fp_id: String,
+  value: Option<String>,
+) -> crate::Result<()> {
+  let table = Table::<Feeder>::new();
+  let feeder_id = Ulid::from_string(&feeder_id)?;
+  let fp_id = Ulid::from_string(&fp_id)?;
+  let feeder = table.get_one(feeder_id)?;
+  let mut feeder = feeder.unarchived()?;
+
+  feeder.attached = Some((fp_id, value.unwrap_or(String::new())));
+  table.set_one(feeder_id, &feeder)?;
+
+  Ok(())
+}
+
+#[qubit::handler(mutation, name = "actuate")]
+async fn actuate(_ctx: RouteCtx, feeder_id: String, action: FeederAction) -> crate::Result<()> {
+  let table = Table::<Feeder>::new();
+  let feeder_id = Ulid::from_string(&feeder_id)?;
+  let feeder = table.get_one(feeder_id)?;
+  let feeder = feeder.unarchived()?;
+
+  match feeder.behaviour {
+    Behaviour::Tray(_) => {}
+    Behaviour::FeederMan(id) => {
+      let mut feederman = crate::feeder::get_feederman().await.lock().await;
+
+      match action {
+        FeederAction::Open => feederman.open_one(id as usize).await?,
+        FeederAction::Close => feederman.close_one(id as usize).await?,
+      };
+    }
+  };
+
+  Ok(())
+}
+
+crate::make_feox_db_routes!(Feeder, Ulid, get_feeders, attach_component, actuate);

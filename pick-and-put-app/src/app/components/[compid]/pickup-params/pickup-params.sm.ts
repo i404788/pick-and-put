@@ -89,13 +89,13 @@ export default setup({
     },
 
     async feederAction(api: Api, feederId: number, action: FeederAction) {
-      await api.feeder.action.mutate(feederId, action).then(unwrap);
+      await api.db.feeders.actuate.mutate(feederId, action).then(unwrap);
       await new Promise((r) => setTimeout(r, 333));
     },
 
     async refreshFeeder(api: Api, feederId: number, nozzleId: number) {
       await api.nozzle.moveTo.mutate({ position: 2000, id: nozzleId }).then(unwrap);
-      await api.feeder.action.mutate(feederId, "Close").then(unwrap);
+      await api.db.feeders.actuate.mutate(feederId, "Close").then(unwrap);
       await new Promise((r) => setTimeout(r, 333));
     },
 
@@ -155,7 +155,7 @@ export default setup({
 
     async reset(api: Api, feederId?: number) {
       await api.nozzle.reset.mutate().then(unwrap);
-      if (feederId) await api.feeder.action.mutate(feederId, "Close").then(unwrap);
+      if (feederId) await api.db.feeders.actuate.mutate(feederId, "Close").then(unwrap);
     },
 
     async save(api: Api, overwrite: Partial<CompDef> & { id: string }) {

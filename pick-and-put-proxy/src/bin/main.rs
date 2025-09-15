@@ -7,18 +7,13 @@ use axum::routing::{get, post};
 use feox_db::{DatabaseModel, Table};
 use log::*;
 use pick_and_put_proxy::{
-  axum_file_handler,
-  database::Feeder,
-  get_router,
-  math::{Quaternion, Transform, Vec3},
-  stream_mjpeg,
+  axum_file_handler, database::Feeder, get_router, math::Vec3, stream_mjpeg,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
 use clap::{Parser, Subcommand};
-use log::*;
 use ulid::Ulid;
 
 #[derive(Parser)]
@@ -75,7 +70,7 @@ fn preload_db() {
   let feeder_table = Table::<Feeder>::new();
   if feeder_table.is_empty().unwrap() {
     for feeder_id in 1..=17 {
-      let feeder = Feeder::new(
+      let feeder = Feeder::new_feederman(
         feeder_id,
         "Front".to_string(),
         Vec3::new(-70. + 21. * (feeder_id - 1) as f32, 13.6, 0.),
@@ -85,7 +80,7 @@ fn preload_db() {
     }
 
     for feeder_id in 18..=33 {
-      let feeder = Feeder::new(
+      let feeder = Feeder::new_feederman(
         feeder_id,
         "Front".to_string(),
         Vec3::new(370.64 + 21. * (feeder_id - 18) as f32, 12.6, 0.),
@@ -95,7 +90,7 @@ fn preload_db() {
     }
 
     for feeder_id in 34..=50 {
-      let feeder = Feeder::new(
+      let feeder = Feeder::new_feederman(
         feeder_id,
         "Back".to_string(),
         Vec3::new(-67.64 + 21. * (feeder_id - 34) as f32, 510., 0.),
@@ -105,7 +100,7 @@ fn preload_db() {
     }
 
     for feeder_id in 51..=66 {
-      let feeder = Feeder::new(
+      let feeder = Feeder::new_feederman(
         feeder_id,
         "Back".to_string(),
         Vec3::new(373.26 + 21. * (feeder_id - 51) as f32, 509.24, 0.),
