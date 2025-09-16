@@ -1,32 +1,63 @@
-use std::{convert::Infallible, env::args, fs};
+use std::{fs, path::Path};
 
-use axum::{
-  body::Body,
-  response::{IntoResponse, Sse, sse::KeepAlive},
-  routing::{get, post},
-};
-use futures::{StreamExt, stream};
-use image::codecs::jpeg::JpegEncoder;
+use axum::routing::{get, post};
 use log::*;
-use pick_and_put_proxy::{
-  CameraSide, RouteCtx, axum_file_handler, get_router, stream_mjpeg,
-  udp::{SimpleUdp, UDP_SOCKETS},
-};
+use pick_and_put_proxy::{axum_file_handler, get_router, stream_mjpeg};
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
-#[tokio::main]
-async fn main() {
-  env_logger::init();
+use clap::{Parser, Subcommand};
+use log::*;
 
-  if !args().any(|a| a.contains("--no-init")) {
+#[derive(Parser)]
+#[command(version, about, long_about = None)]
+struct Cli {
+  /// Optional name to operate on
+  // name: Option<String>,
+
+  /// Sets a custom config file
+  // #[arg(short, long, value_name = "FILE")]
+  // config: Option<PathBuf>,
+
+  /// Turn debugging information on
+  #[arg(short, long, action = clap::ArgAction::Count)]
+  debug: u8,
+
+  #[command(subcommand)]
+  command: Option<Commands>,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+  /// Run proxy server
+  Run {
+    /// Skip init
+    #[arg(short, long)]
+    no_init: bool,
+
+    /// If initializing, force init head
+    #[arg(short, long)]
+    init_head: bool,
+  },
+
+  /// does testing things
+  DumpDatabase {
+    /// lists values
+    #[arg(short, long)]
+    list: bool,
+  },
+}
+
+async fn run_proxy(init_head: bool, no_init: bool) {
+  if !no_init {
     info!("Initializing nozzles");
     let nozzleman = pick_and_put_proxy::nozzle::get_nozzleman().await;
     nozzleman.reset().await.unwrap();
 
     info!("Initializing head");
-    let force = args().any(|a| a.contains("--init"));
-    pick_and_put_proxy::head_initialize(force).await.unwrap();
+    pick_and_put_proxy::head_initialize(init_head)
+      .await
+      .unwrap();
   }
 
   info!("Cleaning images");
@@ -70,4 +101,44 @@ async fn main() {
 
   // Shutdown Qubit
   qubit_handle.stop().unwrap();
+}
+
+macro_rules! dump_to {
+  ($t: tt, $dir: expr) => {
+    let records = $t::db_get_all().unwrap();
+    let records: Vec<_> = records.into_iter().map(|v| (v.id, v)).collect();
+    let file = std::fs::File::create($dir.join($t::PARTITION)).expect("Could not create file!");
+    serde_json::to_writer(file, &records).unwrap();
+  };
+}
+
+#[tokio::main]
+async fn main() {
+  env_logger::init();
+
+  let cli = Cli::parse();
+
+  match &cli.command {
+    Some(Commands::Run { init_head, no_init }) => {
+      run_proxy(*init_head, *no_init).await;
+    }
+    Some(Commands::DumpDatabase { list }) => {
+      use pick_and_put_proxy::database::*;
+      let path = Path::new("./dump/").to_path_buf();
+      if !path.exists() {
+        fs::create_dir(&path).unwrap();
+      }
+
+      dump_to!(Tray, path);
+      dump_to!(NozzleDef, path);
+      dump_to!(ProgramDef, path);
+      dump_to!(ImageEntry, path);
+      dump_to!(CompDef, path);
+
+      println!("Database dumped to {path:?}");
+    }
+    None => {
+      run_proxy(false, false).await;
+    }
+  }
 }

@@ -4868,6 +4868,7 @@ dependencies = [
  "axum",
  "chrono",
  "ciborium",
+ "clap",
  "env_logger",
  "fjall",
  "futures",
