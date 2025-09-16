@@ -113,7 +113,6 @@ impl NozzleMemory {
 
         let (x, y) = Position::Feeder(*feeder_id).into_xy().unwrap();
         if !is_head_xy_ok(x, y, &Align::Nozzle(*index)).unwrap() {
-          dbg!("skip", index, feeder_id);
           continue;
         }
       }
@@ -266,10 +265,8 @@ pub fn gen_steps(
       if nozzle_mem.next_dry(nozzles_allowed, feeder).is_none() {
         flush_commitments(std::mem::take(&mut commitments), &mut steps);
         nozzle_mem.clear();
-        dbg!("flush");
       }
 
-      dbg!("next", &placement, &feeder, &nozzles_allowed);
       let nozzle_id = nozzle_mem.next(nozzles_allowed, feeder, (*placement).clone())?;
       commitments.push((feeder.clone(), nozzle_id, (*placement).clone()));
     }

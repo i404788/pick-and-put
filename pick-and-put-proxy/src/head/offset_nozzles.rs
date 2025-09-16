@@ -92,7 +92,6 @@ pub async fn scan_offset_nozzles() -> crate::Result<()> {
       continue;
     };
 
-    dbg!(center_point);
     let offset_x = expected_offset_x - center_point.x;
     let offset_y = expected_offset_y + center_point.y;
 
@@ -115,7 +114,6 @@ pub async fn scan_offset_nozzles() -> crate::Result<()> {
         "Second scan failed {nozzle_id}. Skipping"
       )))?;
 
-    dbg!(second_scan);
     if second_scan.x > 0.1 || second_scan.y.abs() > 0.1 {
       log::warn!(
         "Second scan out of bounds {nozzle_id} x: {}, y: {}. Skipping",
