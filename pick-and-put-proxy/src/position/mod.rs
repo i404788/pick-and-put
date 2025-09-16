@@ -1,7 +1,7 @@
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum Position {
-  Feeder(#[ts(as = "String")] ulid::Ulid),
+  // Feeder(#[ts(as = "String")] ulid::Ulid),
   OnPcb {
     x: f32,
     y: f32,
@@ -15,13 +15,13 @@ pub enum Position {
 }
 
 impl Position {
-  const FEEDER_1_17: (f32, f32) = (-66.52499, 6.5730003);
-  const FEEDER_18_33: (f32, f32) = (374.119, 6.5730003);
+  // const FEEDER_1_17: (f32, f32) = (-66.52499, 6.5730003);
+  // const FEEDER_18_33: (f32, f32) = (374.119, 6.5730003);
 
-  const FEEDER_34_50: (f32, f32) = (-71.4, 515.537);
-  const FEEDER_51_66: (f32, f32) = (369.535, 515.537);
+  // const FEEDER_34_50: (f32, f32) = (-71.4, 515.537);
+  // const FEEDER_51_66: (f32, f32) = (369.535, 515.537);
 
-  const FEEDER_OFFSET: f32 = 21.0;
+  // const FEEDER_OFFSET: f32 = 21.0;
 
   const CAM_FRONT: (f32, f32) = (319.0, 7.3);
   const CAM_BACK: (f32, f32) = (320.45, 514.8);
@@ -30,52 +30,33 @@ impl Position {
 
   const BOARD_BOTTOM_RIGHT: (f32, f32) = (532.6, 92.0);
 
-  pub fn rotation(&self) -> f32 {
-    match self {
-      Position::Feeder(feeder_id) => match feeder_id {
-        1..=33 => 0.,
-        34..=66 => 180.,
-        _ => {
-          unimplemented!("Currently hardcoded feeders, need to add modular feeder system")
-        }
-      },
-
-      Position::OnPcb { .. } => 0.,
-      Position::CameraBack => 0.,
-      Position::CameraFront => 0.,
-      Position::Wastebasket => 0.,
-      Position::Pcb => 0.,
-    }
-  }
-
   pub fn get_xy(&self) -> crate::Result<(f32, f32)> {
     let result = match self {
-      Position::Feeder(feeder_id) => {
-        let (start_x, y) = match feeder_id {
-          1..=17 => Position::FEEDER_1_17,
-          18..=33 => Position::FEEDER_18_33,
-          34..=50 => Position::FEEDER_34_50,
-          51..=66 => Position::FEEDER_51_66,
+      // Position::Feeder(feeder_id) => {
+      //   let (start_x, y) = match feeder_id {
+      //     1..=17 => Position::FEEDER_1_17,
+      //     18..=33 => Position::FEEDER_18_33,
+      //     34..=50 => Position::FEEDER_34_50,
+      //     51..=66 => Position::FEEDER_51_66,
 
-          _ => {
-            return Err(crate::PnpError::BadRequest(
-              "Feeder ID must be 1-66".to_string(),
-            ));
-          }
-        };
+      //     _ => {
+      //       return Err(crate::PnpError::BadRequest(
+      //         "Feeder ID must be 1-66".to_string(),
+      //       ));
+      //     }
+      //   };
 
-        let offset_times = match feeder_id {
-          1..=17 => feeder_id - 1,
-          18..=33 => feeder_id - 18,
-          34..=50 => feeder_id - 34,
-          51..=66 => feeder_id - 51,
-          _ => unreachable!(),
-        };
+      //   let offset_times = match feeder_id {
+      //     1..=17 => feeder_id - 1,
+      //     18..=33 => feeder_id - 18,
+      //     34..=50 => feeder_id - 34,
+      //     51..=66 => feeder_id - 51,
+      //     _ => unreachable!(),
+      //   };
 
-        let offset_x = Position::FEEDER_OFFSET * offset_times as f32;
-        (start_x + offset_x, y)
-      }
-
+      //   let offset_x = Position::FEEDER_OFFSET * offset_times as f32;
+      //   (start_x + offset_x, y)
+      // }
       Position::OnPcb {
         x,
         y,

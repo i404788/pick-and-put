@@ -18,7 +18,7 @@ pub enum PlacedownTo {
   Place {
     x: f32,
     y: f32,
-    z: Option<i16>,
+    z: Option<f32>,
     rotation: Option<f32>,
   },
   Waste,
@@ -37,7 +37,7 @@ pub struct PlaceDown {
 
 impl PlacedownTo {
   fn coords(&self) -> crate::Result<NozzlePosition> {
-    let z = 100;
+    let z = 10.0;
     match *self {
       Self::Place {
         x,

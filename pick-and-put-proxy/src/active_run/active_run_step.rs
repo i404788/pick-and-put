@@ -8,6 +8,8 @@ use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_run::{ActiveRunNext, active_run_step_continues};
 use crate::database::{CompDef, ProgramDefComp};
+use crate::head::offsets::nearest_frame_camera;
+use crate::head::{HeadPosition, get_moveman};
 use crate::nozzle::get_nozzleman;
 use crate::*;
 
@@ -35,7 +37,6 @@ pub enum ActiveRunStep {
   ScanNozzles {
     expected: BTreeMap<u8, ProgramDefComp>,
     capture_args: camera::CaptureArgs,
-    side: camera::CameraSide,
   },
 }
 
@@ -104,7 +105,7 @@ impl ActiveRunStep {
           to: pickplace::PlacedownTo::Place {
             x,
             y,
-            z: Some((0.0 + comp_def.size_z.unwrap_or(0.0)) as i16 * 100),
+            z: Some(0.0 + comp_def.size_z.unwrap_or(0.0)),
             rotation: Some(scan.placement_angle - rotation_error.to_degrees()),
           },
         })
@@ -135,9 +136,16 @@ impl ActiveRunStep {
         let comp_def = table.get_one(ulid::Ulid::from(*comp_def_id))?;
         let comp_def = comp_def.unarchived()?;
 
+        let feeder_params = comp_def
+          .feeder_params
+          .ok_or(PnpError::UnexpectedError(format!(
+            "Footprint {} has not been registered yet, please configure it and retry",
+            comp_def.name
+          )))?;
+
         let from = pickplace::PickUpFrom::Feeder {
           feeder_id: *feeder_id,
-          params: comp_def.feeder_params,
+          params: feeder_params,
         };
 
         pickplace::pickup(&pickplace::Pickup {
@@ -153,18 +161,27 @@ impl ActiveRunStep {
       ActiveRunStep::ScanNozzles {
         expected,
         capture_args,
-        side,
         ..
       } => {
         let mut retry_steps = vec![];
 
+        // Nozzles have settled
+        let nozzleman = get_nozzleman().await;
+        nozzleman.wait_for_idle().await?;
+
+        let moveman = get_moveman().await;
+        let status: HeadPosition = moveman.status().await?.try_into()?;
+        let side = nearest_frame_camera(status.current_x, status.current_y);
+
+        // TODO(perf): perform in order of nearest to camera
+        // TODO(perf): if all components small, try triggered camera
         for (nozzle_id, program_comp) in expected {
           let comp_def = table.get_one(program_comp.id)?;
           let comp_def = comp_def.unarchived()?;
 
           let result = scan_single_nozzle(
             *nozzle_id,
-            *side,
+            side,
             *capture_args,
             &comp_def,
             active.speed_prec,
@@ -227,7 +244,7 @@ async fn find_pickup_step(
 
 async fn scan_single_nozzle(
   nozzle_id: u8,
-  side: camera::CameraSide,
+  side: CameraSide,
   args: camera::CaptureArgs,
   comp_def: &database::CompDef,
   speed_prec: f32,
@@ -305,6 +322,7 @@ async fn scan_single_nozzle(
     })
     .publish();
 
+  #[cfg(feature = "verify-scan")]
   {
     let scan = super::NozzleScan {
       scanned_x,

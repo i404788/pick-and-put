@@ -3,10 +3,12 @@
 use std::time::Duration;
 
 use feox_db::Table;
+use futures::future::join3;
 use protocol::neoden_k1830::move_nozzle::AirMode::Suck;
-use tokio::time::sleep;
+use tokio::time::{sleep, sleep_until};
 
 use crate::{
+  PnpError,
   database::{self, Feeder, PickupParams},
   feeder::{FeederAction, get_feederman},
   head::{self, Align, move_wait},
@@ -45,27 +47,21 @@ const PICKUP_Z: f32 = -5.0;
 impl PickUpFrom {
   /// Returns if anything was actuated
   async fn actuate(&self, action: FeederAction) -> crate::Result<bool> {
-    match self {
-      PickUpFrom::Feeder { feeder_id, params } => {
-        let table = Table::<Feeder>::new();
-        let feeder = table.get_one(*feeder_id)?;
-        let feeder = feeder.unarchived()?;
+    if let PickUpFrom::Feeder { feeder_id, params } = self {
+      let table = Table::<Feeder>::new();
+      let feeder = table.get_one(*feeder_id)?;
+      let feeder = feeder.unarchived()?;
 
-        match feeder.behaviour {
-          database::Behaviour::FeederMan(id) => {
-            let feederman_mutex = get_feederman().await;
-            let mut feederman = feederman_mutex.lock().await;
+      if let database::Behaviour::FeederMan(id) = feeder.behaviour {
+        let feederman_mutex = get_feederman().await;
+        let mut feederman = feederman_mutex.lock().await;
 
-            match action {
-              FeederAction::Open => feederman.open_one(id as usize).await?,
-              FeederAction::Close => feederman.close_one(id as usize).await?,
-            }
-            return Ok(true);
-          }
-          _ => {}
+        match action {
+          FeederAction::Open => feederman.open_one(id as usize).await?,
+          FeederAction::Close => feederman.close_one(id as usize).await?,
         }
+        return Ok(true);
       }
-      _ => {}
     };
 
     Ok(false)
@@ -78,16 +74,14 @@ impl PickUpFrom {
         let feeder = table.get_one(*feeder_id)?;
         let feeder = feeder.unarchived()?;
         let params = params.clone();
-        // let (x, y) = Position::Feeder(*feeder_id).into_xy()?;
 
         // TODO: convert component params to TransformXYZC
-        let pickup_transform = if let Some(offset) = params.offset {
+
+        if let Some(offset) = params.offset {
           feeder.origin.add_child(&offset)
         } else {
           feeder.origin
-        };
-
-        pickup_transform
+        }
       }
 
       PickUpFrom::Place { x, y, z, rotation } => TransformXYZC {
@@ -105,7 +99,7 @@ impl PickUpFrom {
         let params = params.clone();
         let table = Table::<database::Tray>::new();
 
-        let tray = table.get_one(ulid::Ulid::from(*trayId))?;
+        let tray = table.get_one(*trayId)?;
         let tray = tray.unarchived()?;
 
         let slotY = slotNr % tray.slot_count_y;
@@ -149,40 +143,53 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
 
   let nozzle_transform = args.from.coords()?;
 
-  if args.from.actuate(FeederAction::Open).await? {
-    sleep(Duration::from_millis(50)).await;
+  let nozzleman = get_nozzleman().await;
+
+  // Run non-conflicting operations in parallel
+  let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(50);
+  let (actuated, rotated, moved) = join3(
+    args.from.actuate(FeederAction::Open),
+    async {
+      nozzleman
+        .rotate_nozzle(nzid, nozzle_transform.c, None, None)
+        .await?;
+      nozzleman.wait_for_idle().await?;
+      Ok::<(), PnpError>(())
+    },
+    move_wait(head::HeadMoveTo {
+      x: nozzle_transform.position.x,
+      y: nozzle_transform.position.y,
+      align: Align::Nozzle(nzid),
+      speed: Some(500. * speed_prec),
+      acceleration: Some(500. * speed_prec),
+    }),
+  )
+  .await;
+
+  rotated?;
+  moved?;
+  if actuated? {
+    sleep_until(min_wait).await;
   }
 
-  let nozzleman = get_nozzleman().await;
   nozzleman
-    .rotate_nozzle(nzid, nozzle_transform.c, None, None)
-    .await?;
-  nozzleman.wait_for_idle().await?;
-
-  move_wait(head::HeadMoveTo {
-    x: nozzle_transform.position.x,
-    y: nozzle_transform.position.y,
-    align: Align::Nozzle(nzid),
-    speed: Some(500. * speed_prec),
-    acceleration: Some(500. * speed_prec),
-  })
-  .await?;
-
-  nozzleman
-    .move_nozzle(nzid, nozzle_transform.position.z as f32 / 100., None, None)
+    .move_nozzle(nzid, nozzle_transform.position.z, None, None)
     .await?;
   nozzleman.wait_for_idle().await?;
   nozzleman.set_air_control(nzid, Suck).await?;
-  sleep(Duration::from_millis(50)).await;
+  sleep(Duration::from_millis(30)).await;
 
+  // TODO(perf): calculating speed here is a bit difficult,
+  //   ideally we regulate it by the probability of a decent pickup with some lower/upper bound
   nozzleman.move_nozzle(nzid, 20., None, None).await?;
   // FIXME: this rotation is unecessary in theory
   nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
+  // TODO(perf): we don't need to wait until it's done, only at a safe height
   nozzleman.wait_for_idle().await?;
 
   if args.from.actuate(FeederAction::Close).await? {
     // FIXME: this sleep is not always needed
-    sleep(Duration::from_millis(75)).await;
+    sleep(Duration::from_millis(60)).await;
   }
 
   Ok(())

@@ -34,6 +34,7 @@ pub struct ProgramDefFiducial {
   pub inverted: Option<bool>,
 }
 
+/// Placement Item from input file
 #[derive(
   Debug, Clone, serde::Deserialize, serde::Serialize, Archive, Serialize, Deserialize, Facet,
 )]

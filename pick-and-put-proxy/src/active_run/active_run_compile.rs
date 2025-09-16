@@ -4,13 +4,13 @@ use feox_db::Table;
 use ulid::Ulid;
 
 use crate::{
-  CameraSide, PnpError,
-  active_run::{ActiveRun, ActiveRunStep},
-  database::{CompDef, NozzleDef, ProgramDef, ProgramDefComp},
+  active_run::ActiveRun,
+  database::{CompDef, Feeder, NozzleDef, ProgramDef, ProgramDefComp},
   feeder::FeedersAttached,
-  head::is_head_xy_ok,
+  head::{is_head_xy_ok, offsets::nearest_frame_camera},
   nozzle::NozzlesAttached,
   position::Position,
+  CameraSide, PnpError,
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -43,33 +43,10 @@ pub struct CompileComp {
 #[qubit::ts]
 pub enum CompileCompIn {
   Feeder {
-    feeder_id: u8,
-  },
-  Tray {
-    x: f32,
-    y: f32,
     #[ts(as = "String")]
-    tray_id: ulid::Ulid,
+    feeder_id: ulid::Ulid,
   },
   Ignore,
-}
-
-impl CompileCompIn {
-  pub fn rotation(&self) -> f32 {
-    match self {
-      Self::Feeder { feeder_id: 34..=66 } => 180.,
-      _ => 0.,
-    }
-  }
-
-  pub fn nearest_cam(&self) -> CameraSide {
-    match self {
-      CompileCompIn::Feeder { feeder_id, .. } if *feeder_id > 33 => CameraSide::Back,
-      CompileCompIn::Feeder { .. } => CameraSide::Front,
-      CompileCompIn::Tray { .. } => CameraSide::Back,
-      _ => unreachable!("Ignore component should not be used for pickup"),
-    }
-  }
 }
 
 struct TrayMemory {
@@ -121,12 +98,16 @@ impl NozzleMemory {
         continue;
       }
 
-      // TODO: Actually optimize this...
+      // TODO: this should only be a preliminary check (since it can change during the program), it should be verified while running
       if let CompileCompIn::Feeder { feeder_id, .. } = from {
         use crate::head::Align;
 
-        let (x, y) = Position::Feeder(*feeder_id).into_xy().unwrap();
-        if !is_head_xy_ok(x, y, &Align::Nozzle(*index)).unwrap() {
+        let table = Table::<Feeder>::new();
+        let feeder = table.get_one(*feeder_id).ok()?;
+        let feeder = feeder.unarchived().ok()?;
+        let feeder_pos = feeder.origin.position;
+
+        if !is_head_xy_ok(feeder_pos.x, feeder_pos.y, &Align::Nozzle(*index)).unwrap() {
           continue;
         }
       }
@@ -160,15 +141,14 @@ impl NozzleMemory {
     Ok(nozzle_id)
   }
 
-  pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveRunStep>, side: CameraSide) {
-    steps.push(ActiveRunStep::ScanNozzles {
+  pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveProgramStep>) {
+    steps.push(ActiveProgramStep::ScanNozzles {
       expected: self
         .occupied
         .iter()
         .map(|(id, comp)| (*id, comp.clone()))
         .collect(),
       capture_args: Default::default(),
-      side,
     });
 
     for (nozzle_id, program_def_comp) in self.occupied.iter() {
@@ -183,6 +163,29 @@ impl NozzleMemory {
 
     self.occupied.clear();
   }
+}
+
+pub fn save_compile_args(args: ActiveRunCompileArgs) -> crate::Result<()> {
+  let table = Table::<Feeder>::new();
+
+  for comp in &args.components {
+    if let CompileCompIn::Feeder { feeder_id } = comp.found_in {
+      let feeder = table.get_one(feeder_id)?;
+      let mut feeder = feeder.unarchived()?;
+
+      feeder.attached = Some((comp.comp_def_id, comp.value.clone().unwrap_or_default()));
+
+      table.set_one(feeder_id, &feeder)?;
+    }
+  }
+
+  let mut nozzles_attached = NozzlesAttached::get();
+  for (id, nozzle_def_id) in &args.nozzles {
+    nozzles_attached.insert(*id, *nozzle_def_id);
+  }
+  nozzles_attached.save();
+
+  Ok(())
 }
 
 /// Partially optimized by clustering feeders
@@ -221,21 +224,18 @@ pub fn gen_steps(
     output: &mut Vec<ActiveRunStep>,
   ) {
     if commitments.is_empty() {
-      return;
+      return Ok(());
     }
-
-    let best_cam = commitments.last().unwrap().0.nearest_cam();
 
     // Pickup
     for commit in commitments.iter() {
       output.push(match commit.0 {
         CompileCompIn::Feeder { feeder_id } => ActiveRunStep::PickUpFeeder {
           feeder_id,
-          comp_def_id: commit.2.id.into(),
+          comp_def_id: commit.2.id,
           nozzle_id: commit.1,
         },
 
-        CompileCompIn::Tray { .. } => todo!(),
         CompileCompIn::Ignore => unreachable!("Ignore component should not be used for pickup"),
       });
     }
@@ -247,7 +247,6 @@ pub fn gen_steps(
         .map(|(_, nozzle, prog)| (*nozzle, prog.clone()))
         .collect(),
       capture_args: Default::default(),
-      side: best_cam,
     });
 
     // Placedown
@@ -257,9 +256,11 @@ pub fn gen_steps(
         pcb_x: program_def_comp.x,
         pcb_y: program_def_comp.y,
         rotation: program_def_comp.angle.unwrap_or(0.),
-        comp_def_id: program_def_comp.id.into(),
+        comp_def_id: program_def_comp.id,
       });
     }
+
+    Ok(())
   }
 
   let table = Table::<CompDef>::new();
@@ -268,22 +269,22 @@ pub fn gen_steps(
       continue; // Skip components that are marked as Ignore
     }
 
-    let footprint = table.get_one(ulid::Ulid::from(comp_id.0))?;
+    let footprint = table.get_one(comp_id.0)?;
     let footprint = footprint.unarchived()?;
 
     for (_, placement) in prog_index.range((
-      std::ops::Bound::Included(&(comp_id.0.into(), comp_id.1.clone(), usize::MIN)),
-      std::ops::Bound::Included(&(comp_id.0.into(), comp_id.1.clone(), usize::MAX)),
+      std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MIN)),
+      std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MAX)),
     )) {
       let nozzles_allowed = footprint
         .allowed_nozzle_ids
         .as_ref()
-        .map(|ids| ids.into_iter().map(|v| Ulid::from(*v)).collect::<Vec<_>>());
+        .map(|ids| ids.to_vec());
       let nozzles_allowed = nozzles_allowed.as_ref().map(|v| v.as_ref());
 
       // No space for this component on nozzles, flush steps to program
       if nozzle_mem.next_dry(nozzles_allowed, feeder).is_none() {
-        flush_commitments(std::mem::take(&mut commitments), &mut steps);
+        flush_commitments(std::mem::take(&mut commitments), &mut steps)?;
         nozzle_mem.clear();
       }
 
@@ -292,17 +293,35 @@ pub fn gen_steps(
     }
   }
 
-  flush_commitments(std::mem::take(&mut commitments), &mut steps);
+  flush_commitments(std::mem::take(&mut commitments), &mut steps)?;
 
   Ok(steps)
 }
 
 pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<ActiveRun> {
   let table = Table::<ProgramDef>::new();
-  let program = table.get_one(Ulid::from(args.program_id))?;
+  let program = table.get_one(args.program_id)?;
   let program = program.unarchived()?;
 
   let steps = gen_steps(&args, &program)?;
+
+  let table = Table::<Feeder>::new();
+  for comp in &args.components {
+    if let CompileCompIn::Feeder { feeder_id } = comp.found_in {
+      let feeder = table.get_one(feeder_id)?;
+      let mut feeder = feeder.unarchived()?;
+
+      feeder.attached = Some((comp.comp_def_id, comp.value.clone().unwrap_or_default()));
+
+      table.set_one(feeder_id, &feeder)?;
+    }
+  }
+
+  let mut nozzles_attached = NozzlesAttached::get();
+  for (id, nozzle_def_id) in &args.nozzles {
+    nozzles_attached.insert(*id, *nozzle_def_id);
+  }
+  nozzles_attached.save();
 
   Ok(ActiveRun {
     program,

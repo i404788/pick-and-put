@@ -52,6 +52,10 @@ ulid = { version = "1.2.1", features = ["uuid", "rkyv", "serde"] }
 uuid = { version = "1.18.1", features = ["v4", "serde"] }
 fjall = "2.11.2"
 
+[features]
+default = []
+verify-scan = []
+
 [patch.crates-io]
 facet-msgpack = { git = "https://github.com/i404788/facet-msgpack.git", rev = "6f63534" }
 

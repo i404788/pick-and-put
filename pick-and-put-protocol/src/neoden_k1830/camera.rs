@@ -300,6 +300,7 @@ impl CameraMan {
                     } => {
                         if ready != 0 {
                             // Not expecting any more frames
+                            // FIXME: inf loop on edge case with `Stopped capture with finish recv=0 cap=0, rdy=1`
                             println!(
                                 "Stopped capture with finish recv={receiving} cap={capturing}, rdy={ready}"
                             );

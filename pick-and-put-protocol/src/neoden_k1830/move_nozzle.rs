@@ -167,7 +167,7 @@ impl NozzleMan {
                 // Range [0-100]
                 speed: speed.unwrap_or(50) as u64,
                 // Range [1-100]
-                acceleration: accel.unwrap_or(4) as u64,
+                acceleration: accel.unwrap_or(5) as u64,
                 position: deg,
             })
             .await?;
@@ -196,8 +196,8 @@ impl NozzleMan {
             .socket
             .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::MoveNozzle {
                 nozzle_id: (nozzle_id + 8) as u64,
-                speed: speed.unwrap_or(300) as u64,
-                acceleration: accel.unwrap_or(500) as u64,
+                speed: speed.unwrap_or(500) as u64,
+                acceleration: accel.unwrap_or(700) as u64,
                 position: deg,
             })
             .await?;

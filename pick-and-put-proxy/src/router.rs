@@ -22,7 +22,7 @@ pub fn get_router() -> qubit::Router<()> {
     .nest("db", crate::database::router())
     .nest("camera", crate::camera::router())
     .nest("conveyor", crate::conveyor::router())
-    .nest("feeder", crate::feeder::router())
+    // .nest("feeder", crate::feeder::router())
     //
     // Routes we want in root.
     .handler(crate::position::routes::position_of)
