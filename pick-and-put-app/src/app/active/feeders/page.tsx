@@ -1,8 +1,8 @@
 "use client";
-import { Card, Cascader, Empty, Select, Table, Tag } from "antd";
+import { Card, Popover, Select, Table, Tag } from "antd";
 import { useState } from "react";
 import * as R from "remeda";
-import { CompDef, ProgramDef } from "@/bindings";
+import type { CompDef, ProgramDef } from "@/bindings";
 import { unwrap, useApiContext } from "@/lib/api";
 import { repeat } from "@/lib/nozzles";
 import { useApi } from "@/lib/use-api";
@@ -12,17 +12,6 @@ interface Feeder {
   component: CompDef | null;
   programIds: string[];
   value: string | null;
-}
-
-function usedInProgram(defId: string, programs: ProgramDef[]) {
-  let count = 0;
-  for (const program of programs) {
-    if (program.components.some((c) => c.id === defId)) {
-      count++;
-    }
-  }
-
-  return count;
 }
 
 export default function Page() {
@@ -86,7 +75,15 @@ export default function Page() {
           {
             title: "Used",
             dataIndex: "programIds",
-            render: (value, row) => (row.component ? `${value.length}x` : null),
+            render: (ids: string[], row) => {
+              if (!row.component) return null;
+
+              const programNames = ids
+                .map((id) => programs?.find((p) => p.id === id)?.name || id)
+                .map((name) => <li key={name}>• {name}</li>);
+
+              return <Popover content={<ul>{programNames}</ul>}>{ids.length}x</Popover>;
+            },
             width: 64,
             align: "center",
           },
@@ -112,7 +109,11 @@ export default function Page() {
         )}
 
         {program && attached && (
-          <ProgramPickTable program={program} attached={attached} onUpdate={reloadAttached} />
+          <ProgramPickTable
+            program={program}
+            attached={attached}
+            onUpdate={reloadAttached}
+          />
         )}
       </div>
     </div>
