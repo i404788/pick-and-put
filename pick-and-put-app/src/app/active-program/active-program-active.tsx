@@ -98,10 +98,17 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
 
       content: (
         <div className="grid gap-2">
-          <Image src={crosshaired} alt="Crosshair" style={{ maxWidth: "100%" }} />
+          <Image
+            src={crosshaired}
+            alt="Crosshair"
+            style={{ maxWidth: "100%" }}
+          />
           <div className="my-2">Has the component been placed correctly?</div>
           <div className="flex gap-2">
-            <Link href={`/components/${next.comp_def_id}`} target="_blank">
+            <Link
+              href={`/components/${next.comp_def_id}`}
+              target="_blank"
+            >
               <Button type="link">Component def</Button>
             </Link>
 
@@ -146,7 +153,10 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
     <div className="grid gap-4 max-w-6xl">
       {Context}
       {$.context.error && (
-        <Alert message={<pre>{JSON.stringify($.context.error, null, 2)}</pre>} type="error" />
+        <Alert
+          message={<pre>{JSON.stringify($.context.error, null, 2)}</pre>}
+          type="error"
+        />
       )}
       <Card>
         <Descriptions
@@ -155,7 +165,12 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
             { label: "Program", children: active.program.name },
             {
               label: "Next",
-              children: <NextStep next={active.next} active={active} />,
+              children: (
+                <NextStep
+                  next={active.next}
+                  active={active}
+                />
+              ),
             },
             { label: "Request", children: `${active.finished} / ${active.totalRequested}` },
             {
@@ -193,12 +208,21 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
           </Button>
           <div className="flex-1"></div>
 
-          <Actions continues={continues} active={active} $={$} send={send} />
+          <Actions
+            continues={continues}
+            active={active}
+            $={$}
+            send={send}
+          />
         </div>
       </Card>
 
       <div className="grid grid-cols-2 gap-4">
-        <ActiveProgramSteps active={active} steps={active.steps} next={active.next} />
+        <ActiveProgramSteps
+          active={active}
+          steps={active.steps}
+          next={active.next}
+        />
 
         <ActiveProgramLogs active={active} />
       </div>
@@ -356,7 +380,11 @@ function Actions({
 
   if ($.can({ type: "step.realignCurrent" })) {
     actions.push(
-      <Button color="yellow" variant="dashed" onClick={() => send({ type: "step.realignCurrent" })}>
+      <Button
+        color="yellow"
+        variant="dashed"
+        onClick={() => send({ type: "step.realignCurrent" })}
+      >
         Realign current
       </Button>,
     );
@@ -376,7 +404,11 @@ function Actions({
 
   if ($.can({ type: "step.realignCurrent" })) {
     actions.push(
-      <Button color="yellow" variant="dashed" onClick={() => send({ type: "step.realignCurrent" })}>
+      <Button
+        color="yellow"
+        variant="dashed"
+        onClick={() => send({ type: "step.realignCurrent" })}
+      >
         Realign current
       </Button>,
     );
@@ -395,7 +427,11 @@ function Actions({
     );
   } else if (continues && continues !== "none") {
     actions.push(
-      <Button variant="solid" color="red" onClick={() => runContinues("none")}>
+      <Button
+        variant="solid"
+        color="red"
+        onClick={() => runContinues("none")}
+      >
         Stop continuous
       </Button>,
     );
@@ -487,7 +523,11 @@ function ActiveProgramStepLine({
   if (step.type === "PickUpFeeder") {
     return (
       <div className="flex gap-2 items-center">
-        <Avatar className="bg-blue-300!" size="small" icon={<ArrowUpOutlined />} />
+        <Avatar
+          className="bg-blue-300!"
+          size="small"
+          icon={<ArrowUpOutlined />}
+        />
         <div style={style}>
           Nozzle {step.nozzle_id} from Feeder {step.feeder_id}
         </div>
@@ -498,7 +538,11 @@ function ActiveProgramStepLine({
   if (step.type === "ScanNozzles") {
     return (
       <div className="flex gap-2 items-center">
-        <Avatar className="bg-amber-300!" size="small" icon={<ShrinkOutlined />} />
+        <Avatar
+          className="bg-amber-300!"
+          size="small"
+          icon={<ShrinkOutlined />}
+        />
         <div style={style}>Scan nozzles: {Object.keys(step.expected).join(", ")}</div>
         <div className="flex-1"></div>
       </div>
@@ -509,15 +553,27 @@ function ActiveProgramStepLine({
     return (
       <div className="flex gap-2 items-center">
         {Context}
-        <Avatar className="bg-red-300!" size="small" icon={<VerticalAlignBottomOutlined />} />
+        <Avatar
+          className="bg-red-300!"
+          size="small"
+          icon={<VerticalAlignBottomOutlined />}
+        />
         <div style={style}>
           Place nozzle {step.nozzle_id}: {step.pcb_x};{step.pcb_y} {step.rotation}°
         </div>
         <div className="flex-1"></div>
-        <Button onClick={() => pointXY(step.pcb_x, step.pcb_y)} type="link" size="small">
+        <Button
+          onClick={() => pointXY(step.pcb_x, step.pcb_y)}
+          type="link"
+          size="small"
+        >
           Point out
         </Button>
-        <Button onClick={() => captureXY(step.pcb_x, step.pcb_y)} type="link" size="small">
+        <Button
+          onClick={() => captureXY(step.pcb_x, step.pcb_y)}
+          type="link"
+          size="small"
+        >
           Capture
         </Button>
       </div>

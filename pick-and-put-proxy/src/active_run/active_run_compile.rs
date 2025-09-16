@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use super::ActiveProgramStep;
+use super::ActiveRunStep;
 use crate::{
   CameraSide, PnpError,
   active_run::ActiveRun,
@@ -147,8 +147,8 @@ impl NozzleMemory {
     Ok(nozzle_id)
   }
 
-  pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveProgramStep>, side: CameraSide) {
-    steps.push(ActiveProgramStep::ScanNozzles {
+  pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveRunStep>, side: CameraSide) {
+    steps.push(ActiveRunStep::ScanNozzles {
       expected: self
         .occupied
         .iter()
@@ -159,7 +159,7 @@ impl NozzleMemory {
     });
 
     for (nozzle_id, program_def_comp) in self.occupied.iter() {
-      steps.push(ActiveProgramStep::PlaceDown {
+      steps.push(ActiveRunStep::PlaceDown {
         nozzle_id: *nozzle_id,
         pcb_x: program_def_comp.x,
         pcb_y: program_def_comp.y,
@@ -178,11 +178,11 @@ impl NozzleMemory {
 pub fn gen_steps(
   args: &ActiveRunCompileArgs,
   program: &ProgramDef,
-) -> crate::Result<Vec<ActiveProgramStep>> {
+) -> crate::Result<Vec<ActiveRunStep>> {
   let mut tray_mem: TrayMemory = TrayMemory::new();
   let mut nozzle_mem = NozzleMemory::from_attached()?;
 
-  let mut steps: Vec<ActiveProgramStep> = Vec::new();
+  let mut steps: Vec<ActiveRunStep> = Vec::new();
 
   // Sorted program index
   let prog_index = program
@@ -205,7 +205,7 @@ pub fn gen_steps(
 
   fn flush_commitments(
     commitments: Vec<(CompileCompIn, u8, ProgramDefComp)>,
-    output: &mut Vec<ActiveProgramStep>,
+    output: &mut Vec<ActiveRunStep>,
   ) {
     if commitments.is_empty() {
       return;
@@ -216,7 +216,7 @@ pub fn gen_steps(
     // Pickup
     for commit in commitments.iter() {
       output.push(match commit.0 {
-        CompileCompIn::Feeder { feeder_id } => ActiveProgramStep::PickUpFeeder {
+        CompileCompIn::Feeder { feeder_id } => ActiveRunStep::PickUpFeeder {
           feeder_id,
           comp_def_id: commit.2.id,
           nozzle_id: commit.1,
@@ -228,7 +228,7 @@ pub fn gen_steps(
     }
 
     // Scan
-    output.push(ActiveProgramStep::ScanNozzles {
+    output.push(ActiveRunStep::ScanNozzles {
       expected: commitments
         .iter()
         .map(|(_, nozzle, prog)| (*nozzle, prog.clone()))
@@ -239,7 +239,7 @@ pub fn gen_steps(
 
     // Placedown
     for (feeder, nozzle_id, program_def_comp) in commitments.iter() {
-      output.push(ActiveProgramStep::PlaceDown {
+      output.push(ActiveRunStep::PlaceDown {
         nozzle_id: *nozzle_id,
         pcb_x: program_def_comp.x,
         pcb_y: program_def_comp.y,
@@ -296,6 +296,6 @@ pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<Active
     matrix_nozzles: BTreeMap::new(),
     matrix_pcb: None,
     rotate_90: args.rotate_90,
-    speed_prec: 3.0,
+    speed_prec: 1.0,
   })
 }

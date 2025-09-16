@@ -16,7 +16,6 @@ pub mod axum_file_handler;
 pub mod vision;
 
 pub mod active_run;
-pub mod run_logs;
 pub mod camera;
 pub mod conveyor;
 pub mod database;
@@ -26,5 +25,5 @@ pub mod nozzle;
 pub mod pickplace;
 pub mod position;
 
-pub use run_logs::APLog;
+pub use active_run::RunLog;
 pub use stream_mjpeg::stream_mjpeg;

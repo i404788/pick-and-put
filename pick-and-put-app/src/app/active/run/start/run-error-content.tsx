@@ -13,6 +13,9 @@ export function RunErrorContent({ error }: { error: PnpError }) {
         <div>
           Either you have no nozzles attached or the attached nozzles are unable to reach the
           required feeders.
+          <div>
+            Component with value: <Tag>{error.message.value}</Tag>
+          </div>
         </div>
       );
     } else {

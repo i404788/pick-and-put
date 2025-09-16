@@ -2,23 +2,23 @@
 import { Button, Empty, Spin } from "antd";
 import Link from "next/link";
 import { ActiveRun } from "@/bindings";
-import { useApiContext } from "@/lib/api";
+import { FullscreenLoading } from "@/components/fullscreen-loading";
+import { Api, useApiContext } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useApiSub } from "@/lib/use-api-sub";
+import { CurrentRun } from "./current-run";
 
 export default function Page() {
   const api = useApiContext();
-  const { data: run, loading } = useApi(api.activeRun.get);
-
-  if (loading) {
-    return (
-      <div className="flex h-[85svh] place-items-center place-content-center">
-        <Spin />
-      </div>
-    );
-  }
+  const { data: run } = useApiSub(api.activeRun.sub);
 
   if (run) {
-    return <ActiveRunComponent run={run} />;
+    return (
+      <CurrentRun
+        api={api}
+        run={run}
+      />
+    );
   }
 
   return (
@@ -30,8 +30,4 @@ export default function Page() {
       </Empty>
     </div>
   );
-}
-
-function ActiveRunComponent({ run }: { run: ActiveRun }) {
-  return <div></div>;
 }

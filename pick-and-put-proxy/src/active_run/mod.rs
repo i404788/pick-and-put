@@ -1,3 +1,5 @@
+mod run_logs;
+
 mod active_run;
 mod active_run_compile;
 mod active_run_next;
@@ -11,6 +13,8 @@ use std::sync::LazyLock;
 pub use active_run::*;
 pub use active_run_next::*;
 pub use active_run_step::*;
+
+pub use run_logs::RunLog;
 
 pub use active_run_routes::router;
 

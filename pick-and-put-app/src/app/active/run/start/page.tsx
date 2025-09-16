@@ -1,6 +1,7 @@
 "use client";
 import { Button, Card, Checkbox, Form, InputNumber, Select } from "antd";
 import useModal from "antd/es/modal/useModal";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import * as R from "remeda";
 import type { ActiveRunCompileArgs } from "@/bindings";
@@ -12,24 +13,22 @@ import { RunStartNozzles } from "./run-start-nozzles";
 
 export default function Page() {
   const api = useApiContext();
+  const router = useRouter();
   const { data: programs } = useApi(api.db.programDefs.getAll);
   const [$modal, Context] = useModal();
 
   const [value, $value] = useState<ActiveRunCompileArgs>({
     programId: null!,
-    nozzles: {},
     components: [],
     requestAmount: 1,
     rotate90: false,
   });
 
   async function load() {
-    const nozzles = await api.nozzle.getAttached.query().then(unwrap);
     const feeders = await api.feeder.getAttached.query().then(unwrap);
 
     $value({
       ...value,
-      nozzles: R.mapValues(nozzles, (n) => n?.id),
       components: Object.entries(feeders ?? {}).map(([feederId, attached]) => ({
         compDefId: attached![0],
         value: attached![1],
@@ -50,6 +49,8 @@ export default function Page() {
       $modal.error({
         content: <RunErrorContent error={resp.Err} />,
       });
+    } else {
+      router.push(`/active/run`);
     }
   });
 
@@ -93,7 +94,6 @@ export default function Page() {
       </Form>
 
       <RunStartNozzles program={program} value={value} setValue={$value} />
-
       <RunStartComponents program={program} value={value} setValue={$value} />
     </div>
   );

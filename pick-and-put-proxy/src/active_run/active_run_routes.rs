@@ -15,7 +15,7 @@ use crate::{
 use super::*;
 
 #[inline(always)]
-pub async fn get_program() -> crate::Result<ActiveRun> {
+async fn get_program() -> crate::Result<ActiveRun> {
   super::ACTIVE_RUN
     .cloned()
     .await
@@ -24,7 +24,7 @@ pub async fn get_program() -> crate::Result<ActiveRun> {
 }
 
 #[inline(always)]
-pub async fn active_program_align(
+async fn active_program_align(
   pcb_x: f32,
   pcb_y: f32,
   nozzle_id: Option<u8>,
@@ -208,17 +208,17 @@ async fn run_continues_set(_ctx: (), to: ActiveRunContinues) -> crate::Result<()
 }
 
 #[qubit::handler(query, name = "runContinuesGet")]
-pub async fn run_continues_get(_ctx: ()) -> crate::Result<ActiveRunContinues> {
+async fn run_continues_get(_ctx: ()) -> crate::Result<ActiveRunContinues> {
   Ok(active_run_step_continues::RUN_STATE.cloned().await)
 }
 
 #[qubit::handler(subscription, name = "runContinuesSub")]
-pub async fn run_continues_sub(_ctx: ()) -> impl Stream<Item = ActiveRunContinues> {
+async fn run_continues_sub(_ctx: ()) -> impl Stream<Item = ActiveRunContinues> {
   active_run_step_continues::RUN_STATE.stream()
 }
 
 #[qubit::handler(query, name = "getMatrix")]
-pub async fn get_matrix(_ctx: (), nozzle_id: Option<u8>) -> crate::Result<String> {
+async fn get_matrix(_ctx: (), nozzle_id: Option<u8>) -> crate::Result<String> {
   // Get the current active program
   let program = get_program().await?;
 
@@ -237,6 +237,12 @@ pub async fn get_matrix(_ctx: (), nozzle_id: Option<u8>) -> crate::Result<String
   Ok(result.to_string())
 }
 
+#[qubit::handler(subscription, name = "subLogs")]
+async fn sub_logs() -> impl Stream<Item = Vec<RunLog>> {
+  use super::run_logs::ACTIVE_RUN_LOGS;
+  ACTIVE_RUN_LOGS.stream()
+}
+
 make_router!(
   //
   get,
@@ -252,5 +258,6 @@ make_router!(
   pcb_xy_capture,
   pcb_xy_point,
   get_matrix,
-  set_speed
+  set_speed,
+  sub_logs
 );

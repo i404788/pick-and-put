@@ -6,8 +6,8 @@ import { ApiContext } from "@/components/layouts/context-provider";
 
 export type { QubitServer as Api } from "@/bindings";
 
-export const API_URL = "192.168.3.168:9944"; // Update this URL as needed
-// export const API_URL = "localhost:9944"; // Update this URL as needed
+// export const API_URL = "192.168.3.168:9944"; // Update this URL as needed
+export const API_URL = "localhost:9944"; // Update this URL as needed
 
 export function create_api(): Api {
   return build_client<Api>(ws(`ws://${API_URL}/rpc`));

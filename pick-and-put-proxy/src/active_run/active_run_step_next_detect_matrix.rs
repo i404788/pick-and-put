@@ -1,7 +1,7 @@
 use image::Rgba;
 use pick_and_put_lib::computer_vision::find_fiducial;
 
-use crate::{PnpError, format_aplog, head::move_wait, position::Position, px_to_mm};
+use crate::{PnpError, format_rlog, head::move_wait, position::Position, px_to_mm};
 
 use super::ActiveRunNext;
 
@@ -80,7 +80,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     let image_size = image.width() as f32;
 
     let Some(on_image_xy) = find_fiducial(&image.clone().into()) else {
-      format_aplog!("Failed to find fiducial again after matrix")
+      format_rlog!("Failed to find fiducial again after matrix")
         .with_image(image.clone())
         .with_step(ActiveRunNext::DetectMatrix)
         .publish();
@@ -94,7 +94,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     let center_y = px_to_mm(on_image_xy.y - image_size / 2.0, crate::CameraSide::Right);
     let center_x = px_to_mm(on_image_xy.x - image_size / 2.0, crate::CameraSide::Right);
 
-    format_aplog!("Fiducial found at {center_x} {center_y}")
+    format_rlog!("Fiducial found at {center_x} {center_y}")
       .with_image(image.clone())
       .with_step(ActiveRunNext::DetectMatrix)
       .with_drawn(|img| {
@@ -167,7 +167,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     let on_image_xy = find_fiducial(&image.clone().into());
 
     let Some(on_image_xy) = on_image_xy else {
-      format_aplog!("Failed to find fiducial again after matrix")
+      format_rlog!("Failed to find fiducial again after matrix")
         .with_image(image.clone())
         .with_step(ActiveRunNext::DetectMatrix)
         .publish();
@@ -180,7 +180,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
 
     // We failed to find fedicial in the center of the image.
     if center_x.abs() > 1.0 || center_y.abs() > 1.0 {
-      format_aplog!("Fiducial accuracy outside tolerance: ({center_x:.2}, {center_y:.2}) > 1.0mm")
+      format_rlog!("Fiducial accuracy outside tolerance: ({center_x:.2}, {center_y:.2}) > 1.0mm")
         .with_image(image.clone())
         .with_step(ActiveRunNext::DetectMatrix)
         .with_drawn(|img| {
@@ -206,7 +206,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
         y: fiducial.y,
       });
     } else {
-      format_aplog!("Fiducial accuracy check: ({center_x:.2}, {center_y:.2})")
+      format_rlog!("Fiducial accuracy check: ({center_x:.2}, {center_y:.2})")
         .with_image(image.clone())
         .with_step(ActiveRunNext::DetectMatrix)
         .with_drawn(|img| {

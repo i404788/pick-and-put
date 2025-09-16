@@ -5,7 +5,7 @@ use nalgebra::Matrix3;
 use super::active_run_next::ActiveRunNext;
 use crate::database::ProgramDef;
 
-use super::ActiveProgramStep;
+use super::ActiveRunStep;
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,7 +25,7 @@ pub struct ActiveRun {
 
   /// The compiled list of steps in the program.
   /// This is computed from the program definition and which feeder are loaded into the machine.
-  pub steps: Vec<ActiveProgramStep>,
+  pub steps: Vec<ActiveRunStep>,
 
   /// Wether to run the program continues.
   pub run_error: Option<String>,

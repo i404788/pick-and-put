@@ -12,7 +12,7 @@ use crate::{
 
 use futures::Stream;
 
-static ACTIVE_PROGRAM_LOGS: LazyLock<WatchValue<Vec<APLog>>> =
+pub static ACTIVE_RUN_LOGS: LazyLock<WatchValue<Vec<RunLog>>> =
   LazyLock::new(|| WatchValue::new(vec![]));
 
 /// Active Program Log (aka. APLog) cam be used to message the frontend about
@@ -20,14 +20,14 @@ static ACTIVE_PROGRAM_LOGS: LazyLock<WatchValue<Vec<APLog>>> =
 #[qubit::ts]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct APLog {
+pub struct RunLog {
   pub id: uuid::Uuid,
   pub image: Option<uuid::Uuid>,
   pub step: Option<ActiveRunNext>,
   pub message: String,
 }
 
-impl APLog {
+impl RunLog {
   pub fn new(message: impl Into<String>) -> Self {
     Self {
       id: uuid::Uuid::new_v4(),
@@ -88,24 +88,14 @@ impl APLog {
   pub fn publish(self) {
     log::info!("Publishing APLog: {}", self.message);
     tokio::spawn(async move {
-      ACTIVE_PROGRAM_LOGS.write().await.push(self);
+      ACTIVE_RUN_LOGS.write().await.push(self);
     });
   }
 }
 
 #[macro_export]
-macro_rules! format_aplog {
-    ($($arg:tt)*) => {
-        $crate::APLog::new(format!($($arg)*))
-    }
-}
-
-#[qubit::handler(query, name = "getActiveProgramLogs")]
-pub async fn get_active_program_logs(_ctx: crate::RouteCtx) -> Vec<APLog> {
-  ACTIVE_PROGRAM_LOGS.cloned().await
-}
-
-#[qubit::handler(subscription, name = "subActiveProgramLogs")]
-pub async fn sub_active_program_logs(_ctx: crate::RouteCtx) -> impl Stream<Item = Vec<APLog>> {
-  ACTIVE_PROGRAM_LOGS.stream()
+macro_rules! format_rlog {
+  ($($arg:tt)*) => {
+    $crate::RunLog::new(format!($($arg)*))
+  }
 }

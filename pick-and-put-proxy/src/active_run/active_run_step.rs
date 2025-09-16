@@ -13,7 +13,7 @@ use crate::*;
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "type")]
 #[qubit::ts]
-pub enum ActiveProgramStep {
+pub enum ActiveRunStep {
   PickUpFeeder {
     nozzle_id: u8,
     feeder_id: u8,
@@ -35,14 +35,14 @@ pub enum ActiveProgramStep {
   },
 }
 
-impl ActiveProgramStep {
+impl ActiveRunStep {
   pub async fn run(
     &self,
     active: &mut super::ActiveRun,
     current_index: usize,
   ) -> crate::Result<Option<ActiveRunNext>> {
     match self {
-      ActiveProgramStep::PlaceDown {
+      ActiveRunStep::PlaceDown {
         nozzle_id,
         rotation,
         pcb_x,
@@ -119,7 +119,7 @@ impl ActiveProgramStep {
         Ok(None)
       }
 
-      ActiveProgramStep::PickUpFeeder {
+      ActiveRunStep::PickUpFeeder {
         feeder_id,
         nozzle_id,
         comp_def_id,
@@ -140,7 +140,7 @@ impl ActiveProgramStep {
         Ok(None)
       }
 
-      ActiveProgramStep::ScanNozzles {
+      ActiveRunStep::ScanNozzles {
         expected,
         capture_args,
         side,
@@ -201,12 +201,13 @@ async fn find_pickup_step(
   current_index: usize,
   nozzle_id: u8,
 ) -> crate::Result<usize> {
-  active
-    .steps[0..current_index]
+  active.steps[0..current_index]
     .iter()
     .rev()
     // TODO: Or Tray
-    .position(|s| matches!(s, ActiveProgramStep::PickUpFeeder { nozzle_id: nzid, .. } if nzid == &nozzle_id))
+    .position(
+      |s| matches!(s, ActiveRunStep::PickUpFeeder { nozzle_id: nzid, .. } if nzid == &nozzle_id),
+    )
     .map(|pos| current_index - pos - 1) // We reversed this iter so we need to apply that to the result.
     .ok_or(PnpError::UnexpectedError(format!(
       "No pickup step for nozzle {nozzle_id} after align"
@@ -239,7 +240,7 @@ async fn scan_single_nozzle(
   let dyn_img: DynamicImage = gray_img.clone().into();
 
   let Some(rect) = find_bounding_rect(&gray_img.into()) else {
-    format_aplog!("Scanned nozzle {nozzle_id} on {side:?} no component")
+    format_rlog!("Scanned nozzle {nozzle_id} on {side:?} no component")
       .with_image_marked(dyn_img, "empty")
       .publish();
 
@@ -259,7 +260,7 @@ async fn scan_single_nozzle(
     // Check if dimensions are within tolerance
     // Sometimes the gotten w is actually the height, so check both ways
     if !vertically && !horizontally {
-      format_aplog!(
+      format_rlog!(
       "Scanned nozzle {nozzle_id} on {side:?} but component size mismatch\n  {got_w:.2} x {got_h:.2} vs expected {exp_w:.2} x {exp_h:.2}"
     )
     .with_image(dyn_img)
@@ -283,7 +284,7 @@ async fn scan_single_nozzle(
   let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
   let scanned_angle = rect.rotation();
 
-  format_aplog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x:.2}, {scanned_y:.2} {scanned_angle:.0}°)")
+  format_rlog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x:.2}, {scanned_y:.2} {scanned_angle:.0}°)")
     .with_image_marked(dyn_img, format!("size: {:.2}x{:.2}", px_to_mm(rect.width(), side), px_to_mm(rect.height(), side)))
     .with_crosshair()
     .with_drawn(|img| {
@@ -350,7 +351,7 @@ async fn scan_single_nozzle(
     let scanned_x = px_to_mm(center.x - (img_width / 2.0), side);
     let scanned_y = px_to_mm(center.y - (img_height / 2.0), side);
 
-    format_aplog!(
+    format_rlog!(
       "Second scan: ({scanned_x:.2}, {scanned_y:.2}) {:.2}\nExpected angle {placement_angle:.2}\n{:.2} {:.2} @ {:.2}° (err={:.2}°)",
       rect.rotation(), point.x, point.y, placement_angle - rotation_error.to_degrees(), rotation_error.to_degrees()
     )

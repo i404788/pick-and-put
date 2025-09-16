@@ -11,7 +11,8 @@
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "space",
-		"lineWidth": 100
+		"lineWidth": 100,
+		"attributePosition": "multiline"
 	},
 	"html": {
 		"formatter": {
