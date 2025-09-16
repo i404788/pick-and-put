@@ -6,7 +6,7 @@ import { unwrap } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { NOZZLE_AMOUNT, repeat } from "@/lib/nozzles";
 import { useApi } from "@/lib/use-api";
-import type { ActiveProgramProps } from "./page";
+import type { ActiveProgramProps } from "./oldpage";
 
 export function ActiveProgramCompileNozzles({ $, send }: ActiveProgramProps) {
   const { api, compileArgs } = $.context;

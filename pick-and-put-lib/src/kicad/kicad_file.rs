@@ -71,6 +71,15 @@ impl KicadPcbFile {
       }
 
       let mut component: KicadFileComponent = footprint.clone().try_into()?;
+
+      if component.name.starts_with("MountingHole") {
+        continue;
+      }
+
+      if component.name.starts_with("WirePad") {
+        continue;
+      }
+
       if let Some(ref mut x) = component.x {
         *x -= offset_x;
       }

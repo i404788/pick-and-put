@@ -5,9 +5,9 @@ import { useState } from "react";
 import { unwrap } from "@/lib/api";
 
 import { useApi } from "@/lib/use-api";
-import { ActiveProgramCompileComps } from "./active-program-compile-comps";
+import { ActiveProgramCompileComps } from "../active/run/start/run-start-comps";
 import { ActiveProgramCompileNozzles } from "./active-program-compile-nozzles";
-import type { ActiveProgramProps } from "./page";
+import type { ActiveProgramProps } from "./oldpage";
 
 export function ActiveProgramCompile({ $, send }: ActiveProgramProps) {
   const api = $.context.api;

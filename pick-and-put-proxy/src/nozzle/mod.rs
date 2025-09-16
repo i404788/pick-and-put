@@ -125,6 +125,9 @@ pub async fn move_wait(
   speed: Option<u8>,
   accel: Option<u8>,
 ) -> crate::Result<()> {
+  #[cfg(feature = "simulate")]
+  return Ok(());
+
   let nozzleman = get_nozzleman().await;
   nozzleman.move_nozzle(nozzle_id, mm, speed, accel).await?;
   nozzleman.wait_for_idle().await?;

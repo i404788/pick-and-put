@@ -16,7 +16,7 @@ impl qubit::FromRequestExtensions<()> for RouteCtx {
 
 pub fn get_router() -> qubit::Router<()> {
   qubit::Router::new()
-    .nest("activeProgram", crate::active_run::router())
+    .nest("activeRun", crate::active_run::router())
     .nest("head", crate::head::router())
     .nest("nozzle", crate::nozzle::router())
     .nest("db", crate::database::router())

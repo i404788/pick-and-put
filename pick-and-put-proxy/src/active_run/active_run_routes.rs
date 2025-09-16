@@ -99,12 +99,6 @@ async fn set_speed(_ctx: (), speed: f32) -> crate::Result<()> {
   Ok(())
 }
 
-#[qubit::handler(mutation, name = "saveArgs")]
-async fn save_args(_ctx: (), args: active_run_compile::ActiveRunCompileArgs) -> crate::Result<()> {
-  active_run_compile::save_compile_args(args)?;
-  Ok(())
-}
-
 #[qubit::handler(mutation, name = "stepOnce")]
 async fn step_once(_ctx: ()) -> crate::Result<()> {
   active_run_next::active_run_next().await
@@ -249,7 +243,6 @@ make_router!(
   sub,
   remove,
   compile,
-  save_args,
   step_to,
   step_once,
   realign_current,

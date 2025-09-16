@@ -33,7 +33,7 @@ import { getWebP, unwrap, useApiContext } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { quickCrosshair } from "@/lib/quick-crosshair";
 import { ActiveProgramLogs } from "./active-program-logs";
-import { type ActiveProgramProps, QuickLoading } from "./page";
+import { type ActiveProgramProps, QuickLoading } from "./oldpage";
 
 export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
   const { api, active, continues } = $.context;

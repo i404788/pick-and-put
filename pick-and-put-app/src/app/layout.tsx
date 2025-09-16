@@ -1,5 +1,6 @@
 "use client";
 import "@ant-design/v5-patch-for-react-19";
+import { ConfigProvider } from "antd";
 import { Geist, Geist_Mono } from "next/font/google";
 import Head from "next/head";
 import Script from "next/script";
@@ -24,7 +25,9 @@ export default function MyApp({ children }) {
       <body>
         <div className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
           <ContextProvider>
-            <RootLayout>{children}</RootLayout>
+            <ConfigProvider form={{}}>
+              <RootLayout>{children}</RootLayout>
+            </ConfigProvider>
           </ContextProvider>
         </div>
       </body>

@@ -30,11 +30,15 @@ pub async fn capture_nozzle(
   move_wait(head::HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle_id).with_speed_prec(speed_prec))
     .await?;
 
+  #[cfg(feature = "simulate")]
+  return camera::capture(side, &args).await;
+
   let nozzleman = get_nozzleman().await;
   nozzleman.move_nozzle(nozzle_id, 8., None, None).await?;
   nozzleman.wait_for_idle().await?;
 
   let image = camera::capture(side, &args).await;
+
   nozzleman.move_nozzle(nozzle_id, 20., None, None).await?;
 
   image

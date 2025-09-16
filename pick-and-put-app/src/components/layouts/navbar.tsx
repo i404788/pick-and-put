@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu } from "antd";
-import type { MenuItemType } from "antd/es/menu/interface";
+import type { ItemType } from "antd/es/menu/interface";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useContext } from "react";
@@ -19,7 +19,7 @@ export default function Navbar() {
   // });
 
   const pathname = usePathname();
-  const routes: MenuItemType[] = [
+  const routes: ItemType[] = [
     {
       key: "/",
       label: <Link href="/">Home</Link>,
@@ -51,14 +51,26 @@ export default function Navbar() {
       type: "item",
     },
     {
-      key: "/active-program",
-      label: <Link href="/active-program">Active Program</Link>,
-      type: "item",
-    },
-    {
-      key: "/active-feeders",
-      label: <Link href="/active-feeders">Active Feeders</Link>,
-      type: "item",
+      key: "/active",
+      label: "Active",
+      type: "submenu",
+      children: [
+        {
+          key: "/active/feeders",
+          label: <Link href="/active/feeders">Active Feeders</Link>,
+          type: "item",
+        },
+        {
+          key: "/active/nozzles",
+          label: <Link href="/active/nozzles">Active Nozzles</Link>,
+          type: "item",
+        },
+        {
+          key: "/active/run",
+          label: <Link href="/active/run">Active Run</Link>,
+          type: "item",
+        },
+      ],
     },
   ];
 

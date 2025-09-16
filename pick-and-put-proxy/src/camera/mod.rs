@@ -22,6 +22,17 @@ static BACK: OnceLock<CameraMan> = OnceLock::new();
 static RIGHT: OnceLock<CameraMan> = OnceLock::new();
 static LEFT: OnceLock<CameraMan> = OnceLock::new();
 
+#[cfg(feature = "simulate")]
+pub async fn capture(side: CameraSide, _args: &CaptureArgs) -> crate::Result<GrayImage> {
+  let image = match side {
+    CameraSide::Front | CameraSide::Back => GrayImage::new(480, 480),
+    CameraSide::Right | CameraSide::Left => GrayImage::new(960, 960),
+  };
+
+  Ok(image)
+}
+
+#[cfg(not(feature = "simulate"))]
 pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<GrayImage> {
   let lock = match side {
     CameraSide::Front => &FRONT,

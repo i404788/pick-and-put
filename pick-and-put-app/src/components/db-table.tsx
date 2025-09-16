@@ -23,6 +23,7 @@ export function DatabaseTable<T extends { id: string }>(props: DatabaseTableProp
       className={props.className}
       dataSource={props.data}
       rowKey={"id"}
+      pagination={false}
       size="small"
       columns={[
         ...props.columns,

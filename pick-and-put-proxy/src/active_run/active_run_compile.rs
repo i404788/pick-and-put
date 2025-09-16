@@ -17,7 +17,6 @@ use crate::{
 pub struct ActiveRunCompileArgs {
   pub program_id: uuid::Uuid,
   pub components: Vec<CompileComp>,
-  pub nozzles: BTreeMap<u8, uuid::Uuid>,
   pub request_amount: usize,
   pub rotate_90: bool,
 }
@@ -84,12 +83,12 @@ struct NozzleMemory {
 }
 
 impl NozzleMemory {
-  pub fn new(map: BTreeMap<u8, uuid::Uuid>) -> crate::Result<Self> {
+  pub fn from_attached() -> crate::Result<Self> {
     let mut definitions: BTreeMap<u8, NozzleDef> = BTreeMap::new();
 
-    for (id, nozzle_id) in map {
-      let nozzle = NozzleDef::db_get(&nozzle_id)?;
-      definitions.insert(id, nozzle);
+    for (nozzle_id, def_id) in NozzlesAttached::get().nozzles.iter() {
+      let nozzle_def = NozzleDef::db_get(def_id)?;
+      definitions.insert(*nozzle_id, nozzle_def);
     }
 
     Ok(Self {
@@ -100,17 +99,6 @@ impl NozzleMemory {
 
   pub fn clear(&mut self) {
     self.occupied.clear()
-  }
-
-  /// Returns true if any nozzle is okay following the requirements.
-  pub fn any_ok(&self, allowed: &[uuid::Uuid]) -> bool {
-    for nozzle in self.definitions.values() {
-      if allowed.is_empty() || allowed.contains(&nozzle.id) {
-        return true;
-      }
-    }
-
-    false
   }
 
   pub fn next_dry(&self, allowed: Option<&[uuid::Uuid]>, from: &CompileCompIn) -> Option<u8> {
@@ -125,11 +113,16 @@ impl NozzleMemory {
 
         let (x, y) = Position::Feeder(*feeder_id).into_xy().unwrap();
         if !is_head_xy_ok(x, y, &Align::Nozzle(*index)).unwrap() {
+          dbg!("skip", index, feeder_id);
           continue;
         }
       }
 
-      if allowed.is_none() || allowed.as_ref().map(|a| a.contains(&nozzle.id)).unwrap() {
+      let Some(allowed) = allowed else {
+        return Some(*index);
+      };
+
+      if allowed.is_empty() || allowed.contains(&nozzle.id) {
         return Some(*index);
       }
     }
@@ -179,24 +172,6 @@ impl NozzleMemory {
   }
 }
 
-pub fn save_compile_args(args: ActiveRunCompileArgs) -> crate::Result<()> {
-  let mut feeders_attached = FeedersAttached::get();
-  for comp in &args.components {
-    if let CompileCompIn::Feeder { feeder_id } = comp.found_in {
-      feeders_attached.insert(feeder_id, comp.comp_def_id, comp.value.clone());
-    }
-  }
-  feeders_attached.save();
-
-  let mut nozzles_attached = NozzlesAttached::get();
-  for (id, nozzle_def_id) in &args.nozzles {
-    nozzles_attached.insert(*id, *nozzle_def_id);
-  }
-  nozzles_attached.save();
-
-  Ok(())
-}
-
 /// Partially optimized by clustering feeders
 ///
 /// TODO: mix feeder usage optimisitcally
@@ -205,7 +180,7 @@ pub fn gen_steps(
   program: &ProgramDef,
 ) -> crate::Result<Vec<ActiveProgramStep>> {
   let mut tray_mem: TrayMemory = TrayMemory::new();
-  let mut nozzle_mem = NozzleMemory::new(args.nozzles.clone())?;
+  let mut nozzle_mem = NozzleMemory::from_attached()?;
 
   let mut steps: Vec<ActiveProgramStep> = Vec::new();
 
@@ -291,8 +266,10 @@ pub fn gen_steps(
       if nozzle_mem.next_dry(nozzles_allowed, feeder).is_none() {
         flush_commitments(std::mem::take(&mut commitments), &mut steps);
         nozzle_mem.clear();
+        dbg!("flush");
       }
 
+      dbg!("next", &placement, &feeder, &nozzles_allowed);
       let nozzle_id = nozzle_mem.next(nozzles_allowed, feeder, (*placement).clone())?;
       commitments.push((feeder.clone(), nozzle_id, (*placement).clone()));
     }
@@ -305,22 +282,7 @@ pub fn gen_steps(
 
 pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<ActiveRun> {
   let program = ProgramDef::db_get(&args.program_id)?;
-
   let steps = gen_steps(&args, &program)?;
-
-  let mut feeders_attached = FeedersAttached::get();
-  for comp in &args.components {
-    if let CompileCompIn::Feeder { feeder_id } = comp.found_in {
-      feeders_attached.insert(feeder_id, comp.comp_def_id, comp.value.clone());
-    }
-  }
-  feeders_attached.save();
-
-  let mut nozzles_attached = NozzlesAttached::get();
-  for (id, nozzle_def_id) in &args.nozzles {
-    nozzles_attached.insert(*id, *nozzle_def_id);
-  }
-  nozzles_attached.save();
 
   Ok(ActiveRun {
     program,

@@ -88,6 +88,9 @@ pub fn is_head_xy_ok(x: f32, y: f32, align: &Align) -> crate::Result<bool> {
 
 // Preferred way to move (updates frontend continuously)
 pub async fn move_wait(args: HeadMoveTo) -> crate::Result<()> {
+  #[cfg(feature = "simulate")]
+  return Ok(());
+
   let moveman = get_moveman().await;
   let nozzleman = get_nozzleman().await;
   nozzleman.zero_nozzles().await?;
