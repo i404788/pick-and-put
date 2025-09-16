@@ -7,24 +7,16 @@ use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
 use clap::{Parser, Subcommand};
-use log::*;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
 struct Cli {
-  /// Optional name to operate on
-  // name: Option<String>,
-
-  /// Sets a custom config file
-  // #[arg(short, long, value_name = "FILE")]
-  // config: Option<PathBuf>,
-
   /// Turn debugging information on
   #[arg(short, long, action = clap::ArgAction::Count)]
   debug: u8,
 
   #[command(subcommand)]
-  command: Option<Commands>,
+  command: Commands,
 }
 
 #[derive(Subcommand)]
@@ -32,12 +24,19 @@ enum Commands {
   /// Run proxy server
   Run {
     /// Skip init
-    #[arg(short, long)]
+    #[arg(short, long, default_value_t = true)]
     no_init: bool,
 
-    /// If initializing, force init head
-    #[arg(short, long)]
+    /// If initializing, force re-init head
+    #[arg(short, long, default_value_t = false)]
     init_head: bool,
+  },
+
+  /// Generate typescript bindings
+  Bindings {
+    /// The output path
+    #[arg(short, long, default_value = "../pick-and-put-app/src/bindings.ts")]
+    path: String,
   },
 
   /// does testing things
@@ -119,10 +118,10 @@ async fn main() {
   let cli = Cli::parse();
 
   match &cli.command {
-    Some(Commands::Run { init_head, no_init }) => {
+    Commands::Run { init_head, no_init } => {
       run_proxy(*init_head, *no_init).await;
     }
-    Some(Commands::DumpDatabase { list }) => {
+    Commands::DumpDatabase { list } => {
       use pick_and_put_proxy::database::*;
       let path = Path::new("./dump/").to_path_buf();
       if !path.exists() {
@@ -137,8 +136,14 @@ async fn main() {
 
       println!("Database dumped to {path:?}");
     }
-    None => {
-      run_proxy(false, false).await;
+    Commands::Bindings { path } => {
+      let router = get_router();
+      router
+        .as_codegen()
+        .write_type(path, qubit::TypeScript::new())
+        .unwrap();
+
+      log::info!("Successfully write server type to `{path}`");
     }
   }
 }

@@ -2,6 +2,7 @@
 name = "pick-and-put-proxy"
 version = "0.1.0"
 edition = "2024"
+default-run = "main"
 
 [dependencies]
 thiserror = { workspace = true }
