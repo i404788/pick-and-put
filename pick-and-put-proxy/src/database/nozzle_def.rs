@@ -1,30 +1,34 @@
-use std::iter;
+use facet::Facet;
+use feox_db::{DatabaseModel, Key};
+use ulid::Ulid;
 
-use crate::database::DatabaseEntry;
+use crate::database::ImageEntry;
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct NozzleDef {
-  pub id: uuid::Uuid,
+  #[ts(as = "String")]
+  pub id: ulid::Ulid,
   pub name: String,
-  pub image: uuid::Uuid,
+  #[ts(as = "String")]
+  pub image: ulid::Ulid,
 }
 
-impl DatabaseEntry for NozzleDef {
-  const PARTITION: &'static str = "nozzle_defs";
-
-  fn get_id(&self) -> uuid::Uuid {
-    self.id
+impl DatabaseModel for NozzleDef {
+  fn partition() -> &'static str {
+    "nozzle_defs"
   }
 
-  fn set_id(&mut self, id: uuid::Uuid) {
-    self.id = id;
-  }
+  fn pre_remove(key: Key) {
+    let table = feox_db::Table::<NozzleDef>::new();
+    let entry = table
+      .get_one(key)
+      .expect("Entry deleted before pre_remove hook");
+    let entry = entry.unarchived().unwrap();
 
-  fn image_ids(&self) -> impl Iterator<Item = &uuid::Uuid> {
-    iter::once(&self.image)
+    ImageEntry::mark_permanent(entry.image).unwrap();
   }
 }
 
-crate::make_db_routes!(NozzleDef);
+crate::make_feox_db_routes!(NozzleDef, Ulid);

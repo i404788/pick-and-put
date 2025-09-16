@@ -1,12 +1,25 @@
-use std::{fs, path::Path};
+use std::{
+  fs,
+  path::{Path, PathBuf},
+};
 
 use axum::routing::{get, post};
+use feox_db::{DatabaseModel, Table};
 use log::*;
-use pick_and_put_proxy::{axum_file_handler, get_router, stream_mjpeg};
+use pick_and_put_proxy::{
+  axum_file_handler,
+  database::Feeder,
+  get_router,
+  math::{Quaternion, Transform, Vec3},
+  stream_mjpeg,
+};
+use serde::{Serialize, de::DeserializeOwned};
 use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
 use clap::{Parser, Subcommand};
+use log::*;
+use ulid::Ulid;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -39,12 +52,64 @@ enum Commands {
     path: String,
   },
 
-  /// does testing things
+  /// Dump database to directory
   DumpDatabase {
-    /// lists values
-    #[arg(short, long)]
-    list: bool,
+    /// Output directory
+    #[arg(id = "output")]
+    output: PathBuf,
   },
+
+  /// Restore database from directory
+  RestoreDatabase {
+    // Clear databases that are imported
+    #[arg(short, long)]
+    clear: bool,
+
+    /// Dumped directory input
+    #[arg(id = "input")]
+    input: PathBuf,
+  },
+}
+
+fn preload_db() {
+  let feeder_table = Table::<Feeder>::new();
+  if feeder_table.is_empty().unwrap() {
+    for feeder_id in 1..=17 {
+      let feeder = Feeder::new(
+        feeder_id,
+        Vec3::new(-70. + 21. * (feeder_id - 1) as f32, 13.6, 0.),
+        0.,
+      );
+      feeder_table.set_one(feeder.id, &feeder).unwrap();
+    }
+
+    for feeder_id in 18..=33 {
+      let feeder = Feeder::new(
+        feeder_id,
+        Vec3::new(370.64 + 21. * (feeder_id - 18) as f32, 12.6, 0.),
+        0.,
+      );
+      feeder_table.set_one(feeder.id, &feeder).unwrap();
+    }
+
+    for feeder_id in 34..=50 {
+      let feeder = Feeder::new(
+        feeder_id,
+        Vec3::new(-67.64 + 21. * (feeder_id - 34) as f32, 510., 0.),
+        std::f32::consts::PI,
+      );
+      feeder_table.set_one(feeder.id, &feeder).unwrap();
+    }
+
+    for feeder_id in 51..=66 {
+      let feeder = Feeder::new(
+        feeder_id,
+        Vec3::new(373.26 + 21. * (feeder_id - 51) as f32, 509.24, 0.),
+        std::f32::consts::PI,
+      );
+      feeder_table.set_one(feeder.id, &feeder).unwrap();
+    }
+  }
 }
 
 async fn run_proxy(init_head: bool, no_init: bool) {
@@ -60,7 +125,8 @@ async fn run_proxy(init_head: bool, no_init: bool) {
   }
 
   info!("Cleaning images");
-  pick_and_put_proxy::clean_temp_images().unwrap();
+  pick_and_put_proxy::database::clean_temp_images().unwrap();
+  preload_db();
 
   fs::create_dir_all("uploads/images/").unwrap();
 
@@ -102,18 +168,72 @@ async fn run_proxy(init_head: bool, no_init: bool) {
   qubit_handle.stop().unwrap();
 }
 
-macro_rules! dump_to {
-  ($t: tt, $dir: expr) => {
-    let records = $t::db_get_all().unwrap();
-    let records: Vec<_> = records.into_iter().map(|v| (v.id, v)).collect();
-    let file = std::fs::File::create($dir.join($t::PARTITION)).expect("Could not create file!");
-    serde_json::to_writer(file, &records).unwrap();
-  };
+// TODO: convert to facet-json?
+pub fn dump_to<T: DatabaseModel + Serialize>(dir: &Path) {
+  let table = feox_db::Table::<T>::new();
+  if table.is_empty().unwrap() {
+    println!("table {} empty, skipping", T::partition());
+    return;
+  }
+  let dump: Vec<_> = table
+    .iter()
+    .map(|v| {
+      println!("Key {:?}", v.key);
+      (
+        ulid::Ulid::try_from(v.key.clone()).unwrap(),
+        v.unarchived().unwrap(),
+      )
+    })
+    .collect();
+  let partition = <T as feox_db::DatabaseModel>::partition();
+  let file =
+    std::fs::File::create(dir.join(format!("{}.json", partition))).expect("Could not create file!");
+  println!("Dumped {}", partition);
+  serde_json::to_writer(file, &dump).unwrap();
+}
+
+// #[derive(serde::Deserialize)]
+// pub struct UlidEntry<T>(
+//   #[serde(with = "ulid::serde::ulid_as_uuid")] pub ulid::Ulid,
+//   pub T,
+// );
+
+pub fn restore_from<T: DatabaseModel + DeserializeOwned>(dir: &Path, clear: bool) {
+  let table = feox_db::Table::<T>::new();
+  let partition = <T as feox_db::DatabaseModel>::partition();
+
+  let file_path = dir.join(format!("{}.json", partition));
+  if !file_path.exists() {
+    println!("{:?} doesn't exist, skipping", file_path);
+    return;
+  }
+
+  println!("Restoring path: {file_path:?}");
+  let file = std::fs::File::open(file_path).expect("Could not create file!");
+
+  let data: Vec<(Ulid, T)> = serde_json::from_reader(file).unwrap();
+  let data_len = data.len();
+
+  if clear {
+    let table = table
+      .clear(Some(data.into_iter().map(|v| (v.0, v.1))))
+      .unwrap();
+    println!("Approx len: {}", table.approx_len());
+  } else {
+    for entry in &data {
+      table.set_one(entry.0, &entry.1).unwrap();
+    }
+  }
+
+  println!("Restored {partition}, {} records", data_len);
 }
 
 #[tokio::main]
 async fn main() {
   env_logger::init();
+  feox_db::init(&feox_db::DbConfig {
+    path: "./data/".to_string(),
+  });
 
   let cli = Cli::parse();
 
@@ -121,20 +241,28 @@ async fn main() {
     Commands::Run { init_head, no_init } => {
       run_proxy(*init_head, *no_init).await;
     }
-    Commands::DumpDatabase { list } => {
+    Commands::DumpDatabase { output } => {
       use pick_and_put_proxy::database::*;
-      let path = Path::new("./dump/").to_path_buf();
-      if !path.exists() {
-        fs::create_dir(&path).unwrap();
+      if !output.exists() {
+        fs::create_dir(&output).unwrap();
       }
 
-      dump_to!(Tray, path);
-      dump_to!(NozzleDef, path);
-      dump_to!(ProgramDef, path);
-      dump_to!(ImageEntry, path);
-      dump_to!(CompDef, path);
+      // TODO: option for msgpack format
+      dump_to::<Tray>(output);
+      dump_to::<NozzleDef>(output);
+      dump_to::<ProgramDef>(output);
+      dump_to::<ImageEntry>(output);
+      dump_to::<CompDef>(output);
 
-      println!("Database dumped to {path:?}");
+      println!("Database dumped to {output:?}");
+    }
+    Commands::RestoreDatabase { clear, input } => {
+      use pick_and_put_proxy::database::*;
+      restore_from::<Tray>(input, *clear);
+      restore_from::<NozzleDef>(input, *clear);
+      restore_from::<ProgramDef>(input, *clear);
+      restore_from::<ImageEntry>(input, *clear);
+      restore_from::<CompDef>(input, *clear);
     }
     Commands::Bindings { path } => {
       let router = get_router();

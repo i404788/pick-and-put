@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use qubit::handler;
 
 use crate::database::ImageEntry;
+use crate::head::{HeadMoveTo, HeadPosition, get_moveman, move_wait};
+use crate::head::{get_aligned_xy, offsets::*};
 use crate::{RouteCtx, make_router};
 
 use crate::camera::{CameraSide, CaptureArgs};
@@ -10,6 +12,38 @@ use crate::camera::{CameraSide, CaptureArgs};
 #[handler(query)]
 async fn capture(_ctx: RouteCtx, side: CameraSide, args: CaptureArgs) -> crate::Result<ImageEntry> {
   Ok(super::capture(side, &args).await?.into())
+}
+
+#[handler(query)]
+async fn capture_xy(
+  _ctx: RouteCtx,
+  position: HeadMoveTo,
+  args: CaptureArgs,
+) -> crate::Result<ImageEntry> {
+  let moveman = get_moveman().await;
+
+  if let protocol::neoden_k1830::move_xy::NeodenMoveResp::HeadPosition {
+    current_x,
+    current_y,
+    ..
+  } = moveman.status().await?
+  {
+    let (align, camera) = closest_head_camera(current_x, current_y, position.x, position.y);
+    move_wait(HeadMoveTo {
+      x: position.x,
+      y: position.y,
+      align,
+      speed: None,
+      acceleration: None,
+    })
+    .await?;
+
+    return Ok(super::capture(camera, &args).await?.into());
+  }
+
+  Err(crate::PnpError::Timeout(
+    "Couldn't get position".to_string(),
+  ))
 }
 
 #[handler(query, name = "captureNozzle")]
@@ -43,6 +77,7 @@ async fn capture_all_nozzles(
 make_router!(
   //
   capture,
+  capture_xy,
   capture_nozzle,
   capture_all_nozzles,
 );

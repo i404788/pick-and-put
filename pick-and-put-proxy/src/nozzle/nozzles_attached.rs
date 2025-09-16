@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 #[qubit::ts]
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct NozzlesAttached {
-  pub nozzles: BTreeMap<u8, uuid::Uuid>,
+  #[ts(as = "BTreeMap<u8, String>")]
+  pub nozzles: BTreeMap<u8, ulid::Ulid>,
 }
 
 impl NozzlesAttached {
@@ -23,7 +24,7 @@ impl NozzlesAttached {
     }
   }
 
-  pub fn insert(&mut self, id: u8, nozzle_def_id: uuid::Uuid) {
+  pub fn insert(&mut self, id: u8, nozzle_def_id: ulid::Ulid) {
     self.nozzles.insert(id, nozzle_def_id);
   }
 

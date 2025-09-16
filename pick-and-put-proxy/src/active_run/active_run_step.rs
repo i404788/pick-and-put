@@ -1,12 +1,13 @@
 use std::collections::BTreeMap;
 use std::f32::consts::PI;
 
+use feox_db::Table;
 use nalgebra::{Matrix3, Vector2};
 use protocol::math::RangeFieldF32;
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_run::{ActiveRunNext, active_run_step_continues};
-use crate::database::{CompDef, DatabaseEntryDb, ProgramDefComp};
+use crate::database::{CompDef, ProgramDefComp};
 use crate::nozzle::get_nozzleman;
 use crate::*;
 
@@ -17,7 +18,8 @@ pub enum ActiveRunStep {
   PickUpFeeder {
     nozzle_id: u8,
     feeder_id: u8,
-    comp_def_id: uuid::Uuid,
+    #[ts(as = "String")]
+    comp_def_id: ulid::Ulid,
   },
 
   PlaceDown {
@@ -25,7 +27,8 @@ pub enum ActiveRunStep {
     pcb_x: f32,
     pcb_y: f32,
     rotation: f32,
-    comp_def_id: uuid::Uuid,
+    #[ts(as = "String")]
+    comp_def_id: ulid::Ulid,
   },
 
   ScanNozzles {
@@ -41,6 +44,8 @@ impl ActiveRunStep {
     active: &mut super::ActiveRun,
     current_index: usize,
   ) -> crate::Result<Option<ActiveRunNext>> {
+    let table = Table::<CompDef>::new();
+
     match self {
       ActiveRunStep::PlaceDown {
         nozzle_id,
@@ -49,7 +54,9 @@ impl ActiveRunStep {
         pcb_y,
         comp_def_id,
       } => {
-        let comp_def = CompDef::db_get(comp_def_id)?;
+        let comp_def = table.get_one(ulid::Ulid::from(*comp_def_id))?;
+        let comp_def = comp_def.unarchived()?;
+
         let matrix_pcb = active.matrix_pcb.unwrap_or_else(|| {
           log::warn!("No PCB matrix set, using identity matrix");
           Matrix3::identity()
@@ -124,7 +131,9 @@ impl ActiveRunStep {
         nozzle_id,
         comp_def_id,
       } => {
-        let comp_def = CompDef::db_get(comp_def_id)?;
+        let comp_def = table.get_one(ulid::Ulid::from(*comp_def_id))?;
+        let comp_def = comp_def.unarchived()?;
+
         let from = pickplace::PickUpFrom::Feeder {
           feeder_id: *feeder_id,
           params: comp_def.feeder_params,
@@ -149,7 +158,8 @@ impl ActiveRunStep {
         let mut retry_steps = vec![];
 
         for (nozzle_id, program_comp) in expected {
-          let comp_def = CompDef::db_get(&program_comp.id)?;
+          let comp_def = table.get_one(program_comp.id)?;
+          let comp_def = comp_def.unarchived()?;
 
           let result = scan_single_nozzle(
             *nozzle_id,

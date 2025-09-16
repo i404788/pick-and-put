@@ -87,7 +87,7 @@ export function ActiveProgramActive({ $, send }: ActiveProgramProps) {
       resp.feederParams ??= {};
       resp.feederParams.confirmed = true;
 
-      await api.db.compDefs.put.mutate(resp).then(unwrap);
+      await api.db.compDefs.set.mutate(next.comp_def_id, resp).then(unwrap);
     }
 
     const ref = modal.confirm({

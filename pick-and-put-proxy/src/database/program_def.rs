@@ -1,10 +1,14 @@
-use crate::{database::DatabaseEntry, make_db_routes};
+use facet::Facet;
+use feox_db::{DatabaseModel, Key};
+use rkyv::{Archive, Deserialize, Serialize};
+use ulid::Ulid;
 
-#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct ProgramDef {
-  pub id: uuid::Uuid,
+  #[ts(as = "String")]
+  pub id: Ulid,
   pub name: String,
   pub description: Option<String>,
   pub kicad_file_path: String,
@@ -18,7 +22,9 @@ pub struct ProgramDef {
   pub last_used: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(
+  Debug, Clone, serde::Deserialize, serde::Serialize, Archive, Serialize, Deserialize, Facet,
+)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct ProgramDefFiducial {
@@ -28,27 +34,24 @@ pub struct ProgramDefFiducial {
   pub inverted: Option<bool>,
 }
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, PartialEq, PartialOrd)]
+#[derive(
+  Debug, Clone, serde::Deserialize, serde::Serialize, Archive, Serialize, Deserialize, Facet,
+)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct ProgramDefComp {
-  pub id: uuid::Uuid,
+  #[ts(as = "String")]
+  pub id: Ulid,
   pub value: Option<String>,
   pub angle: Option<f32>,
   pub x: f32,
   pub y: f32,
 }
 
-impl DatabaseEntry for ProgramDef {
-  const PARTITION: &'static str = "programs";
-
-  fn get_id(&self) -> uuid::Uuid {
-    self.id
-  }
-
-  fn set_id(&mut self, id: uuid::Uuid) {
-    self.id = id;
+impl DatabaseModel for ProgramDef {
+  fn partition() -> &'static str {
+    "programs"
   }
 }
 
-make_db_routes!(ProgramDef);
+crate::make_feox_db_routes!(ProgramDef, Ulid);

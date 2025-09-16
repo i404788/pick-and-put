@@ -1,10 +1,18 @@
-use crate::{database::DatabaseEntry, make_db_routes};
+use facet::Facet;
+use feox_db::{DatabaseModel, Key, Table};
+use rkyv::{Archive, Deserialize, Serialize};
+use ulid::Ulid;
 
-#[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
+use crate::database::ImageEntry;
+
+#[derive(
+  Debug, Clone, serde::Deserialize, serde::Serialize, Archive, Serialize, Deserialize, Facet,
+)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct Tray {
-  pub id: uuid::Uuid,
+  #[ts(as = "String")]
+  pub id: ulid::Ulid,
   pub name: String,
 
   /// Delta between slots in the tray.
@@ -15,8 +23,10 @@ pub struct Tray {
   pub slot_count_x: u32,
   pub slot_count_y: u32,
 
-  pub slot_empty_image: Option<uuid::Uuid>,
-  pub slot_filled_image: Option<uuid::Uuid>,
+  #[ts(as = "Option<String>")]
+  pub slot_empty_image: Option<ulid::Ulid>,
+  #[ts(as = "Option<String>")]
+  pub slot_filled_image: Option<ulid::Ulid>,
 
   pub last_used_x: f32,
   pub last_used_y: f32,
@@ -24,23 +34,26 @@ pub struct Tray {
   pub offset_z: Option<i16>,
 }
 
-impl DatabaseEntry for Tray {
-  const PARTITION: &'static str = "tray";
-
-  fn get_id(&self) -> uuid::Uuid {
-    self.id
+impl DatabaseModel for Tray {
+  fn partition() -> &'static str {
+    "tray"
   }
 
-  fn set_id(&mut self, id: uuid::Uuid) {
-    self.id = id;
-  }
+  fn pre_remove(key: Key) {
+    let table = Table::<Tray>::new();
+    let entry = table
+      .get_one(key)
+      .expect("Entry deleted before pre_remove hook");
+    let entry = entry.unarchived().unwrap();
 
-  fn image_ids(&self) -> impl Iterator<Item = &uuid::Uuid> {
-    self
+    for image in entry
       .slot_empty_image
       .iter()
-      .chain(self.slot_filled_image.iter())
+      .chain(entry.slot_filled_image.iter())
+    {
+      ImageEntry::mark_permanent(*image).unwrap();
+    }
   }
 }
 
-make_db_routes!(Tray);
+crate::make_feox_db_routes!(Tray, Ulid);

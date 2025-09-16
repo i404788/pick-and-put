@@ -1,10 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use super::ActiveRunStep;
+use feox_db::Table;
+use ulid::Ulid;
+
 use crate::{
   CameraSide, PnpError,
-  active_run::ActiveRun,
-  database::{CompDef, DatabaseEntryDb, NozzleDef, ProgramDef, ProgramDefComp},
+  active_run::{ActiveRun, ActiveRunStep},
+  database::{CompDef, NozzleDef, ProgramDef, ProgramDefComp},
   feeder::FeedersAttached,
   head::is_head_xy_ok,
   nozzle::NozzlesAttached,
@@ -15,8 +17,11 @@ use crate::{
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
 pub struct ActiveRunCompileArgs {
-  pub program_id: uuid::Uuid,
+  #[ts(as = "String")]
+  pub program_id: ulid::Ulid,
   pub components: Vec<CompileComp>,
+  #[ts(as = "BTreeMap<u8, String>")]
+  pub nozzles: BTreeMap<u8, ulid::Ulid>,
   pub request_amount: usize,
   pub rotate_90: bool,
 }
@@ -25,7 +30,8 @@ pub struct ActiveRunCompileArgs {
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
 pub struct CompileComp {
-  pub comp_def_id: uuid::Uuid,
+  #[ts(as = "String")]
+  pub comp_def_id: ulid::Ulid,
   pub value: Option<String>,
 
   #[serde(flatten)]
@@ -36,8 +42,15 @@ pub struct CompileComp {
 #[serde(tag = "in")]
 #[qubit::ts]
 pub enum CompileCompIn {
-  Feeder { feeder_id: u8 },
-  Tray { x: f32, y: f32, tray_id: uuid::Uuid },
+  Feeder {
+    feeder_id: u8,
+  },
+  Tray {
+    x: f32,
+    y: f32,
+    #[ts(as = "String")]
+    tray_id: ulid::Ulid,
+  },
   Ignore,
 }
 
@@ -60,7 +73,7 @@ impl CompileCompIn {
 }
 
 struct TrayMemory {
-  nr_memory: BTreeMap<uuid::Uuid, u32>,
+  nr_memory: BTreeMap<ulid::Ulid, u32>,
 }
 
 impl TrayMemory {
@@ -70,7 +83,7 @@ impl TrayMemory {
     }
   }
 
-  pub fn next(&mut self, tray_id: uuid::Uuid) -> u32 {
+  pub fn next(&mut self, tray_id: ulid::Ulid) -> u32 {
     let nr = self.nr_memory.entry(tray_id).or_insert(0);
     *nr += 1;
     *nr - 1
@@ -85,9 +98,10 @@ struct NozzleMemory {
 impl NozzleMemory {
   pub fn from_attached() -> crate::Result<Self> {
     let mut definitions: BTreeMap<u8, NozzleDef> = BTreeMap::new();
+    let table = Table::<NozzleDef>::new();
 
     for (nozzle_id, def_id) in NozzlesAttached::get().nozzles.iter() {
-      let nozzle_def = NozzleDef::db_get(def_id)?;
+      let nozzle_def = table.get_one(*def_id)?.unarchived()?;
       definitions.insert(*nozzle_id, nozzle_def);
     }
 
@@ -101,7 +115,7 @@ impl NozzleMemory {
     self.occupied.clear()
   }
 
-  pub fn next_dry(&self, allowed: Option<&[uuid::Uuid]>, from: &CompileCompIn) -> Option<u8> {
+  pub fn next_dry(&self, allowed: Option<&[Ulid]>, from: &CompileCompIn) -> Option<u8> {
     for (index, nozzle) in &self.definitions {
       if self.occupied.contains_key(index) {
         continue;
@@ -131,13 +145,13 @@ impl NozzleMemory {
 
   pub fn next(
     &mut self,
-    allowed: Option<&[uuid::Uuid]>,
+    allowed: Option<&[ulid::Ulid]>,
     from: &CompileCompIn,
     comp: ProgramDefComp,
   ) -> crate::Result<u8> {
     let Some(nozzle_id) = self.next_dry(allowed, from) else {
       return Err(PnpError::MissingNozzle {
-        allowed: allowed.map(|a| a.to_vec()),
+        allowed: allowed.map(|a| a.iter().map(|v| (*v).into()).collect()),
         value: comp.value,
       });
     };
@@ -196,7 +210,7 @@ pub fn gen_steps(
     .components
     .iter()
     .map(|v| ((v.comp_def_id, v.value.clone()), v.found_in.clone()))
-    .collect::<BTreeMap<(uuid::Uuid, Option<String>), CompileCompIn>>();
+    .collect::<BTreeMap<(ulid::Ulid, Option<String>), CompileCompIn>>();
 
   // All information needed to generate steps
   type PnpCommitment = (CompileCompIn, u8, ProgramDefComp);
@@ -217,7 +231,7 @@ pub fn gen_steps(
       output.push(match commit.0 {
         CompileCompIn::Feeder { feeder_id } => ActiveRunStep::PickUpFeeder {
           feeder_id,
-          comp_def_id: commit.2.id,
+          comp_def_id: commit.2.id.into(),
           nozzle_id: commit.1,
         },
 
@@ -243,23 +257,29 @@ pub fn gen_steps(
         pcb_x: program_def_comp.x,
         pcb_y: program_def_comp.y,
         rotation: program_def_comp.angle.unwrap_or(0.),
-        comp_def_id: program_def_comp.id,
+        comp_def_id: program_def_comp.id.into(),
       });
     }
   }
 
+  let table = Table::<CompDef>::new();
   for (comp_id, feeder) in feeder_index.iter() {
     if matches!(feeder, CompileCompIn::Ignore) {
       continue; // Skip components that are marked as Ignore
     }
 
-    let footprint = CompDef::db_get(&comp_id.0)?;
+    let footprint = table.get_one(ulid::Ulid::from(comp_id.0))?;
+    let footprint = footprint.unarchived()?;
 
     for (_, placement) in prog_index.range((
-      std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MIN)),
-      std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MAX)),
+      std::ops::Bound::Included(&(comp_id.0.into(), comp_id.1.clone(), usize::MIN)),
+      std::ops::Bound::Included(&(comp_id.0.into(), comp_id.1.clone(), usize::MAX)),
     )) {
-      let nozzles_allowed = footprint.allowed_nozzle_ids.as_ref().map(|ids| &ids[..]);
+      let nozzles_allowed = footprint
+        .allowed_nozzle_ids
+        .as_ref()
+        .map(|ids| ids.into_iter().map(|v| Ulid::from(*v)).collect::<Vec<_>>());
+      let nozzles_allowed = nozzles_allowed.as_ref().map(|v| v.as_ref());
 
       // No space for this component on nozzles, flush steps to program
       if nozzle_mem.next_dry(nozzles_allowed, feeder).is_none() {
@@ -278,7 +298,10 @@ pub fn gen_steps(
 }
 
 pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<ActiveRun> {
-  let program = ProgramDef::db_get(&args.program_id)?;
+  let table = Table::<ProgramDef>::new();
+  let program = table.get_one(Ulid::from(args.program_id))?;
+  let program = program.unarchived()?;
+
   let steps = gen_steps(&args, &program)?;
 
   Ok(ActiveRun {

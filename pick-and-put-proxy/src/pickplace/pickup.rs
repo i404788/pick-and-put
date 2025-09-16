@@ -2,11 +2,12 @@
 
 use std::time::Duration;
 
+use feox_db::Table;
 use protocol::neoden_k1830::move_nozzle::AirMode::Suck;
 use tokio::time::sleep;
 
 use crate::{
-  database::{self, DatabaseEntryDb, PickupParams},
+  database::{self, PickupParams},
   feeder::get_feederman,
   head::{self, Align, move_wait},
   nozzle::get_nozzleman,
@@ -31,7 +32,8 @@ pub enum PickUpFrom {
     rotation: Option<f32>,
   },
   Tray {
-    trayId: uuid::Uuid,
+    #[ts(as = "String")]
+    trayId: ulid::Ulid,
     slotNr: u32,
     startX: f32,
     startY: f32,
@@ -45,7 +47,7 @@ impl PickUpFrom {
   fn coords(&self) -> crate::Result<NozzlePosition> {
     let result: NozzlePosition = match self {
       PickUpFrom::Feeder { feeder_id, params } => {
-        let params = params.unwrap_or_default();
+        let params = params.clone().unwrap_or_default();
         let (x, y) = Position::Feeder(*feeder_id).into_xy()?;
 
         NozzlePosition::new(x, y, PICKUP_Z + params.offset_z.unwrap_or(0)).with_params(
@@ -69,8 +71,11 @@ impl PickUpFrom {
         startY,
         params,
       } => {
-        let params = params.unwrap_or_default();
-        let tray = database::tray::Tray::db_get(trayId)?;
+        let params = params.clone().unwrap_or_default();
+        let table = Table::<database::Tray>::new();
+
+        let tray = table.get_one(ulid::Ulid::from(*trayId))?;
+        let tray = tray.unarchived()?;
 
         let slotY = slotNr % tray.slot_count_y;
         let slotX = (slotNr - slotY) / tray.slot_count_y;

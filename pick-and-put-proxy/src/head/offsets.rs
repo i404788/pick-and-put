@@ -1,4 +1,6 @@
-use crate::ensure;
+use crate::{CameraSide, ensure};
+
+use super::Align;
 
 /// Lets say you want to set the nozzle to x
 /// This function returns the x when nozzle applied to it
@@ -8,6 +10,16 @@ pub fn nozzle_offset_xy(x: f32, y: f32, nozzle_id: u8) -> crate::Result<(f32, f3
   let offset = offsets.nozzles[nozzle_id as usize - 1];
 
   Ok((x + offset.x, y + offset.y))
+}
+
+pub fn closest_head_camera(head_x: f32, head_y: f32, x: f32, y: f32) -> (Align, CameraSide) {
+  if (head_x - CAMERA_LEFT_OFFSET.0 - x).powf(2.) + (head_y - CAMERA_LEFT_OFFSET.1 - y).powf(2.)
+    < (head_x - CAMERA_RIGHT_OFFSET.0 - x).powf(2.) + (head_y - CAMERA_RIGHT_OFFSET.1 - y).powf(2.)
+  {
+    (Align::CamLeft, CameraSide::Left)
+  } else {
+    (Align::CamRight, CameraSide::Right)
+  }
 }
 
 // The align offsets for the cameras as seen from the head center

@@ -1,25 +1,42 @@
+use facet::Facet;
+use feox_db::{DatabaseModel, Table};
 use image::{DynamicImage, GrayImage};
-use uuid::Uuid;
+use ulid::Ulid;
 
-use crate::{PnpError, database::DatabaseEntry};
+use crate::PnpError;
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts]
 pub struct ImageEntry {
-  pub id: uuid::Uuid,
+  #[ts(as = "String")]
+  pub id: ulid::Ulid,
   pub temp: bool,
   pub width: u32,
   pub height: u32,
 }
 
 impl ImageEntry {
-  pub fn mark_temp(uuid: &uuid::Uuid) -> Result<ImageEntry, PnpError> {
-    ImageEntry::db_mod(uuid, |f| f.temp = true)
+  pub fn mark_temp(id: ulid::Ulid) -> Result<ImageEntry, PnpError> {
+    let table = Table::<ImageEntry>::new();
+    let entry = table.get_one(id)?;
+    let mut image = entry.unarchived()?;
+
+    image.temp = true;
+
+    table.set_one(id, &image)?;
+    Ok(image)
   }
 
-  pub fn mark_permanent(uuid: &uuid::Uuid) -> Result<ImageEntry, PnpError> {
-    ImageEntry::db_mod(uuid, |f| f.temp = false)
+  pub fn mark_permanent(id: ulid::Ulid) -> Result<ImageEntry, PnpError> {
+    let table = Table::<ImageEntry>::new();
+    let entry = table.get_one(id)?;
+    let mut image = entry.unarchived()?;
+
+    image.temp = false;
+
+    table.set_one(id, &image)?;
+    Ok(image)
   }
 
   fn path(&self) -> String {
@@ -42,7 +59,7 @@ impl ImageEntry {
   pub fn upload(image: impl Into<DynamicImage>) -> Self {
     let image: DynamicImage = image.into();
     let entry = Self {
-      id: uuid::Uuid::new_v4(),
+      id: ulid::Ulid::new(),
       height: image.height(),
       width: image.width(),
       temp: true,
@@ -52,24 +69,28 @@ impl ImageEntry {
       .save(entry.path())
       .expect("Failed to save image to disk");
 
-    entry.db_put().expect("Failed to save ImageEntry");
+    let table = Table::<Self>::new();
+    table
+      .set_one(entry.id, &entry)
+      .expect("Failed to save ImageEntry");
+
     entry
   }
 }
 
-impl DatabaseEntry for ImageEntry {
-  const PARTITION: &'static str = "images";
-
-  fn get_id(&self) -> uuid::Uuid {
-    self.id
+impl DatabaseModel for ImageEntry {
+  fn partition() -> &'static str {
+    "images"
   }
 
-  fn set_id(&mut self, id: uuid::Uuid) {
-    self.id = id;
-  }
-
-  fn before_remove(&self) {
-    std::fs::remove_file(self.path()).expect("Failed to remove image file");
+  fn pre_remove(key: feox_db::Key) {
+    let table = Table::<Self>::new();
+    let entry = table
+      .get_one(key)
+      .expect("Entry deleted before pre_remove hook");
+    let entry = entry.unarchived().unwrap();
+    println!("Removing {}", entry.path());
+    std::fs::remove_file(entry.path()).expect("Failed to remove image file");
   }
 }
 
@@ -80,11 +101,13 @@ impl<T: Into<DynamicImage>> From<T> for ImageEntry {
 }
 
 #[qubit::handler(query, name = "getWebP")]
-pub fn get_webp(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<Vec<u8>> {
+pub fn get_webp(_ctx: crate::RouteCtx, uuid: String) -> crate::Result<Vec<u8>> {
   let mut bytes: Vec<u8> = Vec::new();
   let mut cursor = std::io::Cursor::new(&mut bytes);
 
-  let image = ImageEntry::db_get(&uuid)?;
+  let table = Table::<ImageEntry>::new();
+  let entry = table.get_one(ulid::Ulid::from_string(&uuid)?)?;
+  let image = entry.unarchived()?;
 
   // let size = image.width / 2;
 
@@ -98,26 +121,53 @@ pub fn get_webp(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<Vec<u8>> {
 }
 
 #[qubit::handler(query, name = "getUrl")]
-pub fn get_url(_ctx: crate::RouteCtx, uuid: Uuid) -> crate::Result<String> {
-  let image = ImageEntry::db_get(&uuid)?;
+pub fn get_url(_ctx: crate::RouteCtx, uuid: String) -> crate::Result<String> {
+  let table = Table::<ImageEntry>::new();
+  let entry = table.get_one(ulid::Ulid::from_string(&uuid)?)?;
+  let image = entry.unarchived()?;
+
   Ok(image.path().replace("uploads/", "/files/"))
 }
 
-use crate::database::DatabaseEntryDb;
-
 #[qubit::handler(query)]
-fn get(_ctx: crate::RouteCtx, uuid: uuid::Uuid) -> crate::Result<ImageEntry> {
-  ImageEntry::db_get(&uuid)
+fn get(_ctx: crate::RouteCtx, uuid: String) -> crate::Result<ImageEntry> {
+  let table = Table::<ImageEntry>::new();
+  let entry = table.get_one(ulid::Ulid::from_string(&uuid)?)?;
+  Ok(entry.unarchived()?)
 }
 
 #[qubit::handler(query)]
-async fn ids(_ctx: crate::RouteCtx) -> crate::Result<Vec<uuid::Uuid>> {
-  ImageEntry::db_list_ids()
+async fn ids(_ctx: crate::RouteCtx) -> crate::Result<Vec<String>> {
+  let table = Table::<ImageEntry>::new();
+
+  Ok(Result::from_iter(
+    table
+      .iter_keys()
+      .map(|v| Ulid::try_from(v).map(|v| v.to_string())),
+  )?)
 }
 
 #[qubit::handler(mutation)]
-async fn remove(_ctx: crate::RouteCtx, uuid: uuid::Uuid) -> crate::Result<()> {
-  ImageEntry::db_remove(&uuid)
+async fn remove(_ctx: crate::RouteCtx, uuid: String) -> crate::Result<()> {
+  let table = Table::<ImageEntry>::new();
+
+  Ok(table.delete_one(Ulid::from_string(&uuid)?)?)
+}
+
+pub fn clean_temp_images() -> Result<(), PnpError> {
+  let table = Table::<ImageEntry>::new();
+  let mut count = 0;
+
+  for entry in table.iter() {
+    let image = entry.unarchived()?;
+    if image.temp {
+      table.delete_one(entry.key)?;
+      count += 1
+    }
+  }
+
+  log::info!("{count} temp images removed");
+  Ok(())
 }
 
 crate::make_router!(get, ids, remove, get_url, get_webp);

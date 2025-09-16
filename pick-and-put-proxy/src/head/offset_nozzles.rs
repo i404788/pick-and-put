@@ -1,4 +1,5 @@
 use image::Luma;
+use imageproc::point::Point;
 use pick_and_put_lib::computer_vision::find_nozzle;
 
 use crate::{
@@ -50,11 +51,16 @@ impl OffsetNozzles {
 /// The expected offset per nozzle
 const EXPECTED_OFFSET_X: f32 = -21.0;
 
+fn convert_to_center_mm(src: Point<f32>, image_size: f32, side: crate::CameraSide) -> Point<f32> {
+  let offset = image_size / 2.0;
+  let src = Point::new(src.x - offset, src.y - offset);
+  Point::new(crate::px_to_mm(src.x, side), crate::px_to_mm(src.y, side))
+}
+
 pub async fn scan_offset_nozzles() -> crate::Result<()> {
   use crate::camera::{CameraSide, CaptureArgs, capture};
   use crate::head::{HeadMoveTo, move_wait as move_head};
   use crate::nozzle::move_wait as move_nozzle;
-  use crate::utils::QuickConversions;
 
   let mut current = OffsetNozzles::get();
   let (cam_x, cam_y) = crate::position::Position::CameraFront.get_xy()?;
@@ -84,9 +90,8 @@ pub async fn scan_offset_nozzles() -> crate::Result<()> {
     }
 
     let image_width = image.width() as f32; // To make it a center point.
-    let Some(center_point) = find_nozzle(image)
-      .map(|p| p.into_center_xy(image_width))
-      .map(|p| p.into_to_mm(CameraSide::Front))
+    let Some(center_point) =
+      find_nozzle(image).map(|p| convert_to_center_mm(p, image_width, CameraSide::Front))
     else {
       log::warn!("Could not find nozzle {nozzle_id}. Skipping");
       continue;
@@ -108,8 +113,7 @@ pub async fn scan_offset_nozzles() -> crate::Result<()> {
     move_nozzle(nozzle_id as u8, 20.0, None, None).await?;
 
     let second_scan = find_nozzle(image)
-      .map(|p| p.into_center_xy(image_width))
-      .map(|p| p.into_to_mm(CameraSide::Front))
+      .map(|p| convert_to_center_mm(p, image_width, CameraSide::Front))
       .ok_or(crate::PnpError::UnexpectedError(format!(
         "Second scan failed {nozzle_id}. Skipping"
       )))?;

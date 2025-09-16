@@ -49,7 +49,7 @@ export default function ComponentCaptureImage() {
   const { running: submitting, run: submit } = useFn(async () => {
     if (!imageRef) throw new Error("No image captured");
     const comp = await api.db.compDefs.get.query(compid).then(unwrap);
-    await api.db.compDefs.put.mutate({ ...comp, image: imageRef.id }).then(unwrap);
+    await api.db.compDefs.set.mutate(compid, { ...comp, image: imageRef.id }).then(unwrap);
 
     router.push(`/components/${compid}`);
   });

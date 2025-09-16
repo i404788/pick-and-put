@@ -4,11 +4,7 @@ use std::sync::LazyLock;
 
 use image::{DynamicImage, GenericImage, GenericImageView};
 
-use crate::{
-  WatchValue,
-  active_run::ActiveRunNext,
-  database::{DatabaseEntryDb, ImageEntry},
-};
+use crate::{WatchValue, active_run::ActiveRunNext, database::ImageEntry};
 
 use futures::Stream;
 
@@ -21,8 +17,11 @@ pub static ACTIVE_RUN_LOGS: LazyLock<WatchValue<Vec<RunLog>>> =
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunLog {
-  pub id: uuid::Uuid,
-  pub image: Option<uuid::Uuid>,
+  #[ts(as = "String")]
+  pub id: ulid::Ulid,
+  #[ts(as = "Option<String>")]
+  pub image: Option<ulid::Ulid>,
+
   pub step: Option<ActiveRunNext>,
   pub message: String,
 }
@@ -30,7 +29,7 @@ pub struct RunLog {
 impl RunLog {
   pub fn new(message: impl Into<String>) -> Self {
     Self {
-      id: uuid::Uuid::new_v4(),
+      id: ulid::Ulid::new(),
       image: None,
       step: None,
       message: message.into(),
@@ -75,12 +74,16 @@ impl RunLog {
       return self;
     };
 
-    let mut image = ImageEntry::db_get(&id).unwrap();
+    let table = feox_db::Table::<ImageEntry>::new();
+    let entry = table.get_one(ulid::Ulid::from(id)).unwrap();
+    let mut image = entry.unarchived().unwrap();
+
     let mut dyn_image = image.get_dynamic_image().unwrap();
     f(&mut dyn_image);
 
     image.set_dynamic_image(dyn_image);
-    image.db_put().expect("Unsaved");
+
+    table.set_one(entry.key, &image).expect("Unsaved");
 
     self
   }

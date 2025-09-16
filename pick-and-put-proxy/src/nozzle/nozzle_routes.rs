@@ -1,12 +1,8 @@
+use feox_db::Table;
 use qubit::handler;
 use std::collections::BTreeMap;
 
-use crate::{
-  RouteCtx,
-  database::{DatabaseEntryDb, NozzleDef},
-  make_router,
-  nozzle::get_nozzleman,
-};
+use crate::{RouteCtx, database::NozzleDef, make_router, nozzle::get_nozzleman};
 
 #[handler(mutation, name = "moveTo")]
 async fn move_to(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()> {
@@ -56,21 +52,22 @@ async fn rotate(_ctx: RouteCtx, args: super::NozzleRotate) -> crate::Result<()> 
 /// The key is the feeder ID, and the value is the component.
 #[qubit::handler(query, name = "getAttached")]
 async fn get_attached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> {
+  let table = Table::<NozzleDef>::new();
   super::NozzlesAttached::get()
     .nozzles
     .iter()
     .map(|(&id, &comp_def_id)| {
-      let comp_def = NozzleDef::db_get(&comp_def_id)?;
-      Ok((id, comp_def))
+      let comp_def = table.get_one(ulid::Ulid::from(comp_def_id))?;
+      Ok((id, comp_def.unarchived()?))
     })
     .collect()
 }
 
 /// Marks the following feeder to have component with the given ID in it.
 #[qubit::handler(mutation, name = "setAttached")]
-async fn set_attached(_ctx: RouteCtx, id: u8, nozzle_def_id: uuid::Uuid) -> crate::Result<()> {
+async fn set_attached(_ctx: RouteCtx, id: u8, nozzle_def_id: String) -> crate::Result<()> {
   let mut nozzles = super::NozzlesAttached::get();
-  nozzles.insert(id, nozzle_def_id);
+  nozzles.insert(id, ulid::Ulid::from_string(&nozzle_def_id).unwrap());
   nozzles.save();
 
   Ok(())

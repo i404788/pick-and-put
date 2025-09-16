@@ -53,9 +53,9 @@ export default function ProgramsPage() {
     const u8a = new Uint8Array(buff);
     const path = await uploadFile(file.name, u8a);
 
-    await Promise.all(compDefs.map((c) => api.db.compDefs.put.mutate(c).then(unwrap)));
+    await Promise.all(compDefs.map((c) => api.db.compDefs.set.mutate(c.id, c).then(unwrap)));
 
-    await api.db.programDefs.put.mutate({ ...program, kicadFilePath: path }).then(unwrap);
+    await api.db.programDefs.set.mutate(program.id, { ...program, kicadFilePath: path }).then(unwrap);
 
     $msg.success("Program created successfully");
     router.push(`/programs/${program.id}`);

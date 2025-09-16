@@ -163,7 +163,7 @@ export default setup({
         overwrite,
       );
 
-      await api.db.compDefs.put.mutate(entry).then(unwrap);
+      await api.db.compDefs.set.mutate(overwrite.id, entry).then(unwrap);
     },
   }),
 }).createMachine({
