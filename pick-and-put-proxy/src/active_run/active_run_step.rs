@@ -17,7 +17,8 @@ use crate::*;
 pub enum ActiveRunStep {
   PickUpFeeder {
     nozzle_id: u8,
-    feeder_id: u8,
+    #[ts(as = "String")]
+    feeder_id: ulid::Ulid,
     #[ts(as = "String")]
     comp_def_id: ulid::Ulid,
   },

@@ -4,7 +4,7 @@ mod placedown;
 struct NozzlePosition {
   x: f32,
   y: f32,
-  z: i16,
+  z: f32,
   rotation: f32,
 }
 
@@ -13,14 +13,14 @@ impl Default for NozzlePosition {
     Self {
       x: 0.0,
       y: 0.0,
-      z: 150, // Default Z position
+      z: 15.0, // Default Z position
       rotation: 0.0,
     }
   }
 }
 
 impl NozzlePosition {
-  pub fn new(x: f32, y: f32, z: i16) -> Self {
+  pub fn new(x: f32, y: f32, z: f32) -> Self {
     Self {
       x,
       y,
@@ -33,21 +33,10 @@ impl NozzlePosition {
     self.rotation = rotation;
     self
   }
-
-  pub fn with_params(self, params: PickupParams) -> Self {
-    Self {
-      x: self.x + params.offset_x.unwrap_or(0.0),
-      y: self.y + params.offset_y.unwrap_or(0.0),
-      z: self.z + params.offset_z.unwrap_or(0),
-      rotation: self.rotation + params.angle.unwrap_or(0.0),
-    }
-  }
 }
 
 pub use pickup::*;
 pub use placedown::*;
-
-use crate::database::PickupParams;
 
 pub mod routes {
   use super::pickup::PickUpFrom;

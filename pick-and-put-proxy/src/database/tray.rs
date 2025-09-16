@@ -31,7 +31,7 @@ pub struct Tray {
   pub last_used_x: f32,
   pub last_used_y: f32,
 
-  pub offset_z: Option<i16>,
+  pub offset_z: Option<f32>,
 }
 
 impl DatabaseModel for Tray {

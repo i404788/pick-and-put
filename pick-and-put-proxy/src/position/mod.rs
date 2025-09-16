@@ -1,7 +1,7 @@
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum Position {
-  Feeder(u8),
+  Feeder(#[ts(as = "String")] ulid::Ulid),
   OnPcb {
     x: f32,
     y: f32,

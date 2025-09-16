@@ -1,3 +1,5 @@
+use std::f32::consts::PI;
+
 use facet::Facet;
 use nalgebra::{Matrix4, Rotation, UnitQuaternion, Vector3, Vector4};
 
@@ -78,11 +80,36 @@ impl From<Quaternion> for nalgebra::UnitQuaternion<f32> {
 }
 
 /// A position describing XYZ (translational), and C (rotational around Z) axes
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize, Facet)]
 #[qubit::ts(optional_fields)]
 pub struct TransformXYZC {
   pub position: Vec3,
   pub c: f32,
+}
+
+impl TransformXYZC {
+  pub fn mirror_xy(self) -> Self {
+    TransformXYZC {
+      position: Vec3::new(-self.position.x, -self.position.y, self.position.z),
+      c: self.c + PI,
+    }
+  }
+
+  pub fn add_child(&self, other: &Self) -> Self {
+    let tf = Transform::from(*self);
+    let otf = Transform::from(*other);
+
+    let ntf = tf.add(&otf);
+    let euler = ntf.rotation.to_rotation().euler_angles();
+
+    assert!(euler.0.abs() < 0.1, "Unexpected X rotation in XYZC add");
+    assert!(euler.1.abs() < 0.1, "Unexpected Y rotation in XYZC add");
+
+    TransformXYZC {
+      position: ntf.position,
+      c: euler.2,
+    }
+  }
 }
 
 impl From<TransformXYZC> for Transform {

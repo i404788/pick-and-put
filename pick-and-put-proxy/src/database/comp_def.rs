@@ -3,7 +3,7 @@ use feox_db::{DatabaseModel, Table};
 use std::collections::BTreeMap;
 use ulid::Ulid;
 
-use crate::database::ImageEntry;
+use crate::{database::ImageEntry, math::TransformXYZC};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[serde(rename_all = "camelCase")]
@@ -43,10 +43,7 @@ pub struct CompDef {
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct PickupParams {
-  pub angle: Option<f32>,
-  pub offset_x: Option<f32>,
-  pub offset_y: Option<f32>,
-  pub offset_z: Option<i16>,
+  pub offset: Option<TransformXYZC>,
 
   /// Wether the component placement have been confirmed in a program.
   /// If this is false we will ask the first time we place this component.
@@ -54,14 +51,20 @@ pub struct PickupParams {
 }
 
 impl PickupParams {
+  /// NOTE: you shouldn't need this, since the feeder contains the rotation
   pub fn into_reverse(self) -> Self {
     Self {
-      angle: self.angle.map(|o| o + 180.),
-      offset_z: self.offset_z,
-      offset_x: self.offset_x.map(|o| -o),
-      offset_y: self.offset_y.map(|o| -o),
+      offset: self.offset.map(|v| v.mirror_xy()),
       confirmed: self.confirmed,
     }
+
+    // Self {
+    //   angle: self.angle.map(|o| o + PI),
+    //   offset_z: self.offset_z,
+    //   offset_x: self.offset_x.map(|o| -o),
+    //   offset_y: self.offset_y.map(|o| -o),
+    //   confirmed: self.confirmed,
+    // }
   }
 }
 

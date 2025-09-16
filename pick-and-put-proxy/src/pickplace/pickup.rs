@@ -7,28 +7,27 @@ use protocol::neoden_k1830::move_nozzle::AirMode::Suck;
 use tokio::time::sleep;
 
 use crate::{
-  database::{self, PickupParams},
-  feeder::get_feederman,
+  database::{self, Feeder, PickupParams},
+  feeder::{FeederAction, get_feederman},
   head::{self, Align, move_wait},
+  math::{TransformXYZC, Vec3},
   nozzle::get_nozzleman,
-  position::Position,
 };
-
-use super::NozzlePosition;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "from")]
 #[qubit::ts]
 pub enum PickUpFrom {
   Feeder {
-    feeder_id: u8,
+    #[ts(as = "String")]
+    feeder_id: ulid::Ulid,
     /// The `FeederParams` to use when picking up
-    params: Option<PickupParams>,
+    params: PickupParams,
   },
   Place {
     x: f32,
     y: f32,
-    z: Option<i16>,
+    z: Option<f32>,
     rotation: Option<f32>,
   },
   Tray {
@@ -37,32 +36,64 @@ pub enum PickUpFrom {
     slotNr: u32,
     startX: f32,
     startY: f32,
-    params: Option<PickupParams>,
+    params: PickupParams,
   },
 }
 
-const PICKUP_Z: i16 = -50;
+const PICKUP_Z: f32 = -5.0;
 
 impl PickUpFrom {
-  fn coords(&self) -> crate::Result<NozzlePosition> {
-    let result: NozzlePosition = match self {
+  /// Returns if anything was actuated
+  async fn actuate(&self, action: FeederAction) -> crate::Result<bool> {
+    match self {
       PickUpFrom::Feeder { feeder_id, params } => {
-        let params = params.clone().unwrap_or_default();
-        let (x, y) = Position::Feeder(*feeder_id).into_xy()?;
+        let table = Table::<Feeder>::new();
+        let feeder = table.get_one(*feeder_id)?;
+        let feeder = feeder.unarchived()?;
 
-        NozzlePosition::new(x, y, PICKUP_Z + params.offset_z.unwrap_or(0)).with_params(
-          if feeder_id > &33 {
-            params.into_reverse()
-          } else {
-            params
-          },
-        )
+        match feeder.behaviour {
+          database::Behaviour::FeederMan(id) => {
+            let feederman_mutex = get_feederman().await;
+            let mut feederman = feederman_mutex.lock().await;
+
+            match action {
+              FeederAction::Open => feederman.open_one(id as usize).await?,
+              FeederAction::Close => feederman.close_one(id as usize).await?,
+            }
+            return Ok(true);
+          }
+          _ => {}
+        }
+      }
+      _ => {}
+    };
+
+    Ok(false)
+  }
+
+  fn coords(&self) -> crate::Result<TransformXYZC> {
+    let result = match self {
+      PickUpFrom::Feeder { feeder_id, params } => {
+        let table = Table::<Feeder>::new();
+        let feeder = table.get_one(*feeder_id)?;
+        let feeder = feeder.unarchived()?;
+        let params = params.clone();
+        // let (x, y) = Position::Feeder(*feeder_id).into_xy()?;
+
+        // TODO: convert component params to TransformXYZC
+        let pickup_transform = if let Some(offset) = params.offset {
+          feeder.origin.add_child(&offset)
+        } else {
+          feeder.origin
+        };
+
+        pickup_transform
       }
 
-      PickUpFrom::Place { x, y, z, rotation } => {
-        let z = z.unwrap_or(z.unwrap_or(PICKUP_Z));
-        NozzlePosition::new(*x, *y, z).with_rotation(rotation.unwrap_or(0.0))
-      }
+      PickUpFrom::Place { x, y, z, rotation } => TransformXYZC {
+        position: Vec3::new(*x, *y, z.unwrap_or(PICKUP_Z)),
+        c: rotation.unwrap_or(0.),
+      },
 
       PickUpFrom::Tray {
         trayId,
@@ -71,7 +102,7 @@ impl PickUpFrom {
         startY,
         params,
       } => {
-        let params = params.clone().unwrap_or_default();
+        let params = params.clone();
         let table = Table::<database::Tray>::new();
 
         let tray = table.get_one(ulid::Ulid::from(*trayId))?;
@@ -82,8 +113,18 @@ impl PickUpFrom {
 
         let x = startX + slotX as f32 * tray.slot_delta_x;
         let y = startY + slotY as f32 * tray.slot_delta_y;
-        let z = PICKUP_Z + tray.offset_z.unwrap_or(0);
-        NozzlePosition::new(x, y, z).with_params(params)
+        let z = PICKUP_Z + tray.offset_z.unwrap_or(0.);
+
+        let tray_origin = TransformXYZC {
+          position: Vec3::new(x, y, z),
+          c: 0.,
+        };
+
+        if let Some(offset) = params.offset {
+          tray_origin.add_child(&offset)
+        } else {
+          tray_origin
+        }
       }
     };
 
@@ -106,24 +147,21 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   let nzid = args.nozzle_id;
   let speed_prec = args.speed_prec.unwrap_or(1.0);
 
-  let NozzlePosition { x, y, z, rotation } = args.from.coords()?;
+  let nozzle_transform = args.from.coords()?;
 
-  let feederman_mutex = get_feederman().await;
-
-  if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
-    let mut feederman = feederman_mutex.lock().await;
-    feederman.open_one(feeder_id as usize).await?;
-
+  if args.from.actuate(FeederAction::Open).await? {
     sleep(Duration::from_millis(50)).await;
   }
 
   let nozzleman = get_nozzleman().await;
-  nozzleman.rotate_nozzle(nzid, rotation, None, None).await?;
+  nozzleman
+    .rotate_nozzle(nzid, nozzle_transform.c, None, None)
+    .await?;
   nozzleman.wait_for_idle().await?;
 
   move_wait(head::HeadMoveTo {
-    x,
-    y,
+    x: nozzle_transform.position.x,
+    y: nozzle_transform.position.y,
     align: Align::Nozzle(nzid),
     speed: Some(500. * speed_prec),
     acceleration: Some(500. * speed_prec),
@@ -131,7 +169,7 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   .await?;
 
   nozzleman
-    .move_nozzle(nzid, z as f32 / 100., None, None)
+    .move_nozzle(nzid, nozzle_transform.position.z as f32 / 100., None, None)
     .await?;
   nozzleman.wait_for_idle().await?;
   nozzleman.set_air_control(nzid, Suck).await?;
@@ -142,10 +180,8 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
   nozzleman.wait_for_idle().await?;
 
-  if let PickUpFrom::Feeder { feeder_id, .. } = args.from {
-    let mut feederman = feederman_mutex.lock().await;
-    feederman.close_one(feeder_id as usize).await?;
-    // TODO: this delays is only needed between feeders with same id
+  if args.from.actuate(FeederAction::Close).await? {
+    // FIXME: this sleep is not always needed
     sleep(Duration::from_millis(75)).await;
   }
 

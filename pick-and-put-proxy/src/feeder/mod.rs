@@ -1,7 +1,5 @@
-mod feeder_routes;
 mod feeders_attached;
 
-pub use feeder_routes::router;
 use protocol::neoden_k1830::feeder::FeederMan;
 use tokio::sync::OnceCell;
 
