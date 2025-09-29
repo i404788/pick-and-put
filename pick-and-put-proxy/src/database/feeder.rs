@@ -118,7 +118,7 @@ async fn actuate(_ctx: RouteCtx, feeder_id: String, action: FeederAction) -> cra
   let feeder = feeder.unarchived()?;
 
   match feeder.behaviour {
-    Behaviour::Tray(_) => {}
+    Behaviour::Tray(_) => todo!("Trays need to be implemented"),
     Behaviour::FeederMan(id) => {
       let mut feederman = crate::feeder::get_feederman().await.lock().await;
 
@@ -127,6 +127,7 @@ async fn actuate(_ctx: RouteCtx, feeder_id: String, action: FeederAction) -> cra
         FeederAction::Close => feederman.close_one(id as usize).await?,
       };
     }
+    Behaviour::NoAction => {}
   };
 
   Ok(())
