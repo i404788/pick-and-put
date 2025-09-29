@@ -2,35 +2,35 @@
 import { Card, Popover, Select, Table, Tag } from "antd";
 import { useState } from "react";
 import * as R from "remeda";
-import type { CompDef, ProgramDef } from "@/bindings";
+import type { CompDef, Feeder, ProgramDef } from "@/bindings";
 import { unwrap, useApiContext } from "@/lib/api";
-import { repeat } from "@/lib/nozzles";
 import { useApi } from "@/lib/use-api";
 
-interface Feeder {
-  id: number;
-  name: string;
+type FeederInfoRow = Feeder & {
   component: CompDef | null;
   programIds: string[];
   value: string | null;
-}
+};
 
 export default function Page() {
   const api = useApiContext();
 
-  const { data: attached, reload: reloadAttached } = useApi(async (): Promise<Feeder[]> => {
-    const programs = await api.db.programDefs.getAll.query().then(unwrap);
+  const { data: attached, reload: reloadAttached } = useApi(async (): Promise<FeederInfoRow[]> => {
     const feeders = await api.db.feeders.getAll.query().then(unwrap);
 
-    const values = feeders.map(async (feeder: Feeder) => {
+    const values = feeders.map(async (feeder): Promise<FeederInfoRow> => {
       if (!feeder.attached) {
-        return { id: feeder.id, programIds: [], component: null, value: null };
+        return {
+          programIds: [],
+          component: null,
+          value: null,
+          ...feeder,
+        };
       }
 
       const [fpId, value] = feeder.attached;
       return {
-        id: feeder.id,
-        name: feeder.name,
+        ...feeder,
         component: await api.db.compDefs.get.query(fpId).then(unwrap),
         programIds: await api.db.compDefs.findReferencedPrograms.query(fpId).then(unwrap),
         value,
@@ -138,7 +138,7 @@ function ProgramPickTable({
   onUpdate,
 }: {
   program: ProgramDef;
-  attached: Feeder[];
+  attached: FeederInfoRow[];
   onUpdate?: () => void;
 }) {
   const api = useApiContext();
@@ -207,7 +207,7 @@ function ProgramPickTable({
                 style={{ width: "100%" }}
                 onChange={(value) => {
                   api.db.feeders.attachComponent //
-                    .mutate(value, comp.id, comp.value)
+                    .mutate(value, comp.id, comp.value!)
                     .then(unwrap)
                     .then(onUpdate);
                 }}
