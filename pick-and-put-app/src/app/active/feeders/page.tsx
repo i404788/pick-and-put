@@ -68,7 +68,19 @@ export default function Page() {
               <div className="flex gap-2">
                 {!row.component && <Tag color="yellow">Empty</Tag>}
                 {row.component && <Tag>{row.component.name}</Tag>}
-                {row.value && <Tag>{row.value}</Tag>}
+                {row.value && (
+                  <Tag
+                    closable
+                    onClose={() => {
+                      api.db.feeders.detachComponent //
+                        .mutate(row.id)
+                        .then(unwrap)
+                        .then(reloadAttached);
+                    }}
+                  >
+                    {row.value}
+                  </Tag>
+                )}
               </div>
             ),
           },
@@ -172,7 +184,20 @@ function ProgramPickTable({
               (a) => a.component?.id === comp.id && a.value === comp.value,
             );
             if (attachedTo) {
-              return <Tag color="green">Feeder {attachedTo.name}</Tag>;
+              return (
+                <Tag
+                  closable
+                  onClose={() =>
+                    api.db.feeders.detachComponent //
+                      .mutate(attachedTo.id)
+                      .then(unwrap)
+                      .then(onUpdate)
+                  }
+                  color="green"
+                >
+                  Feeder {attachedTo.name}
+                </Tag>
+              );
             }
 
             return (
@@ -181,7 +206,7 @@ function ProgramPickTable({
                 showSearch
                 style={{ width: "100%" }}
                 onChange={(value) => {
-                  api.db.feeders.attachComponent
+                  api.db.feeders.attachComponent //
                     .mutate(value, comp.id, comp.value)
                     .then(unwrap)
                     .then(onUpdate);
