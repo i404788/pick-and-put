@@ -54,7 +54,7 @@ impl PickupParams {
   /// NOTE: you shouldn't need this, since the feeder contains the rotation
   pub fn into_reverse(self) -> Self {
     Self {
-      offset: self.offset.map(|v| v.mirror_xy()),
+      offset: Some(self.offset.unwrap_or(TransformXYZC::IDENTITY).mirror_xy()),
       confirmed: self.confirmed,
     }
 

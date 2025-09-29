@@ -12,7 +12,7 @@ pub struct Vec3 {
 }
 
 impl Vec3 {
-  pub fn new(x: f32, y: f32, z: f32) -> Self {
+  pub const fn new(x: f32, y: f32, z: f32) -> Self {
     Vec3 { x, y, z }
   }
 }
@@ -88,6 +88,15 @@ pub struct TransformXYZC {
 }
 
 impl TransformXYZC {
+  pub const IDENTITY: Self = Self::new(0., 0., 0., 0.);
+
+  pub const fn new(x: f32, y: f32, z: f32, c: f32) -> Self {
+    TransformXYZC {
+      position: Vec3::new(x, y, z),
+      c,
+    }
+  }
+
   pub fn mirror_xy(self) -> Self {
     TransformXYZC {
       position: Vec3::new(-self.position.x, -self.position.y, self.position.z),
