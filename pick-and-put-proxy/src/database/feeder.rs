@@ -17,6 +17,7 @@ use crate::{
 pub enum Behaviour {
   Tray(#[ts(as = "String")] ulid::Ulid),
   FeederMan(u8),
+  NoAction,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]

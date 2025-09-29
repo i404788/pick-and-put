@@ -9,7 +9,7 @@ import {
   ToolOutlined,
 } from "@ant-design/icons";
 import { useMachine } from "@xstate/react";
-import { Button, Card, Descriptions, Empty, Form, Image, Input, InputNumber, Select } from "antd";
+import { Button, Card, Descriptions, Divider, Empty, Form, Image, Input, InputNumber, Select } from "antd";
 import { useParams } from "next/navigation";
 import { useContext, useEffect, useMemo, useState } from "react";
 import type { AnyEventObject, StateFrom } from "xstate";
@@ -22,25 +22,34 @@ import { unwrap, useApiContext, useFn } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { useCaptureArgs } from "@/components/capture-args";
 import useMessage from "antd/es/message/useMessage";
+import { Feeder } from "@/bindings";
+import { ulid } from "ulid";
 
 
-export default function CreateTrayPage() {
+export default function CreateFeederPage() {
   const api = useApiContext();
   const feederid = useParams().feederid as string;
 
   const [cArgs, $cArgs] = useCaptureArgs();
-  
+
   const {data: feeder,} = useApi(async () => {
-    return await api.db.feeders.get.query(feederid).then(unwrap);
+    if (feederid === 'new') {
+      return {id: ulid(), origin: {position: {x: 300, y: 300, z: 0}, c: 0}, name: "New Feeder", behaviour: "NoAction", namespace: "Custom"};
+    } else {
+      return await api.db.feeders.get.query(feederid).then(unwrap);
+    }
   });
 
-  const [xy, $xy] = useState<[number, number] | null>(null);
+  const [value, $value] = useState<Feeder>(feeder);
+
+  const [xy, $xy] = useState<[number, number] | null>(feeder ? [feeder.origin.position.x, feeder.origin.position.y] : null);
   const [image, $image] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       if (feeder) {
         if (!xy) {
+          $value(feeder)
           $xy([feeder.origin.position.x, feeder.origin.position.y]);
         } else {
           $image(await api.camera.capture_xy.query({x: xy![0], y: xy![1], align: "Center"}, {}).then(unwrap));
@@ -48,16 +57,24 @@ export default function CreateTrayPage() {
       }
     })();
   }, [feeder, xy]);
+
+  const { run: submit, running: submitting } = useFn(async () => {
+    if (!value || !feeder) return;
+
+    await api.db.feeders.set.mutate(feeder.id, { ...feeder, id: feeder.id }).then(unwrap);
+  });
   
 
   const onXY = async (x: number, y: number, e: MouseEvent) => {
       $xy([xy[0] - x, xy[1] - y]);
   };
-  
+
   const { src: calibSrc } = useWebP(image);
+  if (!feeder) return <div>Loading...</div>;
+   
 
   return (
-      <div>
+      <div className="grid gap-4 grid-cols-[auto_1fr]">
         <CameraSidebar
           src={calibSrc}
           error={false}
@@ -67,8 +84,15 @@ export default function CreateTrayPage() {
           args={{value: cArgs, onChange: (cArgs) => $cArgs(cArgs)}}
           onXY={onXY}
         />
-        <Card title="Offset XY">
+        <Card title="Parameters">
           <Form>
+            <Form.Item label="Name">
+              <Input
+                value={value?.name}
+                onChange={(ev) => $value({ ...value, name: ev.target.value })}
+              />
+            </Form.Item>
+
             <Form.Item label="X">
               <InputNumber
                 value={(xy?? [0,0])[0]}
@@ -82,6 +106,13 @@ export default function CreateTrayPage() {
               />
             </Form.Item>
           </Form>
+          <Divider />
+          <div className="flex justify-end">
+            <Button onClick={submit} loading={submitting} type="primary">
+              Submit
+            </Button>
+          </div>
+
         </Card>
 
       </div>

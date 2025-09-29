@@ -35,7 +35,7 @@ export default function Page() {
 
         in: "Feeder",
         feeder_id: feederId,
-      })),
+      })).filter(v => !!v.compDefId),
     });
   }
 
@@ -43,6 +43,7 @@ export default function Page() {
 
   const disabled = !value.programId;
   const { run: submit } = useFn(async (args: ActiveRunCompileArgs) => {
+    
     const resp = await api.activeRun.compile.mutate(args);
 
     if ("Err" in resp) {

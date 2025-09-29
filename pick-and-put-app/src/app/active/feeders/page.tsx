@@ -195,7 +195,7 @@ function ProgramPickTable({
                   }
                   color="green"
                 >
-                  Feeder {attachedTo.name}
+                  {attachedTo.name}
                 </Tag>
               );
             }
@@ -204,6 +204,9 @@ function ProgramPickTable({
               <Select
                 size="small"
                 showSearch
+                filterOption={(input, option) =>
+                  (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                }
                 style={{ width: "100%" }}
                 onChange={(value) => {
                   api.db.feeders.attachComponent //
