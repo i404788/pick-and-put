@@ -118,7 +118,6 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
 
     // XY Where origin is machine origin
     let fiducial_xy = Vector2::new(trans_fid.x + center_x, trans_fid.y + center_y);
-    let fiducial_xy = Vector2::new(trans_fid.x + center_x, trans_fid.y + center_y);
 
     // Found fiducial, add to dataset B
     dataset_b.push(fiducial_xy);

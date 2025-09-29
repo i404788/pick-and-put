@@ -90,7 +90,7 @@ async fn attach_component(
   let feeder = table.get_one(feeder_id)?;
   let mut feeder = feeder.unarchived()?;
 
-  feeder.attached = Some((fp_id, value.unwrap_or(String::new())));
+  feeder.attached = Some((fp_id, value.unwrap_or_default()));
   table.set_one(feeder_id, &feeder)?;
 
   Ok(())

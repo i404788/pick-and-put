@@ -1,16 +1,14 @@
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::BTreeMap;
 
 use feox_db::Table;
 use ulid::Ulid;
 
 use crate::{
-  active_run::ActiveRun,
+  PnpError,
+  active_run::{ActiveRun, ActiveRunStep},
   database::{CompDef, Feeder, NozzleDef, ProgramDef, ProgramDefComp},
-  feeder::FeedersAttached,
-  head::{is_head_xy_ok, offsets::nearest_frame_camera},
+  head::is_head_xy_ok,
   nozzle::NozzlesAttached,
-  position::Position,
-  CameraSide, PnpError,
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -140,52 +138,6 @@ impl NozzleMemory {
     self.occupied.insert(nozzle_id, comp);
     Ok(nozzle_id)
   }
-
-  pub fn placedown_nozzles(&mut self, steps: &mut Vec<ActiveProgramStep>) {
-    steps.push(ActiveProgramStep::ScanNozzles {
-      expected: self
-        .occupied
-        .iter()
-        .map(|(id, comp)| (*id, comp.clone()))
-        .collect(),
-      capture_args: Default::default(),
-    });
-
-    for (nozzle_id, program_def_comp) in self.occupied.iter() {
-      steps.push(ActiveRunStep::PlaceDown {
-        nozzle_id: *nozzle_id,
-        pcb_x: program_def_comp.x,
-        pcb_y: program_def_comp.y,
-        rotation: program_def_comp.angle.unwrap_or(0.),
-        comp_def_id: program_def_comp.id,
-      });
-    }
-
-    self.occupied.clear();
-  }
-}
-
-pub fn save_compile_args(args: ActiveRunCompileArgs) -> crate::Result<()> {
-  let table = Table::<Feeder>::new();
-
-  for comp in &args.components {
-    if let CompileCompIn::Feeder { feeder_id } = comp.found_in {
-      let feeder = table.get_one(feeder_id)?;
-      let mut feeder = feeder.unarchived()?;
-
-      feeder.attached = Some((comp.comp_def_id, comp.value.clone().unwrap_or_default()));
-
-      table.set_one(feeder_id, &feeder)?;
-    }
-  }
-
-  let mut nozzles_attached = NozzlesAttached::get();
-  for (id, nozzle_def_id) in &args.nozzles {
-    nozzles_attached.insert(*id, *nozzle_def_id);
-  }
-  nozzles_attached.save();
-
-  Ok(())
 }
 
 /// Partially optimized by clustering feeders
@@ -224,7 +176,7 @@ pub fn gen_steps(
     output: &mut Vec<ActiveRunStep>,
   ) {
     if commitments.is_empty() {
-      return Ok(());
+      return;
     }
 
     // Pickup
@@ -259,8 +211,6 @@ pub fn gen_steps(
         comp_def_id: program_def_comp.id,
       });
     }
-
-    Ok(())
   }
 
   let table = Table::<CompDef>::new();
@@ -284,7 +234,7 @@ pub fn gen_steps(
 
       // No space for this component on nozzles, flush steps to program
       if nozzle_mem.next_dry(nozzles_allowed, feeder).is_none() {
-        flush_commitments(std::mem::take(&mut commitments), &mut steps)?;
+        flush_commitments(std::mem::take(&mut commitments), &mut steps);
         nozzle_mem.clear();
       }
 
@@ -293,7 +243,7 @@ pub fn gen_steps(
     }
   }
 
-  flush_commitments(std::mem::take(&mut commitments), &mut steps)?;
+  flush_commitments(std::mem::take(&mut commitments), &mut steps);
 
   Ok(steps)
 }

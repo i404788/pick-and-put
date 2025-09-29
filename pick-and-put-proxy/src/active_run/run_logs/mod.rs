@@ -6,8 +6,6 @@ use image::{DynamicImage, GenericImage, GenericImageView};
 
 use crate::{WatchValue, active_run::ActiveRunNext, database::ImageEntry};
 
-use futures::Stream;
-
 pub static ACTIVE_RUN_LOGS: LazyLock<WatchValue<Vec<RunLog>>> =
   LazyLock::new(|| WatchValue::new(vec![]));
 

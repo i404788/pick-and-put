@@ -243,7 +243,7 @@ async fn main() {
     Commands::DumpDatabase { output } => {
       use pick_and_put_proxy::database::*;
       if !output.exists() {
-        fs::create_dir(&output).unwrap();
+        fs::create_dir(output).unwrap();
       }
 
       // TODO: option for msgpack format

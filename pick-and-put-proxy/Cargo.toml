@@ -55,10 +55,9 @@ fjall = "2.11.2"
 [features]
 default = []
 verify-scan = []
+simulate = []
 
 [patch.crates-io]
 facet-msgpack = { git = "https://github.com/i404788/facet-msgpack.git", rev = "6f63534" }
 
-[features]
-default = []
-simulate = []
+
