@@ -25,16 +25,16 @@ export default function Page() {
   });
 
   async function load() {
-    const feeders = await api.feeder.getAttached.query().then(unwrap);
+    const feeders = await api.db.feeders.getAll.query().then(unwrap);
 
     $value({
       ...value,
       components: Object.entries(feeders ?? {}).map(([feederId, attached]) => ({
-        compDefId: attached![0],
-        value: attached![1],
+        compDefId: attached.attached?.at(0),
+        value: attached.attached?.at(1),
 
         in: "Feeder",
-        feeder_id: +feederId,
+        feeder_id: feederId,
       })),
     });
   }

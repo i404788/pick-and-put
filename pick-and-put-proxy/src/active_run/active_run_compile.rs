@@ -18,8 +18,6 @@ pub struct ActiveRunCompileArgs {
   #[ts(as = "String")]
   pub program_id: ulid::Ulid,
   pub components: Vec<CompileComp>,
-  #[ts(as = "BTreeMap<u8, String>")]
-  pub nozzles: BTreeMap<u8, ulid::Ulid>,
   pub request_amount: usize,
   pub rotate_90: bool,
 }
@@ -266,12 +264,6 @@ pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<Active
       table.set_one(feeder_id, &feeder)?;
     }
   }
-
-  let mut nozzles_attached = NozzlesAttached::get();
-  for (id, nozzle_def_id) in &args.nozzles {
-    nozzles_attached.insert(*id, *nozzle_def_id);
-  }
-  nozzles_attached.save();
 
   Ok(ActiveRun {
     program,
