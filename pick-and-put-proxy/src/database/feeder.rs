@@ -96,6 +96,19 @@ async fn attach_component(
   Ok(())
 }
 
+#[qubit::handler(mutation, name = "detachComponent")]
+async fn detach_component(_ctx: RouteCtx, feeder_id: String) -> crate::Result<()> {
+  let table = Table::<Feeder>::new();
+  let feeder_id = Ulid::from_string(&feeder_id)?;
+  let feeder = table.get_one(feeder_id)?;
+  let mut feeder = feeder.unarchived()?;
+
+  feeder.attached = None;
+  table.set_one(feeder_id, &feeder)?;
+
+  Ok(())
+}
+
 #[qubit::handler(mutation, name = "actuate")]
 async fn actuate(_ctx: RouteCtx, feeder_id: String, action: FeederAction) -> crate::Result<()> {
   let table = Table::<Feeder>::new();
@@ -118,4 +131,11 @@ async fn actuate(_ctx: RouteCtx, feeder_id: String, action: FeederAction) -> cra
   Ok(())
 }
 
-crate::make_feox_db_routes!(Feeder, Ulid, get_feeders, attach_component, actuate);
+crate::make_feox_db_routes!(
+  Feeder,
+  Ulid,
+  get_feeders,
+  attach_component,
+  detach_component,
+  actuate
+);

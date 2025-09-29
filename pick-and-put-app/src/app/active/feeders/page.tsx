@@ -172,7 +172,20 @@ function ProgramPickTable({
               (a) => a.component?.id === comp.id && a.value === comp.value,
             );
             if (attachedTo) {
-              return <Tag color="green">Feeder {attachedTo.name}</Tag>;
+              return (
+                <Tag
+                  closable
+                  onClose={() =>
+                    api.db.feeders.detachComponent //
+                      .mutate(attachedTo.id)
+                      .then(unwrap)
+                      .then(onUpdate)
+                  }
+                  color="green"
+                >
+                  Feeder {attachedTo.name}
+                </Tag>
+              );
             }
 
             return (
@@ -181,7 +194,7 @@ function ProgramPickTable({
                 showSearch
                 style={{ width: "100%" }}
                 onChange={(value) => {
-                  api.db.feeders.attachComponent
+                  api.db.feeders.attachComponent //
                     .mutate(value, comp.id, comp.value)
                     .then(unwrap)
                     .then(onUpdate);
