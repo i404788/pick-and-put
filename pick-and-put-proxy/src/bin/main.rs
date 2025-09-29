@@ -32,7 +32,7 @@ enum Commands {
   /// Run proxy server
   Run {
     /// Skip init
-    #[arg(short, long, default_value_t = true)]
+    #[arg(short, long, default_value_t = false)]
     no_init: bool,
 
     /// If initializing, force re-init head

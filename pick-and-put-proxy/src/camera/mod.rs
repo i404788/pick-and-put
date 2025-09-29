@@ -41,7 +41,7 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Gray
     CameraSide::Left => &LEFT,
   };
 
-  let camera = match lock.get() {
+  let cameraman = match lock.get() {
     Some(c) => c,
     None => {
       let instance = CameraMan::new(match side {
@@ -63,7 +63,8 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Gray
     "Brightness must be between 0 and 1"
   );
 
-  let image = camera
+  cameraman.toggle_ready().await;
+  let image = cameraman
     .capture(
       args.brightness().abs(),
       args.flash_outer.unwrap_or(true),
