@@ -57,7 +57,7 @@ async fn get_attached(_ctx: RouteCtx) -> crate::Result<BTreeMap<u8, NozzleDef>> 
     .nozzles
     .iter()
     .map(|(&id, &comp_def_id)| {
-      let comp_def = table.get_one(ulid::Ulid::from(comp_def_id))?;
+      let comp_def = table.get_one(comp_def_id)?;
       Ok((id, comp_def.unarchived()?))
     })
     .collect()

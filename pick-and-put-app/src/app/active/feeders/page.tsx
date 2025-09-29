@@ -58,7 +58,7 @@ export default function Page() {
           {
             title: "Name",
             dataIndex: "name",
-            width: 50,
+            width: 80,
             align: "right",
           },
           {

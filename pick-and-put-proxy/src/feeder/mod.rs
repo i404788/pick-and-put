@@ -1,9 +1,5 @@
-mod feeders_attached;
-
 use protocol::neoden_k1830::feeder::FeederMan;
 use tokio::sync::OnceCell;
-
-pub use feeders_attached::*;
 
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
