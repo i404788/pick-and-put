@@ -24,9 +24,9 @@ export default function Page() {
 
     const values = feeders.map(async (feeder: Feeder) => {
       if (!feeder.attached) {
-        return { id: feeder.id, programIds: [], component: null, value: null};
+        return { id: feeder.id, programIds: [], component: null, value: null };
       }
-      
+
       const [fpId, value] = feeder.attached;
       return {
         id: feeder.id,
@@ -34,7 +34,7 @@ export default function Page() {
         component: await api.db.compDefs.get.query(fpId).then(unwrap),
         programIds: await api.db.compDefs.findReferencedPrograms.query(fpId).then(unwrap),
         value,
-      }
+      };
     });
 
     return Promise.all(values);
@@ -181,13 +181,15 @@ function ProgramPickTable({
                 showSearch
                 style={{ width: "100%" }}
                 onChange={(value) => {
-                  api.db.feeders.attachComponent.mutate(value, comp.id, comp.value).then(unwrap).then(onUpdate);
+                  api.db.feeders.attachComponent
+                    .mutate(value, comp.id, comp.value)
+                    .then(unwrap)
+                    .then(onUpdate);
                 }}
-                options={
-                  attached.map((v) => ({
-                    label: v.name,
-                    value: v.id
-                  })}
+                options={attached.map((v) => ({
+                  label: v.name,
+                  value: v.id,
+                }))}
               />
             );
           },
