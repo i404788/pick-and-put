@@ -1,3 +1,5 @@
+use protocol::neoden_k1830::camera::Camera;
+
 #[qubit::ts]
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum CameraSide {
@@ -6,6 +8,17 @@ pub enum CameraSide {
   Left,
   Front,
   Back,
+}
+
+impl From<CameraSide> for Camera {
+  fn from(value: CameraSide) -> Self {
+    match value {
+      CameraSide::Right => Camera::Right,
+      CameraSide::Left => Camera::Left,
+      CameraSide::Front => Camera::Front,
+      CameraSide::Back => Camera::Right,
+    }
+  }
 }
 
 #[qubit::ts(optional_fields)]

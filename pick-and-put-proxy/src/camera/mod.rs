@@ -6,8 +6,7 @@ mod side_aware_flip;
 
 pub use camera_routes::router;
 use image::GrayImage;
-
-use std::sync::OnceLock;
+use tokio::sync::OnceCell;
 
 use crate::ensure;
 
@@ -17,10 +16,21 @@ pub use px_conversion::*;
 
 use protocol::neoden_k1830::camera::*;
 
-static FRONT: OnceLock<CameraMan> = OnceLock::new();
-static BACK: OnceLock<CameraMan> = OnceLock::new();
-static RIGHT: OnceLock<CameraMan> = OnceLock::new();
-static LEFT: OnceLock<CameraMan> = OnceLock::new();
+static FRONT: tokio::sync::OnceCell<tokio::sync::Mutex<CameraMan>> = OnceCell::const_new();
+static BACK: tokio::sync::OnceCell<tokio::sync::Mutex<CameraMan>> = OnceCell::const_new();
+static RIGHT: tokio::sync::OnceCell<tokio::sync::Mutex<CameraMan>> = OnceCell::const_new();
+static LEFT: tokio::sync::OnceCell<tokio::sync::Mutex<CameraMan>> = OnceCell::const_new();
+
+pub async fn get_cameraman(side: CameraSide) -> &'static tokio::sync::Mutex<CameraMan> {
+  match side {
+    CameraSide::Front => &FRONT,
+    CameraSide::Right => &RIGHT,
+    CameraSide::Left => &LEFT,
+    CameraSide::Back => &BACK,
+  }
+  .get_or_init(async || tokio::sync::Mutex::new(CameraMan::new(side.into()).await))
+  .await
+}
 
 #[cfg(feature = "simulate")]
 pub async fn capture(side: CameraSide, _args: &CaptureArgs) -> crate::Result<GrayImage> {
@@ -34,44 +44,25 @@ pub async fn capture(side: CameraSide, _args: &CaptureArgs) -> crate::Result<Gra
 
 #[cfg(not(feature = "simulate"))]
 pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<GrayImage> {
-  let lock = match side {
-    CameraSide::Front => &FRONT,
-    CameraSide::Back => &BACK,
-    CameraSide::Right => &RIGHT,
-    CameraSide::Left => &LEFT,
-  };
-
-  let cameraman = match lock.get() {
-    Some(c) => c,
-    None => {
-      let instance = CameraMan::new(match side {
-        CameraSide::Front => Camera::Front,
-        CameraSide::Back => Camera::Back,
-        CameraSide::Right => Camera::Right,
-        CameraSide::Left => Camera::Left,
-      })
-      .await;
-
-      lock.set(instance).ok();
-      lock.get().unwrap()
-    }
-  };
-
+  let cameraman = get_cameraman(side).await;
+  let camera = cameraman.lock().await;
   ensure!(
     ARG,
     args.brightness().abs() <= 1.0,
     "Brightness must be between 0 and 1"
   );
 
-  cameraman.toggle_ready().await;
-  let image = cameraman
-    .capture(
-      args.brightness().abs(),
-      args.flash_outer.unwrap_or(true),
-      args.flash_middle.unwrap_or(true),
-      args.flash_inner.unwrap_or(true),
-    )
-    .await?;
+  let image = {
+    camera.toggle_ready().await;
+    camera
+      .capture(
+        args.brightness().abs(),
+        args.flash_outer.unwrap_or(true),
+        args.flash_middle.unwrap_or(true),
+        args.flash_inner.unwrap_or(true),
+      )
+      .await?
+  };
 
   let size = image.1 as u32;
   let mut gray_image = GrayImage::from_vec(size, size, image.0).ok_or(
