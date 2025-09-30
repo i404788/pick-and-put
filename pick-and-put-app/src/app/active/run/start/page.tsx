@@ -4,7 +4,7 @@ import useModal from "antd/es/modal/useModal";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import * as R from "remeda";
-import type { ActiveRunCompileArgs } from "@/bindings";
+import type { ActiveRunCompileArgs, Feeder } from "@/bindings";
 import { unwrap, useApiContext, useFn } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { RunErrorContent } from "./run-error-content";
@@ -24,8 +24,12 @@ export default function Page() {
     rotate90: false,
   });
 
+
+  const [feeders, $feeders] = useState<{[ulid: string]: Feeder}>({});
+
   async function load() {
     const feeders = await api.db.feeders.getAll.query().then(unwrap);
+    $feeders(feeders)
 
     $value({
       ...value,
@@ -35,6 +39,8 @@ export default function Page() {
 
         in: "Feeder",
         feeder_id: feederId,
+        feeder_name: attached.name,
+        feeder_namespace: attached.namespace,
       })).filter(v => !!v.compDefId),
     });
   }
@@ -95,7 +101,7 @@ export default function Page() {
       </Form>
 
       <RunStartNozzles program={program} value={value} setValue={$value} />
-      <RunStartComponents program={program} value={value} setValue={$value} />
+      <RunStartComponents program={program} feeders={feeders} value={value} setValue={$value} />
     </div>
   );
 }

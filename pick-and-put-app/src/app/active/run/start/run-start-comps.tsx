@@ -3,7 +3,7 @@ import { DownOutlined } from "@ant-design/icons";
 import { Button, Cascader, Dropdown, Empty, Table, Tag } from "antd";
 import { useState } from "react";
 import * as R from "remeda";
-import type { ActiveRunCompileArgs, CompileComp, ProgramDef } from "@/bindings";
+import type { ActiveRunCompileArgs, CompileComp, Feeder, ProgramDef } from "@/bindings";
 import { useApiContext } from "@/lib/api";
 import { repeat } from "@/lib/nozzles";
 import { useApi } from "@/lib/use-api";
@@ -11,10 +11,12 @@ import { useApi } from "@/lib/use-api";
 export function RunStartComponents(props: {
   program?: ProgramDef;
   value: ActiveRunCompileArgs;
+  feeders: {[ulid: string]: Feeder};
   setValue: (value: ActiveRunCompileArgs) => void;
 }) {
   const api = useApiContext();
   const { data: compDefs } = useApi(api.db.compDefs.getAll);
+  const { data: feederMap } = useApi(() => api.db.feeders.getFeeders.query());
 
   const [selected, $selected] = useState<{ id: string; value?: string }[]>([]);
 
@@ -64,7 +66,7 @@ export function RunStartComponents(props: {
             }
 
             if (foundIn.in === "Feeder") {
-              return <Tag color="blue">Feeder #{foundIn.feeder_id}</Tag>;
+              return <Tag color="blue">{foundIn.feeder_name}</Tag>;
             }
           },
         },
@@ -120,8 +122,9 @@ export function RunStartComponents(props: {
               size="small"
               showSearch
               style={{ width: "100%" }}
-              onChange={(path) => {
-                if (!path) {
+              onChange={([namespace, id]) => {
+                console.log(`Changed  ${namespace} ${id}`)
+                if (namespace === 'Ignore') {
                   props.setValue({
                     ...props.value,
                     components: props.value.components.filter(
@@ -137,48 +140,59 @@ export function RunStartComponents(props: {
                   in: "Ignore",
                 };
 
-                if (path[0].startsWith("feeder")) {
-                  placed = {
-                    ...placed,
-                    in: "Feeder",
-                    feeder_id: +path[1],
-                  };
-                }
-
+                let feeder = Object.values(props.feeders).find((v) => v.id == id);
+                console.assert(feeder, "Mismatch in feeder selector");
                 return props.setValue({
                   ...props.value,
                   components: [
                     ...props.value.components.filter(
                       (c) => c.compDefId !== comp.id || c.value !== comp.value,
                     ),
-                    placed,
+                    {
+                      ...placed,
+                      in: "Feeder",
+                      feeder_id: id,
+                      feeder_name: feeder.name,
+                      feeder_namespace: feeder.namespace
+                    },
                   ],
                 });
               }}
-              options={[
-                {
-                  label: "Feeder Front",
-                  value: "feeder-front",
-                  children: repeat(33).map((n) => ({
-                    // disabled: occupiedFeeders.includes(n),
-                    label: `Feeder ${n}`,
-                    value: n,
-                  })),
-                },
-                {
-                  label: "Feeder Back",
-                  value: "feeder-back",
-                  children: repeat(33).map((n) => ({
-                    // disabled: occupiedFeeders.includes(n),
-                    label: `Feeder ${n + 33}`,
-                    value: 33 + n,
-                  })),
-                },
-                {
-                  label: "Do not place",
-                  value: "Ignore",
-                },
-              ]}
+              options={Object.entries(feederMap ?? []).map(([namespace, feeders]) => ({
+                      value: namespace,
+                      label: namespace,
+                      children: Object.entries(feeders!).map(([name, id]) => ({
+                        label: name,
+                        value: id
+                      }))
+                  })).concat([
+                    {
+                      label: "Do not place",
+                      value: "Ignore",
+                    }
+                  ])
+                }
+              // {[
+              //   {
+              //     label: "Feeder Front",
+              //     value: "feeder-front",
+              //     children: repeat(33).map((n) => ({
+              //       // disabled: occupiedFeeders.includes(n),
+              //       label: `Feeder ${n}`,
+              //       value: n,
+              //     })),
+              //   },
+              //   {
+              //     label: "Feeder Back",
+              //     value: "feeder-back",
+              //     children: repeat(33).map((n) => ({
+              //       // disabled: occupiedFeeders.includes(n),
+              //       label: `Feeder ${n + 33}`,
+              //       value: 33 + n,
+              //     })),
+              //   },
+                
+              // ]}
             />
           ),
         },

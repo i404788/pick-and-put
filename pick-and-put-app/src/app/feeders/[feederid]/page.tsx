@@ -24,49 +24,52 @@ import { useCaptureArgs } from "@/components/capture-args";
 import useMessage from "antd/es/message/useMessage";
 import { Feeder } from "@/bindings";
 import { ulid } from "ulid";
+import { debounce, useDebounce } from "@/lib/debounce";
 
 
 export default function CreateFeederPage() {
   const api = useApiContext();
   const feederid = useParams().feederid as string;
+  const default_feeder = {id: ulid(), origin: {position: {x: 300, y: 300, z: 0}, c: 0}, name: "New Feeder", behaviour: "NoAction", namespace: "Custom"};
 
   const [cArgs, $cArgs] = useCaptureArgs();
+  const [value, $value] = useState<Feeder>(default_feeder);
 
   const {data: feeder,} = useApi(async () => {
     if (feederid === 'new') {
-      return {id: ulid(), origin: {position: {x: 300, y: 300, z: 0}, c: 0}, name: "New Feeder", behaviour: "NoAction", namespace: "Custom"};
+      return default_feeder;
     } else {
-      return await api.db.feeders.get.query(feederid).then(unwrap);
+      let feeder = await api.db.feeders.get.query(feederid).then(unwrap);
+      $value(feeder);
+      return feeder;
     }
   });
 
-  const [value, $value] = useState<Feeder>(feeder);
-
-  const [xy, $xy] = useState<[number, number] | null>(feeder ? [feeder.origin.position.x, feeder.origin.position.y] : null);
   const [image, $image] = useState<string | null>(null);
 
+  const updateCamera = useDebounce(async () => {
+    if (feeder) {
+          $image(await api.camera.capture_xy.query({x: value.origin.position.x,
+            y: value.origin.position.y,
+            align: "Center"}, {}).then(unwrap));
+    }
+  }, 500);
+
   useEffect(() => {
-    (async () => {
-      if (feeder) {
-        if (!xy) {
-          $value(feeder)
-          $xy([feeder.origin.position.x, feeder.origin.position.y]);
-        } else {
-          $image(await api.camera.capture_xy.query({x: xy![0], y: xy![1], align: "Center"}, {}).then(unwrap));
-        }
-      }
-    })();
-  }, [feeder, xy]);
+    updateCamera();
+  }, [feeder, value]);
 
   const { run: submit, running: submitting } = useFn(async () => {
     if (!value || !feeder) return;
 
-    await api.db.feeders.set.mutate(feeder.id, { ...feeder, id: feeder.id }).then(unwrap);
+    await api.db.feeders.set.mutate(feeder.id, { ...value, id: feeder.id }).then(unwrap);
   });
   
 
   const onXY = async (x: number, y: number, e: MouseEvent) => {
-      $xy([xy[0] - x, xy[1] - y]);
+      let newX = value.origin.position.x - x;
+      let newY = value.origin.position.y - y;
+      $value({...value, origin: {...value.origin, position: {...value.origin.position, x: newX, y: newY }}})
   };
 
   const { src: calibSrc } = useWebP(image);
@@ -95,16 +98,24 @@ export default function CreateFeederPage() {
 
             <Form.Item label="X">
               <InputNumber
-                value={(xy?? [0,0])[0]}
-                onChange={(offsetX) => $xy([offsetX ?? xy[0], xy[1]])}
+                value={value.origin.position.x}
+                onChange={(newX) => $value({...value, origin: {...value.origin, position: {...value.origin.position, x: newX ?? value.origin.position.x }}})}
               />
             </Form.Item>
             <Form.Item label="Y">
               <InputNumber
-                value={(xy ?? [0,0]) [1]}
-                onChange={(offsetY) => $xy([xy[0], offsetY ?? xy[1]])}
+                value={value.origin.position.y}
+                onChange={(newY) => $value({...value, origin: {...value.origin, position: {...value.origin.position, y: newY ?? value.origin.position.y }}})}
               />
             </Form.Item>
+
+            <Form.Item label="C">
+              <InputNumber
+                value={value.origin.c ?? 0}
+                onChange={(newC) => $value({...value, origin: {...value.origin, c: newC ?? value.origin.c }})}
+              />
+            </Form.Item>
+          
           </Form>
           <Divider />
           <div className="flex justify-end">
