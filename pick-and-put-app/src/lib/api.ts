@@ -38,6 +38,7 @@ export async function getRawWebP(image: ImageEntry | string, api: Api): Promise<
 
 export async function getWebP(image: ImageEntry | string): Promise<URL> {
   const id = typeof image === "string" ? image : image.id;
+  console.log(id)
   return new URL(`http://${API_URL}/files/images/${id}.webp`);
 }
 

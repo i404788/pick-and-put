@@ -8,21 +8,26 @@ import { assert } from "@/lib/assert";
 import { useApi } from "@/lib/use-api";
 import type { PickupParamsProps } from "./page";
 
-function sumXYZC(...values: TransformXYZC[]): TransformXYZC {
+export function sumXYZC(...values: TransformXYZC[]): TransformXYZC {
   if (values.length === 0) return { c: 0, position: { x: 0, y: 0, z: 0 } };
   if (values.length === 1) return values[0];
 
   const [first, ...rest] = values;
 
+
   return rest.reduce(
-    (a, b) => ({
-      c: a.c + b.c,
-      position: {
-        x: (a.position.x ?? 0) + (b.position.x ?? 0),
-        y: (a.position.y ?? 0) + (b.position.y ?? 0),
-        z: (a.position.z ?? 0) + (b.position.z ?? 0),
-      },
-    }),
+    (a, b) => {
+      let invac = Math.PI*2-a.c;
+      let bx = (b.position.x ?? 0);
+      let by = (b.position.y ?? 0);
+      return {
+        c: a.c + b.c,
+        position: {
+          x: (a.position.x ?? 0) + Math.cos(invac) * bx - Math.sin(invac) * by,
+          y: (a.position.y ?? 0) + Math.sin(invac) * bx + Math.cos(invac) * by,
+          z: (a.position.z ?? 0) + (b.position.z ?? 0),
+        },
+      }},
     first,
   );
 }

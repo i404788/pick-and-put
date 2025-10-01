@@ -32,7 +32,7 @@ export function PickupParamsDescription({ params, onChange, onPressEnter }: { pa
           children: (<InputNumber
                     value={toDegrees(params?.offset?.c ?? 0)}
                     onChange={(e) => {
-                        on_change({ ...params!, angle: toRadians(e ?? 0)})
+                        on_change({ ...params!, offset: {...params.offset, c: toRadians(e ?? 0)}})
                     }}
                     onPressEnter={onPressEnter}
                     className="w-full!"

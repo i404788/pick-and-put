@@ -5,25 +5,7 @@ import { unwrap } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { useApi } from "@/lib/use-api";
 import type { PickupParamsProps } from "./page";
-
-function sumXYZC(...values: TransformXYZC[]): TransformXYZC {
-  if (values.length === 0) return { c: 0, position: { x: 0, y: 0, z: 0 } };
-  if (values.length === 1) return values[0];
-
-  const [first, ...rest] = values;
-
-  return rest.reduce(
-    (a, b) => ({
-      c: a.c + b.c,
-      position: {
-        x: (a.position.x ?? 0) + (b.position.x ?? 0),
-        y: (a.position.y ?? 0) + (b.position.y ?? 0),
-        z: (a.position.z ?? 0) + (b.position.z ?? 0),
-      },
-    }),
-    first,
-  );
-}
+import { sumXYZC } from './pickup-params-1-offset-xy';
 
 type OffsetZForm = {
   z: number;

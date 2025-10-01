@@ -75,7 +75,7 @@ export function ActiveRunActions({
       const compDef = await api.db.compDefs.get.query(run.next.comp_def_id).then(unwrap);
       compDef.feederParams ??= {};
       compDef.feederParams.confirmed = true;
-      await api.db.compDefs.put.mutate(compDef).then(unwrap);
+      await api.db.compDefs.set.mutate(compDef.id, compDef).then(unwrap);
     }
 
     await stepOnce();

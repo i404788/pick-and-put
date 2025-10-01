@@ -1,5 +1,5 @@
 import type { HookAPI } from "antd/es/modal/useModal";
-import { type Api, getWebP, unwrap } from "@/lib/api";
+import { type Api, getRawWebP, getWebP, unwrap } from "@/lib/api";
 import { quickCrosshair } from "@/lib/quick-crosshair";
 
 export async function captureXY({
@@ -17,7 +17,7 @@ export async function captureXY({
 }) {
   const image = await api.activeRun.pcbXYCapture.mutate(x, y, nozzleId).then(unwrap);
 
-  const webp = await getWebP(api, image);
+  const webp = await getRawWebP(image, api);
   const src = await quickCrosshair(webp);
 
   modal.info({
