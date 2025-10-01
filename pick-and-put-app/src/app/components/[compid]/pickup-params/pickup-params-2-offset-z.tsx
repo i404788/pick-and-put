@@ -40,7 +40,19 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
     assert(state.params, "`params` is required");
 
     const { position } = sumXYZC(state.feeder, state.params);
+    await api.nozzle.moveTo //
+      .mutate({ id: state.nozzleId, position: position.z })
+      .then(unwrap);
+  }, state);
 
+  useEffect(() => void startup(), []);
+  async function startup() {
+    assert(state.nozzleId, "`nozzleId` is required");
+    assert(state.feederId, "`feederId` is required");
+    assert(state.feeder, "`feeder` is required");
+    assert(state.params, "`params` is required");
+
+    const { position } = sumXYZC(state.feeder, state.params);
     await api.db.feeders.actuate //
       .mutate(state.feederId, "Open")
       .then(unwrap);
@@ -48,11 +60,7 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
     await api.head.moveToWait
       .mutate({ x: position.x, y: position.y, align: { Nozzle: state.nozzleId } })
       .then(unwrap);
-
-    await api.nozzle.moveTo //
-      .mutate({ id: state.nozzleId, position: position.z })
-      .then(unwrap);
-  }, state);
+  }
 
   async function submit() {
     assert(state.feederId, "`feederId` is required");
