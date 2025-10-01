@@ -16,7 +16,7 @@ impl From<CameraSide> for Camera {
       CameraSide::Right => Camera::Right,
       CameraSide::Left => Camera::Left,
       CameraSide::Front => Camera::Front,
-      CameraSide::Back => Camera::Right,
+      CameraSide::Back => Camera::Back,
     }
   }
 }
