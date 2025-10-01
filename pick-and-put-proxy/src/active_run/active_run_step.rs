@@ -56,7 +56,7 @@ impl ActiveRunStep {
         pcb_y,
         comp_def_id,
       } => {
-        let comp_def = table.get_one(ulid::Ulid::from(*comp_def_id))?;
+        let comp_def = table.get_one(*comp_def_id)?;
         let comp_def = comp_def.unarchived()?;
 
         let matrix_pcb = active.matrix_pcb.unwrap_or_else(|| {
@@ -133,7 +133,7 @@ impl ActiveRunStep {
         nozzle_id,
         comp_def_id,
       } => {
-        let comp_def = table.get_one(ulid::Ulid::from(*comp_def_id))?;
+        let comp_def = table.get_one(*comp_def_id)?;
         let comp_def = comp_def.unarchived()?;
 
         let feeder_params = comp_def

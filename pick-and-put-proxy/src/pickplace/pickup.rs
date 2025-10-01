@@ -86,7 +86,7 @@ impl PickUpFrom {
 
       PickUpFrom::Place { x, y, z, rotation } => TransformXYZC {
         position: Vec3::new(*x, *y, z.unwrap_or(PICKUP_Z)),
-        c: rotation.unwrap_or(0.),
+        c: rotation.unwrap_or(0.).to_radians(),
       },
 
       PickUpFrom::Tray {
@@ -154,7 +154,7 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
     args.from.actuate(FeederAction::Open),
     async {
       nozzleman
-        .rotate_nozzle(nzid, nozzle_transform.c, None, None)
+        .rotate_nozzle(nzid, nozzle_transform.c.to_degrees(), None, None)
         .await?;
       nozzleman.wait_for_idle().await?;
       Ok::<(), PnpError>(())
