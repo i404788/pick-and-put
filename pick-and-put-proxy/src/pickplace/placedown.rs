@@ -65,6 +65,9 @@ impl PlacedownTo {
 }
 
 pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
+  #[cfg(feature = "simulate")]
+  return Ok(());
+
   let nzid = args.nozzle_id;
   let loc = args.to.coords()?;
   let speed_prec = args.speed_prec.unwrap_or(1.0);

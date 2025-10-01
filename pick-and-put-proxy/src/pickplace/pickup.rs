@@ -138,6 +138,9 @@ pub struct Pickup {
 }
 
 pub async fn pickup(args: &Pickup) -> crate::Result<()> {
+  #[cfg(feature = "simulate")]
+  return Ok(());
+
   let nzid = args.nozzle_id;
   let speed_prec = args.speed_prec.unwrap_or(1.0);
 

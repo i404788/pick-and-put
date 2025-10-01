@@ -6,6 +6,9 @@ use crate::{RouteCtx, database::NozzleDef, make_router, nozzle::get_nozzleman};
 
 #[handler(mutation, name = "moveTo")]
 async fn move_to(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()> {
+  #[cfg(feature = "simulate")]
+  return Ok(());
+
   let nozzleman = get_nozzleman().await;
 
   nozzleman
@@ -18,6 +21,9 @@ async fn move_to(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()>
 
 #[handler(mutation)]
 async fn reset(_ctx: RouteCtx) -> crate::Result<()> {
+  #[cfg(feature = "simulate")]
+  return Ok(());
+
   let nozzleman = get_nozzleman().await;
   nozzleman.reset().await?;
 
@@ -30,6 +36,9 @@ async fn action(
   nozzle_id: u8,
   do_action: super::NozzleAction,
 ) -> crate::Result<()> {
+  #[cfg(feature = "simulate")]
+  return Ok(());
+
   let nozzleman = get_nozzleman().await;
   nozzleman
     .set_air_control(nozzle_id, do_action.into())
