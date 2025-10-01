@@ -1,7 +1,12 @@
+use feox_db::Table;
+use ulid::Ulid;
+
+use crate::database::Feeder;
+
 #[qubit::ts]
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub enum Position {
-  // Feeder(#[ts(as = "String")] ulid::Ulid),
+  Feeder(#[ts(as = "String")] ulid::Ulid),
   OnPcb {
     x: f32,
     y: f32,
@@ -57,6 +62,13 @@ impl Position {
       //   let offset_x = Position::FEEDER_OFFSET * offset_times as f32;
       //   (start_x + offset_x, y)
       // }
+      Position::Feeder(feeder_id) => {
+        let table = Table::<Feeder>::new();
+        // let feeder_id = Ulid::from_string(&feeder_id)?;
+        let entry = table.get_one(*feeder_id)?;
+        let feeder = entry.unarchived()?;
+        (feeder.origin.position.x, feeder.origin.position.y)
+      }
       Position::OnPcb {
         x,
         y,
