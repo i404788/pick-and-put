@@ -12,8 +12,8 @@ export function ParamsOffsetXY({ $, send }: PickupParamsPageProps) {
         onXY={(x, y) =>
           send({
             type: "set.offsetXY",
-            offsetX: (value.offsetX ?? 0) - x,
-            offsetY: (value.offsetY ?? 0) - y,
+            offsetX: (value.offset?.position?.x ?? 0) - x,
+            offsetY: (value.offset?.position?.y ?? 0) - y,
           })
         }
         args={{
@@ -30,14 +30,14 @@ export function ParamsOffsetXY({ $, send }: PickupParamsPageProps) {
         <Form>
           <Form.Item label="X">
             <InputNumber
-              value={value.offsetX}
+              value={value.offset?.position.x}
               disabled={!$.can({ type: "set.offsetXY" })}
               onChange={(offsetX) => send({ type: "set.offsetXY", offsetX })}
             />
           </Form.Item>
           <Form.Item label="Y">
             <InputNumber
-              value={value.offsetY}
+              value={value.offset?.position.y}
               disabled={!$.can({ type: "set.offsetXY" })}
               onChange={(offsetY) => send({ type: "set.offsetXY", offsetY })}
             />

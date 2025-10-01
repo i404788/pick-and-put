@@ -77,15 +77,15 @@ impl Default for NozzleRotate {
 #[qubit::ts(optional_fields)]
 pub struct NozzleMoveTo {
   pub id: u8,
-  pub position: i16,
+  pub position: f32,
 
   pub speed: Option<u8>,
   pub accel: Option<u8>,
 }
 
 impl NozzleMoveTo {
-  pub const DOWN_POS: i16 = 6;
-  pub const UP_POS: i16 = 2006;
+  pub const DOWN_POS: f32 = 0.0;
+  pub const UP_POS: f32 = 20.0;
 
   #[allow(dead_code)]
   pub fn down(id: u8) -> Self {
@@ -104,7 +104,7 @@ impl NozzleMoveTo {
     }
   }
 
-  pub fn to(id: u8, position: i16) -> Self {
+  pub fn to(id: u8, position: f32) -> Self {
     Self {
       id,
       position,

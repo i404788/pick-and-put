@@ -50,7 +50,7 @@ export default function ProgramsPage() {
     await api.nozzle.moveTo
       .mutate({
         id: 1,
-        position: 150,
+        position: 1.50,
         speed: 50,
       })
       .then(unwrap);

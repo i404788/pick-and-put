@@ -25,7 +25,7 @@ export function TestingNozzles({ api }: { api: Api }) {
   }
 
   function up() {
-    api.nozzle.moveTo.mutate({ id, position: 2006 }).then(unwrap);
+    api.nozzle.moveTo.mutate({ id, position: 20 }).then(unwrap);
   }
 
   function moveTo() {
@@ -83,8 +83,8 @@ export function TestingNozzles({ api }: { api: Api }) {
 
         <InputNumber
           value={position}
-          step={10}
-          max={26000}
+          step={0.10}
+          max={26}
           onChange={$position}
           onPressEnter={() => moveTo()}
         />

@@ -31,10 +31,10 @@ export function ParamsOffsetZ({ $, send }: PickupParamsPageProps) {
         <Form labelCol={{ span: 4 }}>
           <Form.Item label="Z">
             <InputNumber
-              value={value.offsetZ}
-              step={20}
-              min={-500}
-              max={2000}
+              value={value.offset?.position.z}
+              step={0.2}
+              min={-5}
+              max={20}
               className="w-full!"
               disabled={!$.can({ type: "set.offsetZ" })}
               onChange={(offsetZ) => {

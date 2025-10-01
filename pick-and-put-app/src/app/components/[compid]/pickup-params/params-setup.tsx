@@ -13,7 +13,7 @@ export function ParamsSetup({ $, send }: PickupParamsPageProps) {
     for (const feeder of data) {
       if (!feeder.attached) continue;
       if (feeder.attached[0] !== $.context.compDefId) continue;
-      return send({ type: "set.setup", feederId: feeder.id });
+      return send({ type: "set.setup", feederId: feeder.id, feeder: feeder });
     }
   }, [data]);
   const { data: feederMap } = useApi(() => api.db.feeders.getFeeders.query());
@@ -35,18 +35,18 @@ export function ParamsSetup({ $, send }: PickupParamsPageProps) {
               showSearch
               placeholder="Please select feeder"
               onChange={([namespace, id]) => send({ type: "set.setup", feederId: id })}
-              options={Object.entries(feederMap ?? []).map([namespace, feeders] => ({
-                value: namespace,
-                label: namespace,
-                children: Object.entries(feeders).map([name, id] => ({
-                  label: name,
-                  value: id
-                }))
-              }))
+              options={Object.entries(feederMap ?? []).map(([namespace, feeders]) => ({
+                      value: namespace,
+                      label: namespace,
+                      children: Object.entries(feeders!).map(([name, id]) => ({
+                        label: name,
+                        value: id
+                      }))
+                  }))
               }
             />
           </Form.Item>
-          Found in: {$.context.feederId}
+          Found in: {$.context.feeder?.name}
           <div className="flex justify-end">
             <Button
               type="primary"

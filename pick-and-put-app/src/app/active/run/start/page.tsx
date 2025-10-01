@@ -38,7 +38,7 @@ export default function Page() {
         value: attached.attached?.at(1),
 
         in: "Feeder",
-        feeder_id: feederId,
+        feeder_id: attached.id,
         feeder_name: attached.name,
         feeder_namespace: attached.namespace,
       })).filter(v => !!v.compDefId),

@@ -9,7 +9,7 @@ async fn move_to(_ctx: RouteCtx, args: super::NozzleMoveTo) -> crate::Result<()>
   let nozzleman = get_nozzleman().await;
 
   nozzleman
-    .move_nozzle(args.id, args.position as f32 / 100., args.speed, args.accel)
+    .move_nozzle(args.id, args.position, args.speed, args.accel)
     .await?;
   nozzleman.wait_for_idle().await?;
 

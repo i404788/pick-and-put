@@ -3,6 +3,7 @@ import type {
   Align,
   CaptureArgs,
   CompDef,
+  Feeder,
   FeederAction,
   ImageEntry,
   NozzleAction,
@@ -21,9 +22,9 @@ function getOffset(
 ) {
   const reverse = feederId > 33;
   return {
-    x: initial.x + (params.offsetX ?? 0) * (reverse ? -1 : 1),
-    y: initial.y + (params.offsetY ?? 0) * (reverse ? -1 : 1),
-    z: initial.z + (params.offsetZ ?? 0),
+    x: initial.x + (params.offset?.position.x ?? 0) * (reverse ? -1 : 1),
+    y: initial.y + (params.offset?.position.y ?? 0) * (reverse ? -1 : 1),
+    z: initial.z + (params.offset?.position.z ?? 0),
   };
 }
 
@@ -43,7 +44,8 @@ export default setup({
       type: "tray" | "feeder";
 
       nozzleId?: number;
-      feederId?: number;
+      feederId?: string;
+      feeder?: Feeder;
       initial?: { x: number; y: number; z: number };
 
       imageRect?: AngledRect;
@@ -57,16 +59,16 @@ export default setup({
     setParams: assign({
       value: ({ context, event }) => ({
         ...context.value!,
-        offsetX: event.offsetX ?? context.value?.offsetX,
-        offsetY: event.offsetY ?? context.value?.offsetY,
-        offsetZ: event.offsetZ ?? context.value?.offsetZ,
+        offsetX: event.offsetX ?? context.value?.offset?.position.x,
+        offsetY: event.offsetY ?? context.value?.offset?.position.y,
+        offsetZ: event.offsetZ ?? context.value?.offset?.position.z,
       }),
     }),
   },
   actors: makeActors({
-    async getInitials(api: Api, feeder: number) {
-      const [x, y] = await api.positionOf.query({ Feeder: feeder }).then(unwrap);
-      return { x, y, z: -50 };
+    async getInitials(api: Api, feeder_id: string) {
+      const feeder = await api.db.feeders.get.query(feeder_id).then(unwrap);
+      return feeder.origin.position;
     },
 
     async getCompDef(api: Api, compDefId: string) {
@@ -74,12 +76,7 @@ export default setup({
     },
 
     async moveCaptureFeeder(api: Api, captA: CaptureArgs, feeder: number, x: number, y: number) {
-      const isLeft = feeder < 15 || (feeder > 33 && feeder < 51);
-      await api.head.moveToWait
-        .mutate({ x, y, align: isLeft ? "CamLeft" : "CamRight" })
-        .then(unwrap);
-
-      return api.camera.capture.query(isLeft ? "Left" : "Right", captA).then(unwrap);
+      return api.camera.capture_xy.query({x, y, align: "Center"}, captA).then(unwrap);
     },
 
     async captureNozzle(api: Api, captA: CaptureArgs, nozzle: number, feeder: number) {
@@ -109,7 +106,7 @@ export default setup({
 
     async nozzleTo(api: Api, nozzleId: number, pos: number | "up") {
       return api.nozzle.moveTo
-        .mutate({ position: pos === "up" ? 2000 : pos, id: nozzleId })
+        .mutate({ position: pos === "up" ? 20 : pos, id: nozzleId })
         .then(unwrap);
     },
 
@@ -133,16 +130,6 @@ export default setup({
       }
 
       return { imageRef, rect };
-    },
-
-    async headToFeeder(api: Api, feeder: number, x: number, y: number) {
-      await api.head.moveToWait
-        .mutate({
-          x,
-          y,
-          align: feeder < 15 || (feeder > 33 && feeder < 51) ? "CamLeft" : "CamRight",
-        })
-        .then(unwrap);
     },
 
     async headToNozzle(api: Api, nozzleId: number, x: number, y: number) {
@@ -205,6 +192,7 @@ export default setup({
               target: "edit",
 
               actions: assign({
+                feeder: ({ context, event }) => event.feeder ?? context.feeder,
                 feederId: ({ context, event }) => event.feederId ?? context.feederId,
                 nozzleId: ({ context, event }) => event.nozzleId ?? context.nozzleId,
               }),
@@ -277,8 +265,8 @@ export default setup({
               actions: assign({
                 value: ({ context, event }) => ({
                   ...context.value!,
-                  offsetX: context.value!.offsetX + (event.offsetX ?? 0),
-                  offsetY: context.value!.offsetY + (event.offsetY ?? 0),
+                  offsetX: context.value!.offset?.position.x + (event.offsetX ?? 0),
+                  offsetY: context.value!.offset?.position.y + (event.offsetY ?? 0),
                 }),
               }),
             },

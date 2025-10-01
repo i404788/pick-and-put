@@ -8,11 +8,13 @@ import {
 import { Avatar, Button, Dropdown, Table } from "antd";
 import useModal from "antd/es/modal/useModal";
 import * as R from "remeda";
-import { ActiveRun, ActiveRunStep } from "@/bindings";
+import { ActiveRun, ActiveRunStep, CompDef, Feeder } from "@/bindings";
 import { Api, getWebP, unwrap } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { quickCrosshair } from "@/lib/quick-crosshair";
 import { captureXY } from "./capture-xy";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 
 export function ActiveRunSteps({ run, api }: { run: ActiveRun; api: Api }) {
   function stepTo(step: number) {
@@ -22,6 +24,19 @@ export function ActiveRunSteps({ run, api }: { run: ActiveRun; api: Api }) {
   function stepUntil(step: number) {
     api.activeRun.runContinuesSet.mutate({ step }).then(unwrap);
   }
+
+  const [feeders, $feeders] = useState<{[ulid: string]: Feeder}>({});
+  const [comps, $comps] = useState<{[ulid: string]: CompDef}>({});
+
+  async function load() {
+    const feeders = await api.db.feeders.getAll.query().then(unwrap);
+    const comps = await api.db.compDefs.getMany.query(feeders.map(v => (v?.attached?? [])[0]).filter(v => !!v)).then(unwrap);
+    const feederMap = Object.fromEntries(feeders.map(v => [v.id, v]));
+    $feeders(feederMap)
+    $comps(comps)
+  }
+
+  useEffect(() => void load(), []);  
 
   return (
     <Table<ActiveRunStep>
@@ -79,6 +94,8 @@ export function ActiveRunSteps({ run, api }: { run: ActiveRun; api: Api }) {
               api={api}
               run={run}
               step={step}
+              feeder_index={feeders}
+              comp_index={comps}
               index={run.steps.indexOf(step)}
             />
           ),
@@ -98,11 +115,15 @@ function ActiveProgramStepLine({
   step,
   run,
   api,
+  feeder_index,
+  comp_index,
 }: {
   index: number;
   step: ActiveRunStep;
   run: ActiveRun;
   api: Api;
+  feeder_index: {[ulid: string]: Feeder};
+  comp_index: {[ulid: string]: CompDef};
 }) {
   const done = run.next?.type !== "Step" || run.next.step > index;
 
@@ -129,6 +150,9 @@ function ActiveProgramStepLine({
   const style = done ? { opacity: 0.3 } : {};
 
   if (step.type === "PickUpFeeder") {
+    // FIXME: format Nozzle {id} ({type}) from {feeder_name} {comp_name}
+    //
+    const component_id = feeder_index[step.feeder_id]?.attached[0];
     return (
       <div className="flex gap-2 items-center">
         <Avatar
@@ -137,7 +161,9 @@ function ActiveProgramStepLine({
           icon={<ArrowUpOutlined />}
         />
         <div style={style}>
-          Nozzle {step.nozzle_id} from Feeder {step.feeder_id}
+          Nozzle {step.nozzle_id} from
+          <Link href={`/feeders/${step.feeder_id}`}> {feeder_index[step.feeder_id]?.name} </Link>
+          (<Link href={`/components/${component_id}`}>{comp_index[component_id]?.name}</Link> {(feeder_index[step.feeder_id]?.attached??[])[1]})
         </div>
       </div>
     );
