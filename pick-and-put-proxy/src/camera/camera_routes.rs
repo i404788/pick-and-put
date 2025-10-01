@@ -14,12 +14,15 @@ async fn capture(_ctx: RouteCtx, side: CameraSide, args: CaptureArgs) -> crate::
   Ok(super::capture(side, &args).await?.into())
 }
 
-#[handler(query)]
+#[handler(query, name = "captureXY")]
 async fn capture_xy(
   _ctx: RouteCtx,
   position: HeadMoveTo,
   args: CaptureArgs,
 ) -> crate::Result<ImageEntry> {
+  #[cfg(feature = "simulate")]
+  return Ok(super::capture(CameraSide::Left, &args).await?.into());
+
   let moveman = get_moveman().await;
 
   if let protocol::neoden_k1830::move_xy::NeodenMoveResp::HeadPosition {

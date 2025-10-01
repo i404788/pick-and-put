@@ -6,11 +6,10 @@ import { ApiContext } from "@/components/layouts/context-provider";
 
 export type { QubitServer as Api } from "@/bindings";
 
-export const API_URL = "192.168.3.168:9944"; // Update this URL as needed
-// export const API_URL = "localhost:9944"; // Update this URL as needed
+export const API_URL = "localhost:9944"; // Update this URL as needed
 
 export function create_api(): Api {
-  return build_client<Api>(ws(`ws://${API_URL}/rpc`));
+  return build_client<Api>(ws(`/rpc`));
 }
 
 export function unwrap<P>(req: { Ok: P } | { Err: PnpError } | P): P {
@@ -30,22 +29,20 @@ export function useApiContext(): Api {
 
 export async function getRawWebP(image: ImageEntry | string, api: Api): Promise<Blob> {
   const id = typeof image === "string" ? image : image.id;
-    const resp = unwrap(await api.db.images.getWebP.query(id));
+  const resp = unwrap(await api.db.images.getWebP.query(id));
 
-    const bytes = Uint8Array.from(resp); // Ensure the data is in the correct format
-    return new Blob([bytes], { type: "image/webp" });
+  const bytes = Uint8Array.from(resp); // Ensure the data is in the correct format
+  return new Blob([bytes], { type: "image/webp" });
 }
-
 
 export async function getWebP(image: ImageEntry | string): Promise<URL> {
   const id = typeof image === "string" ? image : image.id;
-  return new URL(`http://${API_URL}/files/images/${id}.webp`)
+  return new URL(`http://${API_URL}/files/images/${id}.webp`);
 }
 
-export function useWebP(image: ImageEntry | undefined | string): { src?: URL; } {
+export function useWebP(image: ImageEntry | undefined | string): { src?: URL } {
   const api = useContext(ApiContext);
   const [src, $src] = useState<URL>();
-
 
   useEffect(() => {
     if (image) {
