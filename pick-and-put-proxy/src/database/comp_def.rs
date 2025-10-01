@@ -86,6 +86,21 @@ impl DatabaseModel for CompDef {
   }
 }
 
+#[qubit::handler(query, name = "getMany")]
+pub fn get_many(_ctx: (), component_ids: Vec<String>) -> crate::Result<BTreeMap<String, CompDef>> {
+  let mut out = BTreeMap::new();
+
+  let table = Table::<super::CompDef>::new();
+  for idstr in component_ids.into_iter() {
+    let id = Ulid::from_string(&idstr)?;
+    let entry = table.get_one(id)?;
+    let comp = entry.unarchived()?;
+    out.insert(idstr, comp);
+  }
+
+  Ok(out)
+}
+
 #[qubit::handler(query, name = "findByFootprintIds")]
 pub fn find_by_footprint_ids(
   _ctx: (),
@@ -127,5 +142,6 @@ crate::make_feox_db_routes!(
   Ulid,
   // Other routes
   find_by_footprint_ids,
-  find_referenced_programs
+  find_referenced_programs,
+  get_many
 );
