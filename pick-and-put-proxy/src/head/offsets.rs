@@ -30,7 +30,7 @@ pub const CAM_BACK: (f32, f32) = (320.45, 514.8);
 
 pub fn nearest_frame_camera(head_x: f32, head_y: f32) -> CameraSide {
   if (head_x - CAM_BACK.0).powf(2.) + (head_y - CAM_BACK.1).powf(2.)
-    < (head_x - CAM_FRONT.0).powf(2.) + (head_x - CAM_FRONT.1).powf(2.)
+    < (head_x - CAM_FRONT.0).powf(2.) + (head_y - CAM_FRONT.1).powf(2.)
   {
     CameraSide::Back
   } else {
