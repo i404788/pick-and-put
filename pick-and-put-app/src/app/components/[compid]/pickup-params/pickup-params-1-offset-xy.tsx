@@ -67,8 +67,8 @@ export function PickupParamsOffsetXY({ api, state, $state }: PickupParamsProps) 
         className="w-64"
         imageEntry={imageEntry}
         onXY={(x, y) => {
-          params.position.x += x;
-          params.position.y += y;
+          params.position.x -= x;
+          params.position.y -= y;
           $state({ params });
           $cameraKey((k) => k + 1);
         }}

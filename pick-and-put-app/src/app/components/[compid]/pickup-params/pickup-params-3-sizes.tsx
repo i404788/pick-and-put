@@ -7,6 +7,7 @@ import { assert } from "@/lib/assert";
 import { useApi } from "@/lib/use-api";
 import { AngledRect, findBoundingRect, ImageWasm } from "@/pnp-lib/pick_and_put_lib";
 import type { PickupParamsProps } from "./page";
+import { fromPxToMm } from "@/lib/from-px-to-mm";
 
 type OffsetDoneForm = {
   sizeX: number;
@@ -33,6 +34,7 @@ export function PickupParamsSizes({ api, state, $state }: PickupParamsProps) {
       .query(nozzleId, "Front", { brightness_prec: 0.8 })
       .then(unwrap);
     await api.placedown.mutate(nozzleId, { to: "Waste" }).then(unwrap);
+    await api.db.feeders.actuate.mutate(feederId, "Close");
 
     const webp = await getRawWebP(imageRef, api);
     const bytes = new Uint8Array(await webp.arrayBuffer());
@@ -41,8 +43,8 @@ export function PickupParamsSizes({ api, state, $state }: PickupParamsProps) {
     const rect = findBoundingRect(wasmImage);
     if (rect) {
       wasmImage.drawAngledRect(rect);
-      form.setFieldValue("sizeX", rect.width);
-      form.setFieldValue("sizeY", rect.height);
+      form.setFieldValue("sizeX", fromPxToMm(rect.width, "Front"));
+      form.setFieldValue("sizeY", fromPxToMm(rect.height, "Front"));
     }
 
     return {

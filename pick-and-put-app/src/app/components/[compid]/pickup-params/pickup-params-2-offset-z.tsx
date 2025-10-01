@@ -62,11 +62,15 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
       .then(unwrap);
   }
 
+  async function cancel() {
+    await api.nozzle.reset.mutate();
+    assert(state.feederId, "`feederId` is required");
+    await api.db.feeders.actuate.mutate(state.feederId, "Close");
+  }
+
   async function submit() {
     assert(state.feederId, "`feederId` is required");
-    await api.nozzle.reset.mutate();
-    await api.db.feeders.actuate.mutate(state.feederId, "Close");
-    $state({ step: "done", params });
+    $state({ step: "sizes", params });
   }
 
   return (
@@ -86,6 +90,7 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
           name="z"
         >
           <InputNumber<number>
+            step={0.1}
             onChange={(z) => {
               params.position.z = z ?? 0;
               $state({ params });
@@ -99,6 +104,12 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
             htmlType="submit"
           >
             Next
+          </Button>
+          <Button
+            type="primary"
+            onClick={cancel}
+          >
+            Cancel
           </Button>
         </Form.Item>
       </Form>
