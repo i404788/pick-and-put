@@ -54,13 +54,12 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
       .then(unwrap);
   }, state);
 
-  async function onDestroy() {
+  async function submit() {
     assert(state.feederId, "`feederId` is required");
     await api.nozzle.reset.mutate();
     await api.db.feeders.actuate.mutate(state.feederId, "Close");
+    $state({ step: "done", params });
   }
-
-  useEffect(() => () => void onDestroy(), []);
 
   return (
     <Card
@@ -71,7 +70,7 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
         name="basic"
         labelCol={{ span: 5 }}
         initialValues={{ z: params.position.z }}
-        onFinish={() => $state({ step: "done", params })}
+        onFinish={() => submit()}
         autoComplete="off"
       >
         <Form.Item<OffsetZForm>
