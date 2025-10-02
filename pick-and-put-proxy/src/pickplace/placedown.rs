@@ -73,14 +73,7 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   let speed_prec = args.speed_prec.unwrap_or(1.0);
   let nozzleman = get_nozzleman().await;
 
-  move_wait(head::HeadMoveTo {
-    x: loc.x,
-    y: loc.y,
-    align: Align::Nozzle(nzid),
-    speed: Some(500. * speed_prec),
-    acceleration: Some(500. * speed_prec),
-  })
-  .await?;
+  move_wait(head::HeadMoveTo::new_nozzle(loc.x, loc.y, nzid).with_speed_prec(speed_prec)).await?;
 
   if matches!(args.to, PlacedownTo::Waste) {
     nozzleman.set_air_control(nzid, Blow).await?;

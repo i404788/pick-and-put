@@ -65,7 +65,7 @@ impl HeadMoveTo {
   }
 
   pub fn with_speed_prec(mut self, prec: f32) -> Self {
-    let prec = prec.clamp(0.0, 3.0);
+    let prec = prec.clamp(0.0, 5.0);
 
     self.speed = Some(Self::BASE_SPEED * prec);
     self.acceleration = Some(Self::BASE_ACCEL * prec);
