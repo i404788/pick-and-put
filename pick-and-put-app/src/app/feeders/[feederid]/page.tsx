@@ -142,6 +142,21 @@ export default function CreateFeederPage() {
             />
           </Form.Item>
 
+          <Form.Item label="Z">
+            <InputNumber
+              value={value.origin.position.z}
+              onChange={(newZ) =>
+                $value({
+                  ...value,
+                  origin: {
+                    ...value.origin,
+                    position: { ...value.origin.position, z: newZ ?? value.origin.position.z },
+                  },
+                })
+              }
+            />
+          </Form.Item>
+
           <Form.Item label="C">
             <InputNumber
               value={value.origin.c ?? 0}

@@ -39,9 +39,9 @@ export function CurrentRun({ run, api }: { run: ActiveRun; api: Api }) {
               label: "Speed",
               children: (
                 <InputNumber
-                  step={50}
+                  step={25}
                   min={50}
-                  max={300}
+                  max={800}
                   value={speed * 100}
                   onChange={(p) => $speed((p ?? 100) / 100)}
                   onPressEnter={submitSpeed}
