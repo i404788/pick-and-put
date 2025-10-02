@@ -159,13 +159,14 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
       nozzleman.wait_for_idle().await?;
       Ok::<(), PnpError>(())
     },
-    move_wait(head::HeadMoveTo {
-      x: nozzle_transform.position.x,
-      y: nozzle_transform.position.y,
-      align: Align::Nozzle(nzid),
-      speed: Some(500. * speed_prec),
-      acceleration: Some(500. * speed_prec),
-    }),
+    move_wait(
+      head::HeadMoveTo::new_nozzle(
+        nozzle_transform.position.x,
+        nozzle_transform.position.y,
+        nzid,
+      )
+      .with_speed_prec(speed_prec),
+    ),
   )
   .await;
 
