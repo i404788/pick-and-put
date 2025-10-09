@@ -66,7 +66,7 @@ async fn run_continues() {
       ActiveRunContinues::CompleteAll => {}
 
       ActiveRunContinues::CompleteOne => {
-        if matches!(program.next, super::ActiveRunNext::DetectMatrix) {
+        if matches!(program.next, super::ActiveRunNext::ConveyerMove) {
           RUN_STATE.replace(ActiveRunContinues::None).await;
           return;
         }
@@ -78,7 +78,7 @@ async fn run_continues() {
       }
 
       ActiveRunContinues::Step(until) => {
-        if let super::ActiveRunNext::Step { step } = program.next
+        if let super::ActiveRunNext::Step { step, .. } = program.next
           && step == until
         {
           RUN_STATE.replace(ActiveRunContinues::None).await;

@@ -3,6 +3,7 @@ use std::time::Duration;
 use protocol::neoden_k1830::conveyor::NeodenConveyorCommand;
 
 use crate::{
+  PnpError,
   active_run::{ActiveRun, ActiveRunContinues},
   conveyor::get_conveyorman,
 };
@@ -21,6 +22,7 @@ pub enum ActiveRunNext {
 
   Step {
     step: usize,
+    ttl: usize,
   },
 
   /// Confirm the just placed component.
@@ -41,6 +43,7 @@ pub enum ActiveRunNext {
   RetrySteps {
     steps: Vec<usize>,
     return_to: usize,
+    ttl: usize,
   },
 }
 
@@ -121,33 +124,57 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
       use super::active_run_step_next_detect_matrix::step_detect_matrix;
 
       step_detect_matrix(active).await?;
-      Ok(ActiveRunNext::Step { step: 0 })
+      Ok(ActiveRunNext::Step { step: 0, ttl: 3 })
     }
 
     ActiveRunNext::RetrySteps {
       ref steps,
       return_to,
+      ttl,
     } => {
+      if ttl == 0 {
+        Err(PnpError::UnexpectedError(format!(
+          "Max retries reached for steps {:?}",
+          steps
+        )))?;
+      }
+
+      let next_ttl = ttl.saturating_sub(1);
       let mut steps = steps.clone();
-      let _ignore = run_certain_step(active, steps.pop().unwrap()).await?;
+      let _ignore = run_certain_step(active, steps.pop().unwrap(), next_ttl).await?;
 
       if steps.is_empty() {
         // If this was the last step, we will return to the step that called us.
-        Ok(ActiveRunNext::Step { step: return_to })
+        Ok(ActiveRunNext::Step {
+          step: return_to,
+          ttl: next_ttl,
+        })
       } else {
         // If there are more steps to retry, we will retry the next one.
-        Ok(ActiveRunNext::RetrySteps { steps, return_to })
+        Ok(ActiveRunNext::RetrySteps {
+          steps,
+          return_to,
+          ttl,
+        })
       }
     }
 
-    ActiveRunNext::Step { step } => run_certain_step(active, step).await,
+    ActiveRunNext::Step { step, ttl } => run_certain_step(active, step, ttl).await,
 
     ActiveRunNext::ConfirmPlacedComponent { placedown_step, .. } => {
       Ok(if placedown_step + 1 < active.steps.len() {
         ActiveRunNext::Step {
           step: placedown_step + 1,
+          ttl: 3,
         }
       } else {
+        // Unload current PCB
+        let conveyorman = get_conveyorman().await;
+
+        tokio::time::timeout(Duration::from_secs(5), conveyorman.clear_pcb(pcb_width))
+          .await
+          .map_err(|_| crate::PnpError::UnexpectedError("Timeout unloading pcb".to_string()))??;
+
         ActiveRunNext::ConveyerMove
       })
     }
@@ -157,6 +184,7 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
 async fn run_certain_step(
   active: &mut super::ActiveRun,
   index: usize,
+  ttl: usize,
 ) -> crate::Result<ActiveRunNext> {
   let Some(step) = active.steps.get(index).cloned() else {
     return Err(crate::PnpError::UnexpectedError(format!(
@@ -164,9 +192,12 @@ async fn run_certain_step(
     )));
   };
 
-  Ok(step.run(active, index).await?.unwrap_or_else(|| {
+  Ok(step.run(active, index, ttl).await?.unwrap_or_else(|| {
     if index + 1 < active.steps.len() {
-      ActiveRunNext::Step { step: index + 1 }
+      ActiveRunNext::Step {
+        step: index + 1,
+        ttl: 3,
+      }
     } else {
       ActiveRunNext::ConveyerMove
     }

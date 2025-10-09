@@ -45,6 +45,7 @@ impl ActiveRunStep {
     &self,
     active: &mut super::ActiveRun,
     current_index: usize,
+    ttl: usize,
   ) -> crate::Result<Option<ActiveRunNext>> {
     let table = Table::<CompDef>::new();
 
@@ -205,6 +206,7 @@ impl ActiveRunStep {
             // Return to ME. To get scanned again.
             return_to: current_index,
             steps: retry_steps,
+            ttl,
           }))
         }
       }

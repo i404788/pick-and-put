@@ -245,7 +245,7 @@ impl ConveyorMan {
         Ok(())
     }
 
-    pub async fn clear_pcb(&mut self, pcb_length: f32) -> Result<(), PnpCommunicationError> {
+    pub async fn clear_pcb(&self, pcb_length: f32) -> Result<(), PnpCommunicationError> {
         // TODO: if pcb_length >= distance between block & sensor, special handling
         let status = self
             .socket
