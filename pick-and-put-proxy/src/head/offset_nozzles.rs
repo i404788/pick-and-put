@@ -5,7 +5,7 @@ use pick_and_put_lib::computer_vision::find_nozzle;
 use crate::head::NOZZLE_COUNT;
 
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-pub struct OffsetNozzle {
+pub struct OffsetToHead {
   /// The X offset oposed to the head center
   pub x: f32,
   /// The Y offset oposed to the head center
@@ -13,14 +13,16 @@ pub struct OffsetNozzle {
 }
 
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-pub struct OffsetNozzles {
-  pub nozzles: [OffsetNozzle; super::NOZZLE_COUNT],
+pub struct OffsetsToHead {
+  pub nozzles: [OffsetToHead; super::NOZZLE_COUNT],
+  pub camera_left: Option<OffsetToHead>,
+  pub camera_right: Option<OffsetToHead>,
 }
 
-impl OffsetNozzles {
+impl OffsetsToHead {
   const KEY: &str = "offset_nozzles";
 
-  pub fn get() -> Self {
+  pub fn load() -> Self {
     let slice = crate::keyspace::get_singleton_partition()
       .get(Self::KEY)
       .expect("Could not get feeders attached");
@@ -32,8 +34,16 @@ impl OffsetNozzles {
     }
   }
 
-  pub fn set(&mut self, id: usize, x: f32, y: f32) {
-    self.nozzles[id - 1] = OffsetNozzle { x, y };
+  pub fn set_nozzle(&mut self, id: usize, x: f32, y: f32) {
+    self.nozzles[id - 1] = OffsetToHead { x, y };
+  }
+
+  pub fn set_camera_left(&mut self, x: f32, y: f32) {
+    self.camera_left = Some(OffsetToHead { x, y });
+  }
+
+  pub fn set_camera_right(&mut self, x: f32, y: f32) {
+    self.camera_right = Some(OffsetToHead { x, y });
   }
 
   pub fn save(&self) {
@@ -45,7 +55,8 @@ impl OffsetNozzles {
 }
 
 /// The expected offset per nozzle
-const EXPECTED_OFFSET_X: f32 = -21.0;
+const EXPECTED_NOZZLE_OFFSET_X: f32 = -21.0;
+const EXPECTED_CAMERA_OFFSET_X: f32 = 118.5;
 
 fn convert_to_center_mm(src: Point<f32>, image_size: f32, side: crate::CameraSide) -> Point<f32> {
   let offset = image_size / 2.0;
@@ -58,7 +69,7 @@ pub async fn scan_offset_nozzles() -> crate::Result<()> {
   use crate::head::{HeadMoveTo, move_wait as move_head};
   use crate::nozzle::move_wait as move_nozzle;
 
-  let mut current = OffsetNozzles::get();
+  let mut current = OffsetsToHead::load();
   let (cam_x, cam_y) = crate::position::Position::CameraFront.get_xy()?;
 
   let mut cargs = CaptureArgs::flash();
@@ -66,7 +77,7 @@ pub async fn scan_offset_nozzles() -> crate::Result<()> {
   cargs.flash_inner = Some(false);
 
   for nozzle_id in 1..=NOZZLE_COUNT {
-    let expected_offset_x = EXPECTED_OFFSET_X * (nozzle_id as f32 - 4.5);
+    let expected_offset_x = EXPECTED_NOZZLE_OFFSET_X * (nozzle_id as f32 - 4.5);
     let expected_offset_y = 0.45;
 
     move_head(HeadMoveTo::new(
@@ -123,7 +134,7 @@ pub async fn scan_offset_nozzles() -> crate::Result<()> {
       continue;
     }
 
-    current.set(nozzle_id, offset_x, offset_y);
+    current.set_nozzle(nozzle_id, offset_x, offset_y);
   }
 
   current.save();

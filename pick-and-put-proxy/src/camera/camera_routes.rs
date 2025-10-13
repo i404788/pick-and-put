@@ -3,8 +3,7 @@ use std::collections::BTreeMap;
 use qubit::handler;
 
 use crate::database::ImageEntry;
-use crate::head::{HeadMoveTo, HeadPosition, get_moveman, move_wait};
-use crate::head::{get_aligned_xy, offsets::*};
+use crate::head::{HeadMoveTo, get_moveman, move_wait, nearest_camera_head};
 use crate::{RouteCtx, make_router};
 
 use crate::camera::{CameraSide, CaptureArgs};
@@ -31,7 +30,7 @@ async fn capture_xy(
     ..
   } = moveman.status().await?
   {
-    let (align, camera) = closest_head_camera(current_x, current_y, position.x, position.y);
+    let (align, camera) = nearest_camera_head(current_x, current_y, position.x, position.y);
     move_wait(HeadMoveTo {
       x: position.x,
       y: position.y,

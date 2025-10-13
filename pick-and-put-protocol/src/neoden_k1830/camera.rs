@@ -88,7 +88,7 @@ pub enum CameraResp {
     },
 }
 
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(u8)]
 pub enum Camera {
     Left = 0,
@@ -159,6 +159,7 @@ pub struct CameraMan {
 impl CameraMan {
     pub async fn new(camera: Camera) -> Self {
         // assert!(idx < 4, "Only 4 cameras available");
+        println!("Connecting to {camera:?}");
 
         let socket = tokio::net::UdpSocket::bind(("0.0.0.0", camera.cmd_port()))
             .await

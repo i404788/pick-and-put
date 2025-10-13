@@ -1,14 +1,13 @@
 use imageproc::{
   contours::{BorderType, find_contours_with_threshold},
   geometry::min_area_rect,
+  image::GrayImage,
   point::Point,
   template_matching::find_extremes,
 };
 
-use crate::computer_vision::ImageWasm;
-
-pub fn find_fiducial(image: &ImageWasm) -> Option<Point<f32>> {
-  let gray_image = image.gray_image();
+pub fn find_fiducial(image: impl Into<GrayImage>) -> Option<Point<f32>> {
+  let gray_image = image.into();
 
   let threshold = find_extremes(&gray_image).max_value.saturating_sub(50);
   let contours = find_contours_with_threshold::<i32>(&gray_image, threshold);
@@ -43,5 +42,5 @@ pub fn find_fiducial(image: &ImageWasm) -> Option<Point<f32>> {
     })
     .collect::<Vec<_>>();
 
-  super::find_most_center(&tl_points, image.width() as f32).cloned()
+  super::find_most_center(&tl_points, gray_image.width() as f32).cloned()
 }

@@ -6,7 +6,7 @@ use super::Align;
 /// This function returns the x when nozzle applied to it
 pub fn nozzle_offset_xy(x: f32, y: f32, nozzle_id: u8) -> crate::Result<(f32, f32)> {
   ensure!(ARG, (1..=8).contains(&nozzle_id), "Nozzle ID must be 1-8");
-  let offsets = super::offset_nozzles::OffsetNozzles::get();
+  let offsets = super::offset_nozzles::OffsetsToHead::load();
   let offset = offsets.nozzles[nozzle_id as usize - 1];
 
   Ok((x + offset.x, y + offset.y))
