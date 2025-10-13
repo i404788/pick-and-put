@@ -17,7 +17,12 @@ async fn initialize(_ctx: RouteCtx) -> crate::Result<()> {
 
 #[handler(mutation, name = "scanOffsetNozzles")]
 async fn scan_offset_nozzles(_ctx: RouteCtx) -> crate::Result<()> {
-  offset_nozzles::scan_offset_nozzles().await
+  offsets_to_head::offsets_scan_nozzles().await
+}
+
+#[handler(mutation, name = "scanOffsetCameras")]
+async fn scan_offset_cameras(_ctx: RouteCtx) -> crate::Result<()> {
+  offsets_to_head::offsets_scan_cameras().await
 }
 
 #[handler(subscription, name = "subscribePos")]
@@ -34,9 +39,10 @@ async fn get_pos(_ctx: RouteCtx) -> crate::Result<HeadPosition> {
 }
 
 make_router!(
-  move_to_wait,
   scan_offset_nozzles,
+  scan_offset_cameras,
   subscribe_pos,
+  move_to_wait,
   initialize,
   get_pos
 );

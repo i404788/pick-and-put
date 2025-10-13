@@ -8,8 +8,7 @@ use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_run::{ActiveRunNext, active_run_step_continues};
 use crate::database::{CompDef, ProgramDefComp};
-use crate::head::offsets::nearest_frame_camera;
-use crate::head::{HeadPosition, get_moveman};
+use crate::head::{HeadPosition, get_moveman, nearest_camera_frame};
 use crate::nozzle::get_nozzleman;
 use crate::*;
 
@@ -172,7 +171,7 @@ impl ActiveRunStep {
 
         let moveman = get_moveman().await;
         let status: HeadPosition = moveman.status().await?.try_into()?;
-        let side = nearest_frame_camera(status.current_x, status.current_y);
+        let side = nearest_camera_frame(status.current_x, status.current_y);
 
         // TODO(perf): perform in order of nearest to camera
         // TODO(perf): if all components small, try triggered camera

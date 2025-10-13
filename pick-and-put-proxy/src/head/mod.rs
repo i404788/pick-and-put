@@ -1,8 +1,11 @@
 mod head_move_to;
 mod head_routes;
 mod initialize;
-mod offset_nozzles;
-pub mod offsets;
+mod nearest_cam;
+mod offsets_to_head;
+
+pub use nearest_cam::*;
+pub use offsets_to_head::*;
 
 pub use head_routes::router;
 
@@ -82,7 +85,7 @@ pub async fn push_position(resp: NeodenMoveResp) -> crate::Result<()> {
 }
 
 pub fn is_head_xy_ok(x: f32, y: f32, align: &Align) -> crate::Result<bool> {
-  let (x, y) = get_aligned_xy(x, y, align)?;
+  let (x, y) = offsets_to_head::get_aligned_xy(x, y, align)?;
   Ok((0.0..=600.0).contains(&y) && (0.0..=615.0).contains(&x))
 }
 
@@ -111,15 +114,4 @@ pub async fn move_wait(args: HeadMoveTo) -> crate::Result<()> {
     tokio::time::sleep(Duration::from_millis(125)).await;
   }
   Ok(())
-}
-
-pub fn get_aligned_xy(x: f32, y: f32, align: &Align) -> crate::Result<(f32, f32)> {
-  use offsets::{CAMERA_LEFT_OFFSET as LEFT, CAMERA_RIGHT_OFFSET as RIGHT};
-
-  match align {
-    Align::Center => Ok((x, y)),
-    Align::CamLeft => Ok((x + LEFT.0, y + LEFT.1)),
-    Align::CamRight => Ok((x + RIGHT.0, y + RIGHT.1)),
-    Align::Nozzle(id) => offsets::nozzle_offset_xy(x, y, *id),
-  }
 }

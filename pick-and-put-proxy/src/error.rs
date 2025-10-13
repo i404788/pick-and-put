@@ -68,6 +68,9 @@ pub enum PnpError {
     program_id: String,
   },
 
+  #[error("While scanning {scan} offset, second scan out of bounds x: {x}, y: {y}")]
+  OffsetScanFailedSecondScan { scan: &'static str, x: f32, y: f32 },
+
   #[error("No active run compiled")]
   NoActiveRun,
 

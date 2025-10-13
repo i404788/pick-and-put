@@ -4,7 +4,7 @@ use protocol::neoden_k1830::move_nozzle::AirMode::{Blow, Stop};
 use tokio::time::sleep;
 
 use crate::{
-  head::{self, Align, move_wait},
+  head::{self, move_wait},
   nozzle::get_nozzleman,
   position::Position,
 };

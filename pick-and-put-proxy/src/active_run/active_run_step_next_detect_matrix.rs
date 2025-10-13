@@ -79,7 +79,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
 
     let image_size = image.width() as f32;
 
-    let Some(on_image_xy) = find_fiducial(&image.clone().into()) else {
+    let Some(on_image_xy) = find_fiducial(image.clone()) else {
       format_rlog!("Failed to find fiducial again after matrix")
         .with_image(image.clone())
         .with_step(ActiveRunNext::DetectMatrix)
@@ -163,7 +163,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     }
 
     let image_size = image.width() as f32;
-    let on_image_xy = find_fiducial(&image.clone().into());
+    let on_image_xy = find_fiducial(image.clone());
 
     let Some(on_image_xy) = on_image_xy else {
       format_rlog!("Failed to find fiducial again after matrix")
