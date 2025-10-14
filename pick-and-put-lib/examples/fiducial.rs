@@ -1,29 +1,31 @@
 use imageproc::{
   contours::find_contours_with_threshold,
   definitions::HasWhite,
-  drawing::{draw_cross_mut, draw_hollow_circle_mut},
+  drawing::{draw_cross_mut, draw_hollow_circle, draw_hollow_circle_mut},
   geometry::min_area_rect,
-  image::{Rgba, open},
+  image::{self, DynamicImage, Rgba, open},
   point::Point,
   template_matching::find_extremes,
 };
 
 fn main() {
-  let mut image = open("./examples/fiducial.webp").unwrap();
-
-  let gray = image.clone().into_luma8();
+  let mut image = open("./camera_1.png").unwrap().into_luma8();
+  let mut gray = image.clone();
   let size = gray.width() as f32;
+  let fiducial = open("./camcap-fiducial.png").unwrap();
 
-  let point = pick_and_put_lib::computer_vision::find_fiducial(&gray.clone().into());
+  let point = pick_and_put_lib::computer_vision::find_fiducial_inverted(gray.clone());
 
   if let Some(point) = point {
     println!("Found fiducial at: ({}, {})", point.x, point.y);
-    draw_hollow_circle_mut(
-      &mut image,
+    draw_hollow_circle(
+      &DynamicImage::from(image),
       (point.x as i32, point.y as i32),
       5,
       Rgba([255, 0, 0, 255]),
-    );
+    )
+    .save("./output_fiducial.png")
+    .unwrap();
   } else {
     println!("No fiducial found");
   }
@@ -46,6 +48,4 @@ fn main() {
   //     center.y as i32,
   //   );
   // }
-
-  image.save("./output_fiducial.png").unwrap();
 }

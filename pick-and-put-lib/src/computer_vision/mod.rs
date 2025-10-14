@@ -1,10 +1,12 @@
 mod bounding;
 mod find_fiducial;
+mod find_image;
 mod find_nozzle;
 mod image;
 
 pub use bounding::*;
 pub use find_fiducial::*;
+pub use find_image::*;
 pub use find_nozzle::*;
 pub use image::*;
 
