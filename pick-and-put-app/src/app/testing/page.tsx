@@ -38,6 +38,11 @@ export default function TestingPage() {
     msg.success("Reinitialized offset nozzles");
   }
 
+  async function ReinitializeHeadCamera() {
+    await api.head.scanOffsetCameras.mutate().then(unwrap);
+    msg.success("Reinitialized head camera");
+  }
+
   return (
     <div className="grid gi xl:grid-cols-3 grid-cols-2 gap-4">
       {context}
@@ -48,7 +53,7 @@ export default function TestingPage() {
       <TestingConveyor api={api} />
       <TestingCameraNozzle api={api} />
 
-      <div className="flex gap-2">
+      <div className="flex gap-2 flex-wrap content-start">
         <Button className="flex-1" onClick={reinitializeHead}>
           Reinitialize head
         </Button>
@@ -57,6 +62,9 @@ export default function TestingPage() {
         </Button>
         <Button className="flex-1" onClick={reinitializeOffsetNozzles}>
           Reinitialize offset nozzle
+        </Button>
+        <Button className="flex-1" onClick={ReinitializeHeadCamera}>
+          Reinitialize head camera
         </Button>
       </div>
     </div>

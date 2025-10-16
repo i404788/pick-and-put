@@ -1,0 +1,4 @@
+[registries.devd]
+index = "sparse+https://crates.devd.pw/api/v1/crates/"
+credential-provider = ["cargo:token"]
+token = "hMcZN64rFsFyGcs1rfY0jTSEArOZdeGS"
