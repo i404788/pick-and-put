@@ -2,18 +2,12 @@ use std::sync::LazyLock;
 
 use image::{GrayImage, Luma};
 use imageproc::point::Point;
-use pick_and_put_lib::computer_vision::{find_fiducial_inverted, find_image};
+use pick_and_put_lib::computer_vision::find_fiducial_inverted;
 
 use crate::head::convert_to_center_mm;
 
 use super::OffsetsToHead;
 use crate::camera::CameraSide;
-
-static CAMCAP_FIDUCIAL: LazyLock<GrayImage> = LazyLock::new(|| {
-  let bytes = include_bytes!("./camcap-fiducial.png");
-  let image = image::load_from_memory(bytes).unwrap();
-  image.into()
-});
 
 pub async fn offsets_scan_cameras() -> crate::Result<()> {
   let mut current = OffsetsToHead::load();
