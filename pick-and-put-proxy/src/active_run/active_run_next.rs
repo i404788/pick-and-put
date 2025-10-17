@@ -22,7 +22,7 @@ pub enum ActiveRunNext {
 
   Step {
     step: usize,
-    ttl: usize,
+    ttl: Option<usize>,
   },
 
   /// Confirm the just placed component.
@@ -124,7 +124,7 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
       use super::active_run_step_next_detect_matrix::step_detect_matrix;
 
       step_detect_matrix(active).await?;
-      Ok(ActiveRunNext::Step { step: 0, ttl: 3 })
+      Ok(ActiveRunNext::Step { step: 0, ttl: None })
     }
 
     ActiveRunNext::RetrySteps {
@@ -147,7 +147,7 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
         // If this was the last step, we will return to the step that called us.
         Ok(ActiveRunNext::Step {
           step: return_to,
-          ttl: next_ttl,
+          ttl: Some(next_ttl),
         })
       } else {
         // If there are more steps to retry, we will retry the next one.
@@ -159,13 +159,13 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
       }
     }
 
-    ActiveRunNext::Step { step, ttl } => run_certain_step(active, step, ttl).await,
+    ActiveRunNext::Step { step, ttl } => run_certain_step(active, step, ttl.unwrap_or(3)).await,
 
     ActiveRunNext::ConfirmPlacedComponent { placedown_step, .. } => {
       Ok(if placedown_step + 1 < active.steps.len() {
         ActiveRunNext::Step {
           step: placedown_step + 1,
-          ttl: 3,
+          ttl: None,
         }
       } else {
         // Unload current PCB
@@ -196,7 +196,7 @@ async fn run_certain_step(
     if index + 1 < active.steps.len() {
       ActiveRunNext::Step {
         step: index + 1,
-        ttl: 3,
+        ttl: None,
       }
     } else {
       ActiveRunNext::ConveyerMove

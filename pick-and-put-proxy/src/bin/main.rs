@@ -130,6 +130,7 @@ fn preload_db(update_existing: bool) {
     for feeder in generated.values() {
       feeder_table.set_one(feeder.id, feeder).unwrap();
     }
+    println!("Feeder defaults initialized!");
   }
 }
 
