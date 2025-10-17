@@ -11,7 +11,7 @@ use crate::{
   math::{TransformXYZC, Vec3},
 };
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet, PartialEq, PartialOrd)]
 #[qubit::ts]
 #[repr(C)]
 pub enum Behaviour {
@@ -20,7 +20,7 @@ pub enum Behaviour {
   NoAction,
 }
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet, PartialEq, PartialOrd)]
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct Feeder {

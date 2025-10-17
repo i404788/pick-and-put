@@ -3,7 +3,9 @@ use std::f32::consts::PI;
 use facet::Facet;
 use nalgebra::{Matrix4, Rotation, UnitQuaternion, Vector3, Vector4};
 
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize, Facet)]
+#[derive(
+  Debug, Clone, Copy, serde::Deserialize, serde::Serialize, Facet, PartialEq, PartialOrd,
+)]
 #[qubit::ts(optional_fields)]
 pub struct Vec3 {
   pub x: f32,
@@ -80,7 +82,9 @@ impl From<Quaternion> for nalgebra::UnitQuaternion<f32> {
 }
 
 /// A position describing XYZ (translational), and C (rotational around Z) axes
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize, Facet)]
+#[derive(
+  Debug, Clone, Copy, serde::Deserialize, serde::Serialize, Facet, PartialEq, PartialOrd,
+)]
 #[qubit::ts(optional_fields)]
 pub struct TransformXYZC {
   pub position: Vec3,

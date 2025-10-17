@@ -1,4 +1,5 @@
 use std::{
+  collections::{BTreeMap, BTreeSet, HashSet},
   fs,
   path::{Path, PathBuf},
 };
@@ -38,6 +39,10 @@ enum Commands {
     /// If initializing, force re-init head
     #[arg(short, long, default_value_t = false)]
     init_head: bool,
+
+    /// (Safely) overwrite existing db entries with defaults field values where possible
+    #[arg(short, long, default_value_t = false)]
+    reset_db_defaults: bool,
   },
 
   /// Generate typescript bindings
@@ -66,52 +71,69 @@ enum Commands {
   },
 }
 
-fn preload_db() {
+fn preload_db(update_existing: bool) {
   let feeder_table = Table::<Feeder>::new();
-  if feeder_table.is_empty().unwrap() {
+  if feeder_table.is_empty().unwrap() || update_existing {
+    let mut generated: BTreeMap<String, Feeder> = BTreeMap::new();
+
     for feeder_id in 1..=17 {
       let feeder = Feeder::new_feederman(
         feeder_id,
         "Front".to_string(),
-        Vec3::new(-70. + 21. * (feeder_id - 1) as f32, 13.6, 0.),
+        Vec3::new(-70.5 + 21. * (feeder_id - 1) as f32, 12.8, 0.),
         0.,
       );
-      feeder_table.set_one(feeder.id, &feeder).unwrap();
+      generated.insert(feeder.name.clone(), feeder);
     }
 
     for feeder_id in 18..=33 {
       let feeder = Feeder::new_feederman(
         feeder_id,
         "Front".to_string(),
-        Vec3::new(370.64 + 21. * (feeder_id - 18) as f32, 12.6, 0.),
+        Vec3::new(370.64 + 21. * (feeder_id - 18) as f32, 12.2, 0.),
         0.,
       );
-      feeder_table.set_one(feeder.id, &feeder).unwrap();
+      generated.insert(feeder.name.clone(), feeder);
     }
 
     for feeder_id in 34..=50 {
       let feeder = Feeder::new_feederman(
         feeder_id,
         "Back".to_string(),
-        Vec3::new(-67.64 + 21. * (feeder_id - 34) as f32, 510., 0.),
+        Vec3::new(-67.34 + 21. * (feeder_id - 34) as f32, 509.5, 0.),
         std::f32::consts::PI,
       );
-      feeder_table.set_one(feeder.id, &feeder).unwrap();
+      generated.insert(feeder.name.clone(), feeder);
     }
 
     for feeder_id in 51..=66 {
       let feeder = Feeder::new_feederman(
         feeder_id,
         "Back".to_string(),
-        Vec3::new(373.26 + 21. * (feeder_id - 51) as f32, 509.24, 0.),
+        Vec3::new(373. + 21. * (feeder_id - 51) as f32, 509., 0.),
         std::f32::consts::PI,
       );
-      feeder_table.set_one(feeder.id, &feeder).unwrap();
+      generated.insert(feeder.name.clone(), feeder);
+    }
+
+    for feeder_entry in feeder_table.iter() {
+      let feeder_info = feeder_entry.unarchived().unwrap();
+      if let Some(feeder) = generated.get_mut(&feeder_info.name) {
+        // Re-use existing entry but update origin & namespace
+        let generated_feeder = feeder.clone();
+        *feeder = feeder_info;
+        feeder.origin = generated_feeder.origin;
+        feeder.namespace = generated_feeder.namespace;
+      }
+    }
+
+    for feeder in generated.values() {
+      feeder_table.set_one(feeder.id, feeder).unwrap();
     }
   }
 }
 
-async fn run_proxy(init_head: bool, no_init: bool) {
+async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
   if !no_init {
     info!("Initializing nozzles");
     let nozzleman = pick_and_put_proxy::nozzle::get_nozzleman().await;
@@ -125,7 +147,7 @@ async fn run_proxy(init_head: bool, no_init: bool) {
 
   info!("Cleaning images");
   pick_and_put_proxy::database::clean_temp_images().unwrap();
-  preload_db();
+  preload_db(reset_db_defaults);
 
   fs::create_dir_all("uploads/images/").unwrap();
 
@@ -237,8 +259,12 @@ async fn main() {
   let cli = Cli::parse();
 
   match &cli.command {
-    Commands::Run { init_head, no_init } => {
-      run_proxy(*init_head, *no_init).await;
+    Commands::Run {
+      init_head,
+      no_init,
+      reset_db_defaults,
+    } => {
+      run_proxy(*init_head, *no_init, *reset_db_defaults).await;
     }
     Commands::DumpDatabase { output } => {
       use pick_and_put_proxy::database::*;
