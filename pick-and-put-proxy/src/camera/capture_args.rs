@@ -57,6 +57,6 @@ impl CaptureArgs {
   }
 
   pub fn brightness(&self) -> f32 {
-    self.brightness_prec.unwrap_or(0.5)
+    self.brightness_prec.unwrap_or(0.4)
   }
 }

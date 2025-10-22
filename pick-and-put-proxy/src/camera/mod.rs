@@ -58,7 +58,7 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Gray
     camera
       .capture(
         args.brightness().abs(),
-        args.flash_outer.unwrap_or(true),
+        args.flash_outer.unwrap_or(false),
         args.flash_middle.unwrap_or(true),
         args.flash_inner.unwrap_or(true),
       )
