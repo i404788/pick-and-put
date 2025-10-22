@@ -29,10 +29,10 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
   };
 
   let mut capture_args = crate::camera::CaptureArgs {
-    brightness_prec: Some(0.3),
-    flash_inner: None,
-    flash_middle: Some(false),
-    flash_outer: Some(true),
+    brightness_prec: Some(0.15),
+    flash_inner: Some(false),
+    flash_middle: Some(true),
+    flash_outer: Some(false),
   };
 
   for fiducial in &active.program.fiducials {
@@ -68,7 +68,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     if fiducial.inverted.is_some_and(|v| v) {
       capture_args.brightness_prec = Some(0.4)
     } else {
-      capture_args.brightness_prec = Some(0.3)
+      capture_args.brightness_prec = Some(0.15)
     }
 
     let mut image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
@@ -153,7 +153,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     if fiducial_info.inverted.is_some_and(|v| v) {
       capture_args.brightness_prec = Some(0.4)
     } else {
-      capture_args.brightness_prec = Some(0.3)
+      capture_args.brightness_prec = Some(0.15)
     }
 
     let mut image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
