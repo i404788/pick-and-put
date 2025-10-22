@@ -18,25 +18,25 @@ import Link from "next/link";
 
 export function ActiveRunSteps({ run, api }: { run: ActiveRun; api: Api }) {
   function stepTo(step: number) {
-    api.activeRun.stepTo.mutate({ step, type: "Step" }).then(unwrap);
+    api.activeRun.stepTo.mutate({ step, type: "Step", ttl: null }).then(unwrap);
   }
 
   function stepUntil(step: number) {
     api.activeRun.runContinuesSet.mutate({ step }).then(unwrap);
   }
 
-  const [feeders, $feeders] = useState<{[ulid: string]: Feeder}>({});
-  const [comps, $comps] = useState<{[ulid: string]: CompDef}>({});
+  const [feeders, $feeders] = useState<{ [ulid: string]: Feeder }>({});
+  const [comps, $comps] = useState<{ [ulid: string]: CompDef }>({});
 
   async function load() {
     const feeders = await api.db.feeders.getAll.query().then(unwrap);
-    const comps = await api.db.compDefs.getMany.query(feeders.map(v => (v?.attached?? [])[0]).filter(v => !!v)).then(unwrap);
+    const comps = await api.db.compDefs.getMany.query(feeders.map(v => (v?.attached ?? [])[0]).filter(v => !!v) as string[]).then(unwrap);
     const feederMap = Object.fromEntries(feeders.map(v => [v.id, v]));
     $feeders(feederMap)
     $comps(comps)
   }
 
-  useEffect(() => void load(), []);  
+  useEffect(() => void load(), []);
 
   return (
     <Table<ActiveRunStep>
@@ -122,8 +122,8 @@ function ActiveProgramStepLine({
   step: ActiveRunStep;
   run: ActiveRun;
   api: Api;
-  feeder_index: {[ulid: string]: Feeder};
-  comp_index: {[ulid: string]: CompDef};
+  feeder_index: { [ulid: string]: Feeder };
+  comp_index: { [ulid: string]: CompDef };
 }) {
   const done = run.next?.type !== "Step" || run.next.step > index;
 
@@ -163,7 +163,7 @@ function ActiveProgramStepLine({
         <div style={style}>
           Nozzle {step.nozzle_id} from
           <Link href={`/feeders/${step.feeder_id}`}> {feeder_index[step.feeder_id]?.name} </Link>
-          (<Link href={`/components/${component_id}`}>{comp_index[component_id]?.name}</Link> {(feeder_index[step.feeder_id]?.attached??[])[1]})
+          (<Link href={`/components/${component_id}`}>{comp_index[component_id]?.name}</Link> {(feeder_index[step.feeder_id]?.attached ?? [])[1]})
         </div>
       </div>
     );

@@ -8,7 +8,7 @@ import type { Align, ImageEntry, ProgramDef } from "@/bindings";
 import { CameraSidebar } from "@/components/camera-sidebar";
 import { unwrap, useApiContext, useWebP } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { ProgramDefComponentsTree } from "../upload/page";
+import { ProgramDefComponentsTree } from "../program-def-components-tree";
 
 export default function ProgramsPage() {
   const id = useParams().programDefId!.toString();

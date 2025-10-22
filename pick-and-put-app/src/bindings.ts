@@ -132,7 +132,7 @@ allowedNozzleIds?: Array<string>, sizeX?: number, sizeY?: number, sizeZ?: number
  */
 values: Array<string>, };
 export type HeadMoveTo = { x: number, y: number, align: Align, speed?: number, acceleration?: number, };
-export type ActiveRunNext = { "type": "Initialize" } | { "type": "ConveyerMove" } | { "type": "RealignCurrent" } | { "type": "DetectMatrix" } | { "type": "Step", step: number, ttl: number, } | { "type": "ConfirmPlacedComponent", 
+export type ActiveRunNext = { "type": "Initialize" } | { "type": "ConveyerMove" } | { "type": "RealignCurrent" } | { "type": "DetectMatrix" } | { "type": "Step", step: number, ttl: number | null, } | { "type": "ConfirmPlacedComponent", 
 /**
  * The component definition ID that was placed.
  */

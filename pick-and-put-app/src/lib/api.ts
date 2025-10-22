@@ -6,11 +6,14 @@ import { ApiContext } from "@/components/layouts/context-provider";
 
 export type { QubitServer as Api } from "@/bindings";
 
-// Please do not use API_URL anymore...
-// Change the `nuxt.config.ts` rewrite section.
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://192.168.3.168:9944';
 
 export function create_api(): Api {
-  return build_client<Api>(ws(`/rpc`));
+  const url = new URL(API_URL)
+  url.protocol = 'ws:'
+  url.pathname = '/rpc'
+
+  return build_client<Api>(ws(url.toString()));
 }
 
 export function unwrap<P>(req: { Ok: P } | { Err: PnpError } | P): P {
@@ -38,8 +41,10 @@ export async function getRawWebP(image: ImageEntry | string, api: Api): Promise<
 
 export async function getWebP(image: ImageEntry | string): Promise<URL> {
   const id = typeof image === "string" ? image : image.id;
-  location.origin
-  return new URL(`${location.origin}/files/images/${id}.webp`);
+  const url = new URL(API_URL)
+  url.pathname = `/files/images/${id}.webp`
+
+  return url
 }
 
 export function useWebP(image: ImageEntry | undefined | string): { src?: URL } {

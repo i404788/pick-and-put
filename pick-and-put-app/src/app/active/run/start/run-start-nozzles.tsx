@@ -7,7 +7,7 @@ import type { ActiveRunCompileArgs, CompileComp, NozzleDef, ProgramDef } from "@
 import { useApiContext } from "@/lib/api";
 import { NOZZLE_AMOUNT, repeat } from "@/lib/nozzles";
 import { useApi } from "@/lib/use-api";
-import { ActiveNozzleCard } from "../../nozzles/page";
+import { ActiveNozzleCard } from "../../nozzles/active-nozzle-card";
 
 export function RunStartNozzles(props: {
   program?: ProgramDef;
