@@ -2,7 +2,12 @@ use super::Align;
 use crate::CameraSide;
 
 pub fn nearest_camera_head(head_x: f32, head_y: f32, x: f32, y: f32) -> (Align, CameraSide) {
-  if (head_x - CAMERA_LEFT_OFFSET.0 - x).powf(2.) + (head_y - CAMERA_LEFT_OFFSET.1 - y).powf(2.)
+  if x < 125.0 {
+    (Align::CamLeft, CameraSide::Left)
+  } else if x > (600.0 - 125.0) {
+    (Align::CamRight, CameraSide::Right)
+  } else if (head_x - CAMERA_LEFT_OFFSET.0 - x).powf(2.)
+    + (head_y - CAMERA_LEFT_OFFSET.1 - y).powf(2.)
     < (head_x - CAMERA_RIGHT_OFFSET.0 - x).powf(2.) + (head_y - CAMERA_RIGHT_OFFSET.1 - y).powf(2.)
   {
     (Align::CamLeft, CameraSide::Left)

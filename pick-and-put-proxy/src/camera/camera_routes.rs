@@ -7,7 +7,7 @@ use crate::database::ImageEntry;
 use crate::head::{HeadMoveTo, get_moveman, move_wait, nearest_camera_head};
 use crate::{RouteCtx, make_router, px_to_mm};
 
-use crate::camera::{CameraSide, CaptureArgs};
+use crate::camera::{CameraSide, CaptureArgs, mm_to_px};
 
 #[handler(query)]
 async fn capture(_ctx: RouteCtx, side: CameraSide, args: CaptureArgs) -> crate::Result<ImageEntry> {
@@ -104,31 +104,36 @@ async fn capture_big(
   let mut root: GrayImage =
     GrayImage::new(x_images_count as u32 * 300, y_images_count as u32 * 300);
 
-  println!("{image_mm}, {x_images_count} {y_images_count}");
-
-  for x_i in 1..x_images_count {
+  for x_i in 0..x_images_count {
     let x = x1 + (image_mm / 2f32) + (x_i as f32 * image_mm);
     let x_image = x_i as i64 * 300;
+    let reversed = x_i % 2 == 1;
 
-    for y_i in 1..y_images_count {
+    for mut y_i in 0..y_images_count {
+      if reversed {
+        y_i = y_images_count - y_i - 1;
+      }
+
       let y = y1 + (image_mm / 2f32) + (y_i as f32 * image_mm);
-      let y_image = y_i as i64 * 300;
+      let y_image = root.height() as i64 - (y_i + 1) as i64 * 300;
 
       let image = __capture_xy(HeadMoveTo::new_center(x, y), args).await?;
       image::imageops::replace(&mut root, &image, x_image, y_image);
     }
   }
 
-  image::imageops::crop(
+  let mut root = image::imageops::crop(
     &mut root,
     0,
     0,
-    (x_dist / image_mm) as u32,
-    (y_dist / image_mm) as u32,
-  );
+    mm_to_px(x_dist, CameraSide::Left) as u32,
+    mm_to_px(y_dist, CameraSide::Left) as u32,
+  )
+  .to_image();
 
   let nwidth = root.width() / 3;
   let nheight = root.height() / 3;
+
   image::imageops::resize(
     &mut root,
     nwidth,

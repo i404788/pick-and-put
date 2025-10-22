@@ -96,7 +96,6 @@ impl DatabaseModel for ImageEntry {
       Err(e) => {
         log::error!("Could not remove {}", entry.path());
         log::error!("Error: {e}");
-        return;
       }
     }
   }
