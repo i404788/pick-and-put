@@ -218,9 +218,11 @@ function CalibratingXYScreen({ $, send }: TrayPageMachine) {
           onRetry={() => send({ type: "retry" })}
           retryDisabled={!$.can({ type: "retry" })}
           className="w-[300px]"
-          args={$.context.cArgs}
-          onArgs={(cArgs) => send({ type: "cArgs", cArgs })}
           onXY={onXY}
+          args={{
+            value: $.context.cArgs,
+            onChange: (cArgs) => send({ type: "cArgs", cArgs })
+          }}
         />
       </div>
 

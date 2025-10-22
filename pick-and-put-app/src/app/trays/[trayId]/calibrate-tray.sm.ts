@@ -34,6 +34,11 @@ export default setup({
       cArgs: CaptureArgs;
       assignTo?: "empty" | "filled";
 
+      position: {
+        x: number
+        y: number
+      }
+
       testing: {
         pickupNr: number;
         placedownNr: number;
@@ -117,6 +122,11 @@ export default setup({
     api: input.api,
     trayId: input.trayId,
     saved: false,
+
+    position: {
+      x: 30,
+      y: 30
+    },
 
     cArgs: {
       side: "Left",

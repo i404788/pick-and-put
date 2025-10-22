@@ -41,7 +41,7 @@ export function CrossedImage(props: {
 }
 
 export function CameraSidebar(props: {
-  src?: string;
+  src?: URL | string;
   imageEntry?: ImageEntry;
   loading?: boolean;
   error?: boolean | PnpError | string;

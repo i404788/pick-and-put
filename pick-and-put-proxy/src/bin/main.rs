@@ -135,6 +135,7 @@ fn preload_db(update_existing: bool) {
 }
 
 async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
+  #[cfg(not(feature = "simulate"))]
   if !no_init {
     info!("Initializing nozzles");
     let nozzleman = pick_and_put_proxy::nozzle::get_nozzleman().await;

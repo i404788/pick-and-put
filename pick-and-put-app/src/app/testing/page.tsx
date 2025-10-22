@@ -9,6 +9,7 @@ import { TestingConveyor } from "@/components/pages/testing-conveyor";
 import { TestingHead } from "@/components/pages/testing-head";
 import { TestingNozzles } from "@/components/pages/testing-nozzles";
 import { unwrap } from "@/lib/api";
+import { TestingBigCamera } from "@/components/pages/testing-bigcamera";
 
 export default function TestingPage() {
   const api = useContext(ApiContext);
@@ -52,6 +53,7 @@ export default function TestingPage() {
       <TestingCamera api={api} />
       <TestingConveyor api={api} />
       <TestingCameraNozzle api={api} />
+      <TestingBigCamera api={api} />
 
       <div className="flex gap-2 flex-wrap content-start">
         <Button className="flex-1" onClick={reinitializeHead}>

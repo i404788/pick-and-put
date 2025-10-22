@@ -42,7 +42,7 @@ impl Feeder {
   pub fn new_feederman(name: u8, namespace: String, pos: Vec3, z_rad: f32) -> Self {
     Feeder {
       id: ulid::Ulid::new(),
-      name: format!("Feeder {name}"),
+      name: format!("Feeder {name:02}"),
       namespace,
       origin: TransformXYZC {
         position: pos,

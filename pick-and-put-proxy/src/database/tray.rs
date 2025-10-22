@@ -28,9 +28,6 @@ pub struct Tray {
   #[ts(as = "Option<String>")]
   pub slot_filled_image: Option<ulid::Ulid>,
 
-  pub last_used_x: f32,
-  pub last_used_y: f32,
-
   pub offset_z: Option<f32>,
 }
 

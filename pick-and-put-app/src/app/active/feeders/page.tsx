@@ -5,6 +5,7 @@ import * as R from "remeda";
 import type { CompDef, Feeder, ProgramDef } from "@/bindings";
 import { unwrap, useApiContext } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { DatabaseTable } from "@/components/db-table";
 
 type FeederInfoRow = Feeder & {
   component: CompDef | null;
