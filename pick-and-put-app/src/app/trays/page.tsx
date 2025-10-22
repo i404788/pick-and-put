@@ -1,75 +1,64 @@
 "use client";
 
 import { DeleteFilled } from "@ant-design/icons";
-import { Button, Card, Popconfirm, Table } from "antd";
+import { Button, Card, Popconfirm, Spin, Table } from "antd";
 import { useRouter } from "next/navigation";
 import type { Tray } from "@/bindings";
 import { unwrap, useApiContext, useFn } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { ulid } from 'ulid'
+import { DatabaseTable } from "@/components/db-table";
+import * as R from "remeda";
 
 export default function TraysPage() {
   const router = useRouter();
   const api = useApiContext();
-  const { data: trays, reload } = useApi(async (): Promise<Tray[]> => {
-    const ids = await api.db.trays.ids.query().then(unwrap);
-    const list = ids.map((id) => api.db.trays.get.query(id).then(unwrap));
-    return Promise.all(list);
-  });
+  const $router = useRouter()
+
+  const { data: trays, reload } = useApi(api.db.trays.getAll);
 
   const { run: remove, running: removing } = useFn(async (id: string) => {
     await api.db.trays.remove.mutate(id).then(unwrap);
     await reload();
   });
 
+  const { run: createTray, running: creatingTray } = useFn(async () => {
+    const id = ulid();
+    await api.db.trays.set.mutate(id, {
+      id,
+      name: 'New Tray',
+      slotCountX: 1,
+      slotCountY: 1,
+      slotDeltaX: 0,
+      slotDeltaY: 0,
+      offsetZ: 0,
+    }).then(unwrap);
+
+    $router.push(`/trays/${id}`)
+  });
+
+  if (!trays) {
+    return <Spin fullscreen />
+  }
+
   return (
-    <Card
-      className="w-2xl"
-      title="Trays"
-      extra={<Button onClick={() => router.push(`/trays/new`)}>Aanmaken</Button>}
-    >
-      <Table
-        dataSource={trays}
+    <div className="max-w-2xl mx-auto">
+      <DatabaseTable
+        title="Tray parameters"
+        data={R.pipe(trays, R.sortBy(R.prop('name')))}
+        onCreate={createTray}
+        onEdit={(id) => router.push(`/trays/${id}`)}
         columns={[
           {
             title: "Name",
             dataIndex: "name",
           },
           {
-            title: "Size",
-            render: (_, tray) => {
-              const total = tray.slotCountX * tray.slotCountY;
-              return `${total} (${tray.slotCountX} x ${tray.slotCountY})`;
-            },
-          },
-          {
-            width: 100,
-            dataIndex: "id",
-            render: (id) => (
-              <div className="flex">
-                <Button key="calib" type="link" onClick={() => router.push(`/trays/${id}`)}>
-                  Calibrate
-                </Button>
-
-                <Popconfirm
-                  title="Delete this tray"
-                  description="Are you sure you want to delete this tray?"
-                  onConfirm={() => remove(id)}
-                  cancelText="No"
-                  okText="Yes"
-                >
-                  <Button
-                    key="remove"
-                    type="link"
-                    danger
-                    loading={removing}
-                    icon={<DeleteFilled />}
-                  />
-                </Popconfirm>
-              </div>
-            ),
+            title: "Namespace",
+            dataIndex: "namespace",
           },
         ]}
       />
-    </Card>
+    </div>
   );
 }

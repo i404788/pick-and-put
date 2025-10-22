@@ -1,533 +1,131 @@
-"use client";
-
-import {
-  ArrowLeftOutlined,
-  ColumnHeightOutlined,
-  DeleteFilled,
-  NumberOutlined,
-  ReloadOutlined,
-  ToolOutlined,
-} from "@ant-design/icons";
-import { useMachine } from "@xstate/react";
-import { Button, Card, Descriptions, Empty, Image, Input, InputNumber, Select } from "antd";
-import { useParams } from "next/navigation";
-import { useContext, useMemo } from "react";
-import type { AnyEventObject, StateFrom } from "xstate";
-import { CameraSidebar } from "@/components/camera-sidebar";
+"use client"
+import { ImageEntry, Tray } from "@/bindings";
+import { CaptureArgsController, useCaptureArgs } from "@/components/capture-args";
+import { ImageEntryComp, ImageEntryCrossed } from "@/components/image-ref-image";
+import { SimpleInput, SimpleInputNumber } from "@/components/input";
 import { ApiContext } from "@/components/layouts/context-provider";
-import { useWebP } from "@/lib/api";
-import { decimal } from "@/lib/decimal";
-import createTraySm, { getTraySlotPos } from "./calibrate-tray.sm";
+import { Api, unwrap, useFn } from "@/lib/api";
+import { assert } from "@/lib/assert";
+import { usePartialState } from "@/lib/use-partial-state";
+import { Button, Card, Input, InputNumber, Spin } from "antd";
+import { useParams } from "next/navigation";
+import { useContext, useEffect, useState } from "react";
 
-interface TrayPageMachine {
-  $: StateFrom<typeof createTraySm>;
-  send: (event: AnyEventObject) => void;
+interface Props {
+  api: Api
+  tray: Tray;
+  $tray: (value: Partial<Tray>) => void
 }
 
-export default function CreateTrayPage() {
+export default function Tray() {
   const api = useContext(ApiContext);
   const trayId = useParams().trayId as string;
-  const [$, send] = useMachine(createTraySm, {
-    input: {
-      trayId: trayId !== "new" ? trayId : undefined,
-      api,
-    },
-  });
 
-  if ($.matches("calibratingXY")) {
-    return <CalibratingXYScreen $={$} send={send} />;
+  const [xy, $xy] = useState([100, 450]);
+  const { value: tray, update: $tray } = usePartialState<Tray>()
+
+  useEffect(() =>
+    void api.db.trays.get.query(trayId).then(unwrap).then($tray), [])
+
+  const { run: submit, running: submitting } = useFn(async () => {
+    assert(tray)
+    await api.db.trays.set.mutate(trayId, tray).then(unwrap)
+  })
+
+  if (!tray) {
+    return <Spin tip="Loading tray" />
   }
 
-  if ($.matches("calibratingZ")) {
-    return <CalibratingZScreen $={$} send={send} />;
-  }
 
-  if ($.matches("testing")) {
-    return <TestingScreen $={$} send={send} />;
-  }
+  return <div className="max-w-3xl mx-auto grid gap-4">
+    <General api={api} tray={tray} $tray={$tray} />
+    <Validate api={api} tray={tray} $tray={$tray} />
 
-  return (
-    <Card className="max-w-xl">
-      <Descriptions
-        title="Create Tray"
-        column={2}
-        items={[
-          {
-            label: "Name",
-            children: (
-              <Input
-                size="small"
-                value={$.context.tray.name}
-                onChange={(e) => send({ type: "set.tray", name: e.target.value })}
-              />
-            ),
-            span: "filled",
-          },
-          {
-            label: "Slot count X",
-            children: (
-              <InputNumber
-                size="small"
-                value={$.context.tray.slotCountX}
-                onChange={(value) => send({ type: "set.tray", slotCountX: value })}
-              />
-            ),
-          },
-          {
-            label: "Slot count Y",
-            children: (
-              <InputNumber
-                size="small"
-                value={$.context.tray.slotCountY}
-                onChange={(value) => send({ type: "set.tray", slotCountY: value })}
-              />
-            ),
-          },
-          {
-            label: "Slot delta X",
-            children: $.context.tray.slotDeltaX,
-          },
-          {
-            label: "Slot delta Y",
-            children: $.context.tray.slotDeltaY,
-          },
-        ]}
-      />
-
-      <div className="mt-4 flex items-center gap-2">
-        <Button
-          loading={$.matches("saving")}
-          type={$.can({ type: "save" }) ? "primary" : "default"}
-          disabled={!$.can({ type: "save" }) || $.context.saved}
-          onClick={() => send({ type: "save" })}
-        >
-          Save
-        </Button>
-
-        <div className="flex-1"></div>
-
-        <Button
-          type={$.can({ type: "save" }) ? "default" : "primary"}
-          onClick={() => send({ type: "calibrateZ" })}
-          disabled={!$.can({ type: "calibrateZ" })}
-          icon={<ColumnHeightOutlined />}
-        >
-          Calibrate Z
-        </Button>
-
-        <Button
-          type={$.can({ type: "save" }) ? "default" : "primary"}
-          onClick={() => send({ type: "calibrateXY" })}
-          disabled={!$.can({ type: "calibrateXY" })}
-          icon={<NumberOutlined />}
-        >
-          Calibrate XY
-        </Button>
-        <Button
-          onClick={() => send({ type: "test" })}
-          disabled={!$.can({ type: "test" })}
-          icon={<ToolOutlined />}
-        >
-          Test
-        </Button>
-      </div>
+    <Card size='small' className="flex justify-end">
+      <Button type='primary' loading={submitting} onClick={submit}>Submit</Button>
     </Card>
-  );
+  </div>
 }
 
-function CalibratingZScreen({ $, send }: TrayPageMachine) {
-  return (
-    <Card className="max-w-xl">
-      <Descriptions
-        title="Create Tray"
-        items={[
-          {
-            label: "offset Z",
-            children: (
-              <InputNumber
-                size="small"
-                step={10}
-                value={$.context.tray.offsetZ}
-                onChange={(value) => send({ type: "set.tray", offsetZ: value })}
-              />
-            ),
-          },
-        ]}
-      />
 
-      <div className="mt-4 flex items-center gap-2">
-        <Button
-          loading={$.matches("saving")}
-          type={$.can({ type: "save" }) ? "primary" : "default"}
-          disabled={!$.can({ type: "save" }) || $.context.saved}
-          onClick={() => send({ type: "save" })}
-        >
-          Save
-        </Button>
-
-        <div className="flex-1"></div>
-
-        <Button
-          type="link"
-          onClick={() => send({ type: "home" })}
-          disabled={!$.can({ type: "home" })}
-          icon={<ArrowLeftOutlined />}
-        >
-          Return
-        </Button>
-      </div>
-    </Card>
-  );
+function General({ api, tray, $tray }: Props) {
+  return <Card>
+    <div className="grid gap-2 grid-cols-2">
+      <SimpleInput className="col-span-2" label='Name' value={tray.name} onValue={name => $tray({ name })} />
+      <SimpleInputNumber className="w-32!" min={1} suffix="x" label='Amount slots X-axis' value={tray.slotCountX} onValue={slotCountX => $tray({ slotCountX })} />
+      <SimpleInputNumber className="w-32!" min={1} suffix="x" label='Amount slots Y-axis' value={tray.slotCountY} onValue={slotCountY => $tray({ slotCountY })} />
+      <SimpleInputNumber className="w-32!" min={0} suffix="mm" label='Delta X-axis' value={tray.slotDeltaX} onValue={slotDeltaX => $tray({ slotDeltaX })} />
+      <SimpleInputNumber className="w-32!" min={0} suffix="mm" label='Delta Y-axis' value={tray.slotDeltaY} onValue={slotDeltaY => $tray({ slotDeltaY })} />
+      <SimpleInputNumber className="w-32!" min={0} suffix="mm" label='Estimated size X' value={tray.slotCountX * tray.slotDeltaX} readOnly />
+      <SimpleInputNumber className="w-32!" min={0} suffix="mm" label='Estimated size X' value={tray.slotCountY * tray.slotDeltaY} readOnly />
+    </div>
+  </Card>
 }
 
-function CalibratingXYScreen({ $, send }: TrayPageMachine) {
-  const api = $.context.api;
-  const ctx = $.context;
-  const { src } = useWebP(ctx.imageRef);
+function Validate({ api, tray, $tray }: Props) {
+  const [x, $x] = useState(300)
+  const [y, $y] = useState(300)
+  const [cArgs, $cArgs] = useCaptureArgs()
+  const [image, $image] = useState<ImageEntry>()
+  const [capturedFrame, $capturedFrame] = useState(false)
 
-  const maxCount = ctx.tray.slotCountX * ctx.tray.slotCountY - 1;
-  const pickPos = useMemo(
-    () => getTraySlotPos(ctx.tray, ctx.testing.pickupNr),
-    [ctx.tray, ctx.testing.pickupNr],
-  );
+  const { run: captureFrame, running: capturingFrame } = useFn(async () => {
+    $image(undefined)
+    $capturedFrame(true)
+    await api.camera.captureXY.query({ x, y, align: 'Center' }, cArgs).then(unwrap).then($image)
+  })
 
-  function onXY(deltaX: number, deltaY: number) {
-    if (!$.can({ type: "set.tray" })) {
-      return;
-    }
+  const { run: captureOne, running: capturingOne } = useFn(async () => {
+    $image(undefined)
+    $capturedFrame(false)
+    const xhalf = tray.slotDeltaX * 0.5;
+    const yhalf = tray.slotDeltaY * 0.5;
 
-    // const [lastX, lastY] = $.context.tray.lastPosition ?? [100, 450];
-    const { lastUsedX, lastUsedY } = $.context.tray;
-    const x = decimal(lastUsedX + deltaX);
-    console.log("X", x, "lastUsedX", lastUsedX, "deltaX", deltaX);
-    const y = decimal(lastUsedY + deltaY);
+    const xy1: [number, number] = [x - xhalf, y - yhalf];
+    const xy2: [number, number] = [x + xhalf, y + yhalf];
 
-    send({ type: "set.tray", lastUsedX: x, lastUsedY: y });
-    send({ type: "move" });
-  }
+    await api.camera.captureBig.query(xy1, xy2, cArgs).then(unwrap).then($image)
+  })
 
-  const { src: emptySrc } = useWebP($.context.tray.slotEmptyImage);
-  const { src: filledSrc } = useWebP($.context.tray.slotFilledImage);
+  const { run: captureRow, running: capturingRow } = useFn(async () => {
+    $image(undefined)
+    $capturedFrame(false)
+    const { slotDeltaX, slotDeltaY, slotCountY } = tray;
+    const xhalf = slotDeltaX * 0.5;
+    const yhalf = slotDeltaY * 0.5;
 
-  return (
-    <div className="grid grid-cols-[auto_1fr] gap-4 content-start">
-      <div>
-        <CameraSidebar
-          src={src}
-          error={$.context.error}
-          onRetry={() => send({ type: "retry" })}
-          retryDisabled={!$.can({ type: "retry" })}
-          className="w-[300px]"
-          onXY={onXY}
-          args={{
-            value: $.context.cArgs,
-            onChange: (cArgs) => send({ type: "cArgs", cArgs })
-          }}
-        />
+    const xy1: [number, number] = [x - xhalf, y - yhalf];
+    const xy2: [number, number] = [x + xhalf, y + yhalf + slotDeltaY * slotCountY];
+
+    await api.camera.captureBig.query(xy1, xy2, cArgs).then(unwrap).then($image)
+  })
+
+  return <Card>
+    <div className="grid gap-2 grid-cols-2">
+      <SimpleInputNumber className="w-32!" min={1} suffix="mm" precision={2} label='X' value={x} onValue={$x} />
+      <SimpleInputNumber className="w-32!" min={1} suffix="mm" precision={2} label='y' value={y} onValue={$y} />
+
+      <div className="col-span-2">
+        <CaptureArgsController args={cArgs} onChange={$cArgs} />
       </div>
 
-      <div className="flex flex-col gap-4">
-        <Card title="Starting position" size="small" className="max-w-xl">
-          <Descriptions
-            items={[
-              {
-                label: "X",
-                children: (
-                  <InputNumber
-                    max={400}
-                    step={10}
-                    size="small"
-                    value={$.context.tray.lastUsedX ?? 0}
-                    onChange={(value) => send({ type: "set.tray", lastUsedX: value })}
-                    disabled={!$.can({ type: "set.tray" })}
-                    onPressEnter={() => send({ type: "move" })}
-                  />
-                ),
-              },
-              {
-                label: "Y",
-                children: (
-                  <InputNumber
-                    max={500}
-                    step={10}
-                    size="small"
-                    value={$.context.tray.lastUsedY ?? 0}
-                    onChange={(value) => send({ type: "set.tray", lastUsedY: value })}
-                    disabled={!$.can({ type: "set.tray" })}
-                    onPressEnter={() => send({ type: "move" })}
-                  />
-                ),
-              },
-              {
-                label: "Nr",
-                children: (
-                  <InputNumber
-                    style={{ width: 300 }}
-                    size="small"
-                    min={0}
-                    max={maxCount}
-                    suffix={`/${maxCount}`}
-                    value={$.context.testing.pickupNr}
-                    onChange={(value) => send({ type: "set.testing", pickupNr: value })}
-                    disabled={!$.can({ type: "set.testing" })}
-                    onPressEnter={() => send({ type: "move" })}
-                  />
-                ),
-              },
-            ]}
-          />
-        </Card>
-        {JSON.stringify($.value, null, 2)}
+      <div className="col-span-2 flex justify-end gap-2">
+        <Button onClick={captureFrame} loading={capturingFrame} variant="solid" >Capture frame</Button>
+        <Button onClick={captureOne} loading={capturingOne} variant="solid" >Capture slot</Button>
+        <Button onClick={captureRow} loading={capturingRow} variant="solid" color="danger">Capture row</Button>
+      </div>
 
-        <Card title="Delta positions" size="small" className="max-w-xl">
-          <Descriptions
-            column={2}
-            items={[
-              {
-                label: "X",
-                children: (
-                  <InputNumber
-                    size="small"
-                    value={$.context.tray.slotDeltaX}
-                    onChange={(value) => send({ type: "set.tray", slotDeltaX: value })}
-                    disabled={!$.can({ type: "set.tray" })}
-                    onPressEnter={() => send({ type: "move" })}
-                  />
-                ),
-              },
-              {
-                label: "Y",
-                children: (
-                  <InputNumber
-                    size="small"
-                    value={$.context.tray.slotDeltaY}
-                    onChange={(value) => send({ type: "set.tray", slotDeltaY: value })}
-                    disabled={!$.can({ type: "set.tray" })}
-                    onPressEnter={() => send({ type: "move" })}
-                  />
-                ),
-              },
-              {
-                label: "Calculated pick X",
-                children: pickPos.x,
-              },
-              {
-                label: "Calculated pick Y",
-                children: pickPos.y,
-              },
-            ]}
-          />
-        </Card>
-
-        <div className="flex justify-between gap-4">
-          <Card
-            size="small"
-            title="Filled Slot"
-            className="aspect-square"
-            styles={{ body: { padding: 0 } }}
-            cover={
-              emptySrc ? (
-                <Image src={emptySrc} />
-              ) : (
-                <Empty className="w-[240px]! aspect-square flex content-center" />
-              )
-            }
-            actions={[
-              <DeleteFilled
-                key="delete"
-                onClick={() => send({ type: "set.tray", slotEmptyImage: null })}
-                disabled={!$.can({ type: "set.tray", slotEmptyImage: null })}
-              />,
-              <ReloadOutlined
-                key="retake"
-                onClick={() => send({ type: "retakeEmpty" })}
-                disabled={!$.can({ type: "retakeEmpty" })}
-              />,
-            ]}
-          />
-          <Card
-            size="small"
-            title="Filled Slot"
-            className="aspect-square"
-            styles={{ body: { padding: 0 } }}
-            cover={
-              filledSrc ? (
-                <Image src={filledSrc} />
-              ) : (
-                <Empty className="w-[240px]! aspect-square flex content-center" />
-              )
-            }
-            actions={[
-              <DeleteFilled
-                key="delete"
-                onClick={() => send({ type: "set.tray", slotFilledImage: null })}
-                disabled={!$.can({ type: "set.tray", slotFilledImage: null })}
-              />,
-              <ReloadOutlined
-                key="retake"
-                onClick={() => send({ type: "retakeFull" })}
-                disabled={!$.can({ type: "retakeFull" })}
-              />,
-            ]}
-          />
-        </div>
-
-        <Card size="small">
-          <div className="gap-2 flex items-center">
-            <Button
-              loading={$.matches("saving")}
-              type={$.can({ type: "save" }) ? "primary" : "default"}
-              disabled={!$.can({ type: "save" }) || $.context.saved}
-              onClick={() => send({ type: "save" })}
-            >
-              Save
-            </Button>
-
-            <div className="flex-1"></div>
-            <Button
-              type="link"
-              onClick={() => send({ type: "home" })}
-              disabled={!$.can({ type: "home" })}
-              icon={<ArrowLeftOutlined />}
-            >
-              Return
-            </Button>
-            <Button
-              type="primary"
-              onClick={() => send({ type: "move" })}
-              disabled={!$.can({ type: "move" })}
-            >
-              Move
-            </Button>
-          </div>
-        </Card>
+      <div className="col-span-2 aspect-square">
+        {
+          capturedFrame
+            ? <ImageEntryCrossed entryId={image?.id} onClick={(x, y) => {
+              $x(v => v + x)
+              $y(v => v + y)
+              setTimeout(captureFrame, 1)
+            }} />
+            : <ImageEntryComp entryId={image?.id} />
+        }
       </div>
     </div>
-  );
-}
-
-function TestingScreen({ $, send }: TrayPageMachine) {
-  const api = $.context.api;
-  const ctx = $.context;
-  const tray = ctx.tray;
-  const { src } = useWebP(ctx.imageRef);
-
-  const maxCount = tray.slotCountX * tray.slotCountY - 1;
-
-  return (
-    <div className="grid grid-cols-[auto_1fr] gap-4 content-start">
-      <div>
-        <CameraSidebar
-          src={src}
-          error={$.context.error}
-          onRetry={() => send({ type: "retry" })}
-          retryDisabled={!$.can({ type: "retry" })}
-          className="w-[300px]"
-          args={$.context.cArgs}
-          onArgs={(cArgs) => send({ type: "cArgs", cArgs })}
-        />
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <Card title="Parameters" size="small" className="max-w-xl">
-          <Descriptions
-            items={[
-              {
-                label: "Nozzle",
-                children: (
-                  <Select
-                    style={{ width: 300 }}
-                    size="small"
-                    value={$.context.testing.nozzleId}
-                    onChange={(value) => send({ type: "set.testing", nozzleId: value })}
-                    disabled={!$.can({ type: "set.testing" })}
-                    options={[...Array(8).keys()].map((i) => ({
-                      label: `Nozzle ${i + 1}`,
-                      value: i + 1,
-                    }))}
-                  />
-                ),
-              },
-              {
-                label: "From",
-                children: (
-                  <InputNumber
-                    style={{ width: 300 }}
-                    size="small"
-                    min={0}
-                    max={maxCount}
-                    suffix={`/${maxCount}`}
-                    value={$.context.testing.pickupNr}
-                    onChange={(value) => send({ type: "set.testing", pickupNr: value })}
-                    disabled={!$.can({ type: "set.testing" })}
-                  />
-                ),
-              },
-              {
-                label: "To",
-                children: (
-                  <InputNumber
-                    style={{ width: 300 }}
-                    size="small"
-                    min={0}
-                    max={maxCount}
-                    suffix={`/${maxCount}`}
-                    value={$.context.testing.placedownNr}
-                    onChange={(value) => send({ type: "set.testing", placedownNr: value })}
-                    disabled={!$.can({ type: "set.testing" })}
-                  />
-                ),
-              },
-            ]}
-          />
-
-          {JSON.stringify($.value, null, 2)}
-
-          <div className="mt-4 flex gap-2">
-            <Button
-              type="link"
-              onClick={() => send({ type: "home" })}
-              disabled={!$.can({ type: "home" })}
-              icon={<ArrowLeftOutlined />}
-            >
-              Return
-            </Button>
-
-            <div className="flex-1"></div>
-
-            <Button
-              type="primary"
-              onClick={() => send({ type: "pickUp" })}
-              disabled={!$.can({ type: "pickUp" })}
-            >
-              Pick up
-            </Button>
-            <Button
-              type="primary"
-              onClick={() => send({ type: "placeDown" })}
-              disabled={!$.can({ type: "placeDown" })}
-            >
-              Place down
-            </Button>
-            <Button
-              color="danger"
-              variant="solid"
-              onClick={() => send({ type: "drop" })}
-              disabled={!$.can({ type: "drop" })}
-            >
-              Drop
-            </Button>
-            <Button
-              color="danger"
-              variant="solid"
-              onClick={() => send({ type: "waste" })}
-              disabled={!$.can({ type: "waste" })}
-            >
-              Waste
-            </Button>
-          </div>
-        </Card>
-      </div>
-    </div>
-  );
+  </Card>
 }

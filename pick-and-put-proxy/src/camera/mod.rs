@@ -1,5 +1,6 @@
 mod camera_routes;
 mod capture_args;
+mod capture_big;
 mod capture_nozzles;
 mod px_conversion;
 mod side_aware_flip;
