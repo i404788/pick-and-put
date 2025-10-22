@@ -154,7 +154,7 @@ async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
   info!("Cleaning images");
   pick_and_put_proxy::database::clean_temp_images().unwrap();
   preload_db(reset_db_defaults);
-  gc_all().unwrap();
+  // gc_all().unwrap();
 
   fs::create_dir_all("uploads/images/").unwrap();
 
