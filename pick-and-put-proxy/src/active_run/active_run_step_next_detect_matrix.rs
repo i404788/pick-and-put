@@ -30,8 +30,8 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
 
   let mut capture_args = crate::camera::CaptureArgs {
     brightness_prec: Some(0.24),
-    flash_inner: Some(true),
-    flash_middle: Some(false),
+    flash_inner: None,
+    flash_middle: Some(true),
     flash_outer: Some(true),
   };
 
