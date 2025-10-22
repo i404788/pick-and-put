@@ -69,7 +69,7 @@ function Validate({ api, tray, $tray }: Props) {
   const [image, $image] = useState<ImageEntry>()
   const [capturedFrame, $capturedFrame] = useState(false)
 
-  const { run: captureFrame, running: capturingFrame } = useFn(async () => {
+  const { run: captureFrame, running: capturingFrame } = useFn(async (x: number, y: number) => {
     $image(undefined)
     $capturedFrame(true)
     await api.camera.captureXY.query({ x, y, align: 'Center' }, cArgs).then(unwrap).then($image)
@@ -110,7 +110,7 @@ function Validate({ api, tray, $tray }: Props) {
       </div>
 
       <div className="col-span-2 flex justify-end gap-2">
-        <Button onClick={captureFrame} loading={capturingFrame} variant="solid" >Capture frame</Button>
+        <Button onClick={() => captureFrame(x, y)} loading={capturingFrame} variant="solid" >Capture frame</Button>
         <Button onClick={captureOne} loading={capturingOne} variant="solid" >Capture slot</Button>
         <Button onClick={captureRow} loading={capturingRow} variant="solid" color="danger">Capture row</Button>
       </div>
@@ -118,10 +118,10 @@ function Validate({ api, tray, $tray }: Props) {
       <div className="col-span-2 aspect-square">
         {
           capturedFrame
-            ? <ImageEntryCrossed entryId={image?.id} onClick={(x, y) => {
-              $x(v => v + x)
-              $y(v => v + y)
-              setTimeout(captureFrame, 1)
+            ? <ImageEntryCrossed entryId={image?.id} onClick={(xDelta, yDelta) => {
+              $x(x + xDelta)
+              $y(y + yDelta)
+              captureFrame(x + xDelta, y + yDelta)
             }} />
             : <ImageEntryComp entryId={image?.id} />
         }
