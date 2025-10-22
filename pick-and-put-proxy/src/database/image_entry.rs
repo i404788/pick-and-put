@@ -90,7 +90,15 @@ impl DatabaseModel for ImageEntry {
       .expect("Entry deleted before pre_remove hook");
     let entry = entry.unarchived().unwrap();
     println!("Removing {}", entry.path());
-    std::fs::remove_file(entry.path()).expect("Failed to remove image file");
+
+    match std::fs::remove_file(entry.path()) {
+      Ok(()) => {}
+      Err(e) => {
+        log::error!("Could not remove {}", entry.path());
+        log::error!("Error: {e}");
+        return;
+      }
+    }
   }
 }
 
