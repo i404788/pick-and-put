@@ -1,3 +1,6 @@
+use feox_db::{FeoxDbError, Table};
+use fjall::GarbageCollection;
+
 pub(crate) mod comp_def;
 pub(crate) mod feeder;
 pub(crate) mod image_entry;
@@ -11,6 +14,28 @@ pub use image_entry::*;
 pub use nozzle_def::*;
 pub use program_def::*;
 pub use tray::*;
+
+pub fn gc_all() -> Result<(), FeoxDbError> {
+  let table = Table::<ProgramDef>::new();
+  table.gc()?;
+
+  let table = Table::<Feeder>::new();
+  table.gc()?;
+
+  let table = Table::<ImageEntry>::new();
+  table.gc()?;
+
+  let table = Table::<CompDef>::new();
+  table.gc()?;
+
+  let table = Table::<Tray>::new();
+  table.gc()?;
+
+  let table = Table::<NozzleDef>::new();
+  table.gc()?;
+
+  Ok(())
+}
 
 pub fn router() -> ::qubit::Router<()> {
   ::qubit::Router::new()

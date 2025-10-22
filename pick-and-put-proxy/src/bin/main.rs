@@ -8,7 +8,11 @@ use axum::routing::{get, post};
 use feox_db::{DatabaseModel, Table};
 use log::*;
 use pick_and_put_proxy::{
-  axum_file_handler, database::Feeder, get_router, math::Vec3, stream_mjpeg,
+  axum_file_handler,
+  database::{Feeder, gc_all},
+  get_router,
+  math::Vec3,
+  stream_mjpeg,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::net::TcpListener;
@@ -150,6 +154,7 @@ async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
   info!("Cleaning images");
   pick_and_put_proxy::database::clean_temp_images().unwrap();
   preload_db(reset_db_defaults);
+  gc_all().unwrap();
 
   fs::create_dir_all("uploads/images/").unwrap();
 
