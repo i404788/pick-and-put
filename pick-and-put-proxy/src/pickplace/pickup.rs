@@ -186,6 +186,8 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   // TODO(perf): calculating speed here is a bit difficult,
   //   ideally we regulate it by the probability of a decent pickup with some lower/upper bound
   nozzleman.move_nozzle(nzid, 20., None, None).await?;
+  sleep(Duration::from_millis(30)).await; // Cannot rotate while still inside feeder
+
   // FIXME: this rotation is unecessary in theory
   nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
   // TODO(perf): we don't need to wait until it's done, only at a safe height
