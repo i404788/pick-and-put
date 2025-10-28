@@ -80,7 +80,7 @@ pub async fn capture_big(
 
     for (x, image) in captured.iter() {
       let x = mm_to_px(*x, CameraSide::Left);
-      let y_image = root.height() as i64 - (y_row + 1) as i64 * image_px;
+      let y_image = root.height() as i64 - (y_row + 1) as i64 * image_px as i64;
       println!("Image on {x} {y_image}");
       image::imageops::overlay(&mut root, image, x as i64, y_image);
     }
