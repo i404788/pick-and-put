@@ -60,12 +60,12 @@ pub async fn capture_big(
       captured.push((x - x_start_aligned, image));
     }
 
-    let (x_end_aligned, y_end_aligned) = get_aligned_xy(x_end, y, &Align::CamLeft)?;
+    let (x_end_aligned, y_end_aligned) = get_aligned_xy(x_end, y_start, &Align::CamLeft)?;
     move_ignore(HeadMoveTo {
       x: x_end_aligned,
       y: y_end_aligned,
       align: Align::Center,
-      speed: Some(50f32),
+      speed: Some(80f32),
       acceleration: None,
     })
     .await?;
