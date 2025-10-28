@@ -1,5 +1,3 @@
-use std::{collections::BTreeMap, iter::Map};
-
 use image::GrayImage;
 use protocol::neoden_k1830::move_xy::MoveMan;
 
@@ -47,8 +45,8 @@ pub async fn capture_big(
       x: x_start_aligned,
       y: y_start_aligned,
       align: Align::Center,
-      speed: Some(600f32),
-      acceleration: None,
+      speed: Some(HeadMoveTo::BASE_SPEED * 3f32),
+      acceleration: Some(HeadMoveTo::BASE_ACCEL * 3f32),
     })
     .await?;
 
@@ -62,7 +60,7 @@ pub async fn capture_big(
       x: x_end_aligned,
       y: y_end_aligned,
       align: Align::Center,
-      speed: Some(70f32),
+      speed: Some(50f32),
       acceleration: None,
     })
     .await?;
@@ -94,8 +92,8 @@ pub async fn capture_big(
   )
   .to_image();
 
-  let nwidth = root.width() / 3;
-  let nheight = root.height() / 3;
+  let nwidth = y_images_count as u32 * 120;
+  let nheight = y_images_count as u32 * 120;
 
   image::imageops::resize(
     &mut root,
