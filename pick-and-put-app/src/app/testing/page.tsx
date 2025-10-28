@@ -53,7 +53,6 @@ export default function TestingPage() {
       <TestingCamera api={api} />
       <TestingConveyor api={api} />
       <TestingCameraNozzle api={api} />
-      <TestingBigCamera api={api} />
 
       <div className="flex gap-2 flex-wrap content-start">
         <Button className="flex-1" onClick={reinitializeHead}>
@@ -69,6 +68,8 @@ export default function TestingPage() {
           Reinitialize head camera
         </Button>
       </div>
+
+      <TestingBigCamera api={api} />
     </div>
   );
 }

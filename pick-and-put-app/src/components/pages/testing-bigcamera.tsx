@@ -6,6 +6,7 @@ import { Api, unwrap } from "@/lib/api"
 import { CaptureArgsController, useCaptureArgs } from "../capture-args"
 import { CameraFilled } from "@ant-design/icons"
 import { assert } from "@/lib/assert"
+import { Minimap } from "../minimap"
 
 export function TestingBigCamera({ api }: { api: Api }) {
   const [image, $image] = useState<ImageEntry>()
@@ -30,7 +31,7 @@ export function TestingBigCamera({ api }: { api: Api }) {
   }
 
 
-  return <Card>
+  return <Card className="col-span-2">
     <div className="grid grid-cols-2 gap-2">
       <InputNumber className="w-full!" prefix='x1:' value={x1} onChange={$x1} />
       <InputNumber className="w-full!" prefix='y1:' value={y1} onChange={$y1} />
@@ -44,6 +45,15 @@ export function TestingBigCamera({ api }: { api: Api }) {
       <Button loading={loading} onClick={submit} disabled={!x1 || !y1 || !x2 || !y2} icon={<CameraFilled />} className="col-span-2">
         Capture
       </Button>
+
+      <div className="col-span-2">
+        <Minimap />
+      </div>
+
+
+
+
+
     </div>
 
 

@@ -36,3 +36,12 @@ export function fromPxToMm(px: number, side: CameraSide) {
 
   return px * pxUnit[side];
 }
+
+
+export function fromMmToPx(mm: number, side: CameraSide) {
+  if (!pxUnit[side]) {
+    throw new Error(`Px unit for side ${side} is not initialized`);
+  }
+
+  return mm / pxUnit[side];
+}
