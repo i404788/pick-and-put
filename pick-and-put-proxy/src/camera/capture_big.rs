@@ -43,7 +43,9 @@ pub async fn capture_big(
     let x_start = x1 + (image_mm / 2f32);
     let x_end = x_start + (x_images_count as f32 * image_mm);
 
-    let (x_start_aligned, y_start_aligned) = get_aligned_xy(x_start, y, &Align::CamLeft)?;
+    let y_start = y1 + (image_mm / 2f32);
+
+    let (x_start_aligned, y_start_aligned) = get_aligned_xy(x_start, y_start, &Align::CamLeft)?;
     move_wait(HeadMoveTo {
       x: x_start_aligned,
       y: y_start_aligned,
