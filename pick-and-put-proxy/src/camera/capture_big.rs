@@ -19,15 +19,18 @@ pub async fn capture_big(
   let (x1, x2) = if x1 < x2 { (x1, x2) } else { (x2, x1) };
   let (y1, y2) = if y1 < y2 { (y1, y2) } else { (y2, y1) };
 
-  let image_mm = px_to_mm(300f32, CameraSide::Left);
+  let image_px = CameraSide::Left.image_size();
+  let image_mm = px_to_mm(image_px, CameraSide::Left);
 
   let x_dist = x2 - x1;
   let y_dist = y2 - y1;
   let x_images_count = (x_dist / image_mm).ceil() as usize;
   let y_images_count = (y_dist / image_mm).ceil() as usize;
 
-  let mut root: GrayImage =
-    GrayImage::new(x_images_count as u32 * 300, y_images_count as u32 * 300);
+  let mut root: GrayImage = GrayImage::new(
+    x_images_count as u32 * image_px as u32,
+    y_images_count as u32 * image_px as u32,
+  );
 
   let moveman = get_moveman().await;
 
@@ -77,7 +80,7 @@ pub async fn capture_big(
 
     for (x, image) in captured.iter() {
       let x = mm_to_px(*x, CameraSide::Left);
-      let y_image = root.height() as i64 - (y_row + 1) as i64 * 300;
+      let y_image = root.height() as i64 - (y_row + 1) as i64 * image_px;
       println!("Image on {x} {y_image}");
       image::imageops::overlay(&mut root, image, x as i64, y_image);
     }

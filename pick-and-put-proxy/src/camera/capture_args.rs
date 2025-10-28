@@ -10,6 +10,12 @@ pub enum CameraSide {
   Back,
 }
 
+impl CameraSide {
+  pub fn image_size(self) -> f32 {
+    Camera::from(self.clone()).max_size() as f32
+  }
+}
+
 impl From<CameraSide> for Camera {
   fn from(value: CameraSide) -> Self {
     match value {
