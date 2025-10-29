@@ -1,90 +1,24 @@
 import { Button, Spin } from "antd";
-import Konva from "konva";
-import { useEffect, useRef, useState } from "react";
-import { Circle, Group, Image, Layer, Rect, Stage, Text, Transformer } from "react-konva";
+import type Konva from "konva";
+import { useRef, useState } from "react";
+import { Circle, Group, Image, Layer, Rect, Stage, Text } from "react-konva";
 import * as R from "remeda";
-import { ImageEntry } from "@/bindings";
-import { getRawWebP, getWebP, unwrap, useApiContext, useFn } from "@/lib/api";
+import { useApiContext } from "@/lib/api";
 import { fromPxToMm } from "@/lib/from-px-to-mm";
 import { useApiSub } from "@/lib/use-api-sub";
-import { useCaptureArgs } from "./capture-args";
+import { useCaptureArgs } from "../capture-args";
+import { MINIMAP_CONSTS, type MinimapApi, type MinimapTarget } from "./use-minimap";
 
-const PLATE_W = 815;
-const PLATE_H = 525;
-const OFFSET_X = -100;
-
-const WIDTH = PLATE_W;
-const HEIGHT = PLATE_H;
-
-interface Captured {
-  key: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  image: HTMLImageElement;
-}
-
-const TO_MM = {
-  x(x: number) {
-    return OFFSET_X + x;
-  },
-  y(y: number) {
-    return HEIGHT - y;
-  },
-};
-
-const TO_PX = {
-  x(x: number) {
-    return x - OFFSET_X;
-  },
-  y(y: number) {
-    return HEIGHT - y;
-  },
-};
-
-interface BigTarget {
-  xMm: number;
-  yMm: number;
-  width: number;
-  height: number;
-}
-
-export function Minimap() {
+export function Minimap({ minimap }: { minimap: MinimapApi }) {
+  const { captureTarget, captureXY, images, clearImages, loading, toMm, toPx } = minimap;
   const api = useApiContext();
   const stageRef = useRef<Konva.Stage>(null);
 
-  const transformerRef = useRef(null);
-  const targetRef = useRef(null);
-
-  const [captured, $captured] = useState<Captured[]>([]);
   const [cArgs, setCArgs] = useCaptureArgs();
 
-  const [box, $box] = useState<BigTarget>();
+  const [box, $box] = useState<MinimapTarget>();
   const [cursor, $cursor] = useState({ xMm: 0, yMm: 0 });
   const wMm = fromPxToMm(480, "Left");
-
-  const { run: captureOnPointer, running: loading } = useFn(async (xMm: number, yMm: number) => {
-    const entry = await api.camera.captureXY
-      .query({ x: xMm, y: yMm, align: "Center" }, cArgs)
-      .then(unwrap);
-
-    const url = await getWebP(entry);
-    const image = document.createElement("img");
-    image.src = url.toString();
-
-    $captured((prev) => [
-      ...prev,
-      {
-        key: Date.now().toString(),
-        x: TO_PX.x(xMm) - wMm / 2,
-        y: TO_PX.y(yMm) - wMm / 2,
-        width: wMm,
-        height: wMm,
-        image,
-      },
-    ]);
-  });
 
   const getPointerXY = () => {
     const pos = stageRef.current!.getPointerPosition()!;
@@ -93,51 +27,30 @@ export function Minimap() {
     const x = (pos.x - stageRef.current!.x()) / scale.x;
     const y = (pos.y - stageRef.current!.y()) / scale.y;
 
-    const xMm = TO_MM.x(x);
-    const yMm = TO_MM.y(y);
+    const xMm = toMm("x", x);
+    const yMm = toMm("y", y);
     return { xMm, yMm };
   };
 
-  const { run: captureTarget, running: loading2 } = useFn(async (target: BigTarget) => {
-    const entry = await api.camera.captureBig
-      .query(target.xMm, target.yMm, target.width, target.height, cArgs)
-      .then(unwrap);
-
-    const url = await getWebP(entry);
-    const image = document.createElement("img");
-    image.src = url.toString();
-
-    $captured((prev) => [
-      ...prev,
-      {
-        key: Date.now().toString(),
-        x: TO_PX.x(target.xMm),
-        y: TO_PX.y(target.yMm),
-        width: target.width,
-        height: target.height,
-        image,
-      },
-    ]);
-  });
-
-  useEffect(() => {
-    transformerRef.current?.nodes([targetRef.current]);
-  }, []);
-
   const { data } = useApiSub(api.head.subscribePos);
   return (
-    <div style={{ width: WIDTH, height: HEIGHT }}>
+    <div
+      style={{
+        width: MINIMAP_CONSTS.WIDTH,
+        height: MINIMAP_CONSTS.HEIGHT,
+      }}
+    >
       <Button
-        onClick={() => $captured([])}
+        onClick={clearImages}
         variant="solid"
         color="danger"
       >
         Clear
       </Button>
-      <Spin spinning={loading || loading2}>
+      <Spin spinning={loading}>
         <Stage
-          width={WIDTH}
-          height={HEIGHT}
+          width={MINIMAP_CONSTS.WIDTH}
+          height={MINIMAP_CONSTS.HEIGHT}
           ref={stageRef}
           onWheel={({ evt: e }) => {
             e.preventDefault();
@@ -159,9 +72,6 @@ export function Minimap() {
 
               // when we zoom on trackpad, e.evt.ctrlKey is true
               // in that case lets revert direction
-              if (e.ctrlKey) {
-                direction = -direction;
-              }
 
               const scaleBy = 1.05;
               const newScale = R.clamp(direction > 0 ? oldScale * scaleBy : oldScale / scaleBy, {
@@ -219,7 +129,7 @@ export function Minimap() {
 
               if (Math.abs(box.width) <= wMm && Math.abs(box.height) <= wMm) {
                 const { xMm, yMm } = getPointerXY();
-                return captureOnPointer(xMm, yMm);
+                return captureXY(xMm, yMm);
               }
 
               const xMm = box.width >= 0 ? box.xMm : box.xMm + box.width;
@@ -237,15 +147,15 @@ export function Minimap() {
               name="Background"
               x={0}
               y={0}
-              width={WIDTH}
-              height={HEIGHT}
+              width={MINIMAP_CONSTS.WIDTH}
+              height={MINIMAP_CONSTS.HEIGHT}
               fill="#fafafa"
             />
 
             <Circle
               name="Fidcual"
-              x={TO_PX.x(-84.5)}
-              y={TO_PX.y(518)}
+              x={toPx("x", -84.5)}
+              y={toPx("y", 518)}
               radius={5}
               fill="#f5f5f5"
               listening={false}
@@ -254,17 +164,17 @@ export function Minimap() {
             <Rect
               name="Trays / Waste"
               x={0}
-              y={TO_PX.y(448)}
+              y={toPx("y", 448)}
               rotation={0.1}
-              width={WIDTH}
+              width={MINIMAP_CONSTS.WIDTH}
               height={137}
               fill="#f5f5f5"
               listening={false}
             />
 
             <Group
-              x={TO_PX.x(data?.current_x ?? 0)}
-              y={TO_PX.y(data?.current_y ?? 0)}
+              x={toPx("x", data?.current_x ?? 0)}
+              y={toPx("y", data?.current_y ?? 0)}
             >
               <Rect
                 x={-118.5}
@@ -286,11 +196,11 @@ export function Minimap() {
 
             <Text
               x={6}
-              y={4 + TO_PX.y(448)}
+              y={4 + toPx("y", 448)}
               text="Tray / Waste"
             />
 
-            {captured.map((entry) => (
+            {images.map((entry) => (
               <Image
                 listening={false}
                 key={entry.key}
@@ -304,8 +214,8 @@ export function Minimap() {
 
             {box ? (
               <Rect
-                x={TO_PX.x(box.xMm)}
-                y={TO_PX.y(box.yMm)}
+                x={toPx("x", box.xMm)}
+                y={toPx("y", box.yMm)}
                 width={box.width}
                 height={box.height}
                 strokeWidth={0.5}
@@ -314,8 +224,8 @@ export function Minimap() {
               />
             ) : (
               <Cursor
-                x={TO_PX.x(cursor.xMm) - wMm / 2}
-                y={TO_PX.y(cursor.yMm) - wMm / 2}
+                x={toPx("x", cursor.xMm) - wMm / 2}
+                y={toPx("y", cursor.yMm) - wMm / 2}
                 wMm={wMm}
               />
             )}

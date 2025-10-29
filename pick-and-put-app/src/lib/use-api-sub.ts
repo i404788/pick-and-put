@@ -22,7 +22,6 @@ export function useApiSub<P, A extends unknown[]>(
   function reload(): undefined | (() => void) {
     return use.subscribe(...args, {
       on_data: (data: P) => {
-        console.log("Got data", data);
         setData(data);
         setLoading(false);
       },
