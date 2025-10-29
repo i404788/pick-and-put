@@ -6,6 +6,7 @@ import * as R from "remeda";
 import { ImageEntry } from "@/bindings";
 import { getRawWebP, getWebP, unwrap, useApiContext, useFn } from "@/lib/api";
 import { fromPxToMm } from "@/lib/from-px-to-mm";
+import { useApiSub } from "@/lib/use-api-sub";
 import { useCaptureArgs } from "./capture-args";
 
 const PLATE_W = 815;
@@ -43,10 +44,10 @@ const TO_PX = {
 };
 
 interface BigTarget {
-  x1Mm: number;
-  y1Mm: number;
-  x2Mm: number;
-  y2Mm: number;
+  xMm: number;
+  yMm: number;
+  width: number;
+  height: number;
 }
 
 export function Minimap() {
@@ -58,7 +59,8 @@ export function Minimap() {
 
   const [captured, $captured] = useState<Captured[]>([]);
   const [cArgs, setCArgs] = useCaptureArgs();
-  const [box, $box] = useState<{ xMm: number; yMm: number; width: number; height: number }>();
+
+  const [box, $box] = useState<BigTarget>();
   const [cursor, $cursor] = useState({ xMm: 0, yMm: 0 });
   const wMm = fromPxToMm(480, "Left");
 
@@ -98,7 +100,7 @@ export function Minimap() {
 
   const { run: captureTarget, running: loading2 } = useFn(async (target: BigTarget) => {
     const entry = await api.camera.captureBig
-      .query([target.x1Mm, target.y1Mm], [target.x2Mm, target.y2Mm], cArgs)
+      .query(target.xMm, target.yMm, target.width, target.height, cArgs)
       .then(unwrap);
 
     const url = await getWebP(entry);
@@ -109,10 +111,10 @@ export function Minimap() {
       ...prev,
       {
         key: Date.now().toString(),
-        x: TO_PX.x(target.x1Mm),
-        y: TO_PX.y(target.y1Mm),
-        width: target.x2Mm - target.x1Mm,
-        height: target.y2Mm - target.y1Mm,
+        x: TO_PX.x(target.xMm),
+        y: TO_PX.y(target.yMm),
+        width: target.width,
+        height: target.height,
         image,
       },
     ]);
@@ -122,13 +124,7 @@ export function Minimap() {
     transformerRef.current?.nodes([targetRef.current]);
   }, []);
 
-  // const val = (val: number) => val.toFixed(2).padStart(6, " ");
-  // const text = [
-  //   `xy1: ${val(target.xMm)} ${val(target.yMm)}`,
-  //   `wh : ${val(target.width)} ${val(target.height)}`,
-  //   `xyc: ${val(target.xMm + target.width / 2)} ${val(target.yMm - target.height / 2)}`,
-  // ].join("\n");
-
+  const { data } = useApiSub(api.head.subscribePos);
   return (
     <div style={{ width: WIDTH, height: HEIGHT }}>
       <Button
@@ -145,13 +141,14 @@ export function Minimap() {
           ref={stageRef}
           onWheel={({ evt: e }) => {
             e.preventDefault();
+            e.stopPropagation();
 
             const stage = stageRef.current;
             if (!stage) return;
 
             const oldScale = stage.scaleX();
             const pointer = stage.getPointerPosition()!;
-            if (e.shiftKey) {
+            if (e.ctrlKey) {
               const mousePointTo = {
                 x: (pointer.x - stage.x()) / oldScale,
                 y: (pointer.y - stage.y()) / oldScale,
@@ -180,6 +177,11 @@ export function Minimap() {
               };
 
               stage.position(newPos);
+            } else if (e.shiftKey) {
+              stage.position({
+                x: stage.x() - e.deltaY,
+                y: stage.y() - e.deltaX,
+              });
             } else {
               stage.position({
                 x: stage.x() + e.deltaX,
@@ -220,16 +222,14 @@ export function Minimap() {
                 return captureOnPointer(xMm, yMm);
               }
 
-              const x1Mm = box?.width >= 0 ? box?.xMm : box?.xMm + box.width;
-              const y1Mm = box?.height >= 0 ? box?.yMm : box?.yMm + box.height;
-              const x2Mm = box?.width >= 0 ? box?.xMm + box.width : box?.xMm;
-              const y2Mm = box?.height >= 0 ? box?.yMm + box.height : box?.yMm;
+              const xMm = box.width >= 0 ? box.xMm : box.xMm + box.width;
+              const yMm = box.height >= 0 ? box.yMm : box.yMm + box.height;
 
               captureTarget({
-                x1Mm,
-                y1Mm,
-                x2Mm,
-                y2Mm,
+                xMm,
+                yMm,
+                width: Math.abs(box.width),
+                height: Math.abs(box.height),
               });
             }}
           >
@@ -247,19 +247,47 @@ export function Minimap() {
               x={TO_PX.x(-84.5)}
               y={TO_PX.y(518)}
               radius={5}
-              fill={"#0003"}
+              fill="#f5f5f5"
               listening={false}
             />
 
             <Rect
               name="Trays / Waste"
               x={0}
-              y={157}
-              rotationDeg={0.1}
+              y={TO_PX.y(448)}
+              rotation={0.1}
               width={WIDTH}
               height={137}
-              fill="#aaa"
+              fill="#f5f5f5"
               listening={false}
+            />
+
+            <Group
+              x={TO_PX.x(data?.current_x ?? 0)}
+              y={TO_PX.y(data?.current_y ?? 0)}
+            >
+              <Rect
+                x={-118.5}
+                y={-2.5}
+                width={118.5 * 2}
+                height={5}
+                fill="#91caff"
+                cornerRadius={5}
+              />
+              <Rect
+                x={-40}
+                y={-10}
+                width={80}
+                height={20}
+                fill="#91caff"
+                cornerRadius={5}
+              />
+            </Group>
+
+            <Text
+              x={6}
+              y={4 + TO_PX.y(448)}
+              text="Tray / Waste"
             />
 
             {captured.map((entry) => (

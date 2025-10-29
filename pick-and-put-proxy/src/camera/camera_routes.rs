@@ -5,9 +5,9 @@ use qubit::handler;
 
 use crate::database::ImageEntry;
 use crate::head::{HeadMoveTo, get_moveman, move_wait, nearest_camera_head};
-use crate::{RouteCtx, make_router, px_to_mm};
+use crate::{RouteCtx, make_router};
 
-use crate::camera::{CameraSide, CaptureArgs, mm_to_px};
+use crate::camera::{CameraSide, CaptureArgs};
 
 #[handler(query)]
 async fn capture(_ctx: RouteCtx, side: CameraSide, args: CaptureArgs) -> crate::Result<ImageEntry> {
@@ -84,12 +84,14 @@ async fn capture_all_nozzles(
 #[handler(query, name = "captureBig")]
 async fn capture_big(
   _ctx: (),
-  xy1: (f32, f32),
-  xy2: (f32, f32),
+  x: f32,
+  y: f32,
+  width: f32,
+  height: f32,
   args: CaptureArgs,
 ) -> crate::Result<ImageEntry> {
   Ok(
-    super::capture_big::capture_big(xy1, xy2, args)
+    super::capture_big::capture_big(x, y, width, height, args)
       .await?
       .into(),
   )

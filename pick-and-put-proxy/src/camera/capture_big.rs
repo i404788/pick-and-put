@@ -9,26 +9,17 @@ use crate::{
 };
 
 pub async fn capture_big(
-  xy1: (f32, f32),
-  xy2: (f32, f32),
+  x: f32,
+  y: f32,
+  width: f32,
+  height: f32,
   args: CaptureArgs,
 ) -> crate::Result<GrayImage> {
-  let (x1, y1) = xy1;
-  let (x2, y2) = xy2;
-
-  let (x1, x2) = if x1 < x2 { (x1, x2) } else { (x2, x1) };
-  let (y1, y2) = if y1 < y2 { (y1, y2) } else { (y2, y1) };
-  println!("requested {x1};{y1} to {x2};{y2}");
-
   let image_px = CameraSide::Left.image_size();
   let image_mm = px_to_mm(image_px, CameraSide::Left);
 
-  dbg!(image_mm);
-
-  let x_dist = x2 - x1;
-  let y_dist = y2 - y1;
-  let x_images_count = (x_dist / image_mm).ceil() as usize;
-  let y_images_count = (y_dist / image_mm).ceil() as usize;
+  let x_images_count = (width / image_mm).ceil() as usize;
+  let y_images_count = (height / image_mm).ceil() as usize;
 
   let mut root: GrayImage = GrayImage::new(
     x_images_count as u32 * image_px as u32,
@@ -40,12 +31,12 @@ pub async fn capture_big(
   for y_row in 0..y_images_count {
     // I don't know why image_mm / 2f32 is need but it fixes the offset
     // Also don't ask me why 2.75f32 because... It`s just there...
-    let y = y1 + (image_mm / 4f32) + (y_row as f32 * image_mm) - 0.4f32;
+    let y = y - (image_mm / 2f32) - (y_row as f32 * image_mm);
 
     // Key is the x axis coordinate
     let mut captured: Vec<(f32, GrayImage)> = Vec::new();
 
-    let x_start = x1 + (image_mm / 4f32) + 1.6f32;
+    let x_start = x + (image_mm / 2f32) - 0.75f32;
     let x_end = x_start + (x_images_count as f32 * image_mm);
 
     // We need to convert the requested x to where the camleft is
@@ -62,11 +53,7 @@ pub async fn capture_big(
     })
     .await?;
 
-    use protocol::neoden_k1830::move_xy::NeodenMoveResp::HeadPosition;
-
-    {
-      captured.push(capture_along_x_axis(moveman, &args).await?);
-    }
+    captured.push(capture_along_x_axis(moveman, &args).await?);
 
     let (x_end_aligned, y_end_aligned) = get_aligned_xy(x_end, y, &Align::CamLeft)?;
     move_ignore(HeadMoveTo {
@@ -91,8 +78,8 @@ pub async fn capture_big(
       let x = *x - x_start_aligned;
       let x = mm_to_px(x, CameraSide::Left);
 
-      let y_image = root.height() as i64 - (y_row + 1) as i64 * image_px as i64;
-      image::imageops::overlay(&mut root, image, x as i64, y_image);
+      let y = y_row as i64 * image_px as i64;
+      image::imageops::overlay(&mut root, image, x as i64, y);
     }
   }
 
@@ -100,13 +87,13 @@ pub async fn capture_big(
     &mut root,
     0,
     0,
-    mm_to_px(x_dist, CameraSide::Left) as u32,
-    mm_to_px(y_dist, CameraSide::Left) as u32,
+    mm_to_px(width, CameraSide::Left) as u32,
+    mm_to_px(height, CameraSide::Left) as u32,
   )
   .to_image();
 
-  let nwidth = mm_to_px(x_dist, CameraSide::Left) * 0.2;
-  let nheight = mm_to_px(y_dist, CameraSide::Left) * 0.2;
+  let nwidth = mm_to_px(width, CameraSide::Left) * 0.2;
+  let nheight = mm_to_px(height, CameraSide::Left) * 0.2;
 
   // image::imageops::resize(
   //   &mut root,
@@ -124,12 +111,14 @@ async fn capture_along_x_axis(
 ) -> crate::Result<(f32, GrayImage)> {
   use protocol::neoden_k1830::move_xy::NeodenMoveResp::HeadPosition;
 
-  let HeadPosition { current_x, .. } = moveman.status().await? else {
+  let resp = moveman.status().await?;
+  let HeadPosition { current_x, .. } = resp else {
     unreachable!();
   };
 
   let image: image::ImageBuffer<image::Luma<u8>, Vec<u8>> =
     capture(CameraSide::Left, cargs).await?;
 
+  let _ = crate::head::push_position(resp).await;
   Ok((current_x, image))
 }
