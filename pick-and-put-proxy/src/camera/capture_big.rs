@@ -18,9 +18,12 @@ pub async fn capture_big(
 
   let (x1, x2) = if x1 < x2 { (x1, x2) } else { (x2, x1) };
   let (y1, y2) = if y1 < y2 { (y1, y2) } else { (y2, y1) };
+  println!("requested {x1};{y1} to {x2};{y2}");
 
   let image_px = CameraSide::Left.image_size();
   let image_mm = px_to_mm(image_px, CameraSide::Left);
+
+  dbg!(image_mm);
 
   let x_dist = x2 - x1;
   let y_dist = y2 - y1;
@@ -35,17 +38,21 @@ pub async fn capture_big(
   let moveman = get_moveman().await;
 
   for y_row in 0..y_images_count {
-    let y = y1 + (image_mm / 2f32) + (y_row as f32 * image_mm);
+    // I don't know why image_mm / 2f32 is need but it fixes the offset
+    // Also don't ask me why 2.75f32 because... It`s just there...
+    let y = y1 + (image_mm / 4f32) + (y_row as f32 * image_mm) - 0.4f32;
 
     // Key is the x axis coordinate
     let mut captured: Vec<(f32, GrayImage)> = Vec::new();
 
-    let x_start = x1 + (image_mm / 2f32);
+    let x_start = x1 + (image_mm / 4f32) + 1.6f32;
     let x_end = x_start + (x_images_count as f32 * image_mm);
 
-    let y_start = y1 + (image_mm / 2f32);
-
-    let (x_start_aligned, y_start_aligned) = get_aligned_xy(x_start, y_start, &Align::CamLeft)?;
+    // We need to convert the requested x to where the camleft is
+    // So we can later use that value & returned value from the head
+    // And plot them on the image itself.
+    // If we didn't, we'd have images aligned to the left cam but not aligned on the root image.
+    let (x_start_aligned, y_start_aligned) = get_aligned_xy(x_start, y, &Align::CamLeft)?;
     move_wait(HeadMoveTo {
       x: x_start_aligned,
       y: y_start_aligned,
@@ -55,24 +62,24 @@ pub async fn capture_big(
     })
     .await?;
 
+    use protocol::neoden_k1830::move_xy::NeodenMoveResp::HeadPosition;
+
     {
-      let (x, image) = capture_along_x_axis(moveman, &args).await?;
-      captured.push((x - x_start_aligned, image));
+      captured.push(capture_along_x_axis(moveman, &args).await?);
     }
 
-    let (x_end_aligned, y_end_aligned) = get_aligned_xy(x_end, y_start, &Align::CamLeft)?;
+    let (x_end_aligned, y_end_aligned) = get_aligned_xy(x_end, y, &Align::CamLeft)?;
     move_ignore(HeadMoveTo {
       x: x_end_aligned,
       y: y_end_aligned,
       align: Align::Center,
-      speed: Some(80f32),
-      acceleration: None,
+      speed: Some(60f32),
+      acceleration: Some(HeadMoveTo::BASE_ACCEL * 3f32),
     })
     .await?;
 
     loop {
-      let (x, image) = capture_along_x_axis(moveman, &args).await?;
-      captured.push((x - x_start_aligned, image));
+      captured.push(capture_along_x_axis(moveman, &args).await?);
 
       let status = moveman.status().await?;
       if status.is_idle()? {
@@ -81,9 +88,10 @@ pub async fn capture_big(
     }
 
     for (x, image) in captured.iter() {
-      let x = mm_to_px(*x, CameraSide::Left);
+      let x = *x - x_start_aligned;
+      let x = mm_to_px(x, CameraSide::Left);
+
       let y_image = root.height() as i64 - (y_row + 1) as i64 * image_px as i64;
-      println!("Image on {x} {y_image}");
       image::imageops::overlay(&mut root, image, x as i64, y_image);
     }
   }
@@ -97,15 +105,15 @@ pub async fn capture_big(
   )
   .to_image();
 
-  let nwidth = y_images_count as u32 * 120;
-  let nheight = y_images_count as u32 * 120;
+  let nwidth = mm_to_px(x_dist, CameraSide::Left) * 0.2;
+  let nheight = mm_to_px(y_dist, CameraSide::Left) * 0.2;
 
-  image::imageops::resize(
-    &mut root,
-    nwidth,
-    nheight,
-    image::imageops::FilterType::CatmullRom,
-  );
+  // image::imageops::resize(
+  //   &mut root,
+  //   nwidth as u32,
+  //   nheight as u32,
+  //   image::imageops::FilterType::CatmullRom,
+  // );
 
   Ok(root)
 }
@@ -120,6 +128,8 @@ async fn capture_along_x_axis(
     unreachable!();
   };
 
-  let image = capture(CameraSide::Left, cargs).await?;
+  let image: image::ImageBuffer<image::Luma<u8>, Vec<u8>> =
+    capture(CameraSide::Left, cargs).await?;
+
   Ok((current_x, image))
 }

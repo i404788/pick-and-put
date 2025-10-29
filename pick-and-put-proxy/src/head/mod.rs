@@ -27,10 +27,10 @@ pub const NOZZLE_COUNT: usize = 8;
 #[qubit::ts]
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct HeadPosition {
+  pub raw_x: f32,
   pub current_x: f32,
-  pub target_x: f32,
+  pub raw_y: f32,
   pub current_y: f32,
-  pub target_y: f32,
 }
 
 impl TryFrom<NeodenMoveResp> for HeadPosition {
@@ -39,17 +39,17 @@ impl TryFrom<NeodenMoveResp> for HeadPosition {
   fn try_from(value: NeodenMoveResp) -> Result<Self, Self::Error> {
     match value {
       NeodenMoveResp::HeadPosition {
-        target_x,
         current_x,
-        target_y,
+        raw_x,
         current_y,
+        raw_y,
         ..
       } => Ok(HeadPosition {
         // FIXME: presumably these positions should be fixed by calibration
         current_x,
-        target_x,
-        current_y: current_y + 0.455,
-        target_y,
+        raw_x,
+        current_y,
+        raw_y,
       }),
 
       NeodenMoveResp::Uninitialized { .. } => Err(PnpCommunicationError::StateError(

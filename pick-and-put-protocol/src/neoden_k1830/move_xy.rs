@@ -117,11 +117,11 @@ pub enum NeodenMoveResp {
         y_axis_flags: AxisFlags,
 
         unknown: [u8; 4],
-        target_x: f32,
         current_x: f32,
+        raw_x: f32,
         unknown2: u32,
-        target_y: f32,
         current_y: f32,
+        raw_y: f32,
         unknown3: [f32; 2], // Maybe work offset?
     },
 

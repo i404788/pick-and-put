@@ -1,259 +1,376 @@
-import { Stage, Layer, Rect, Image, Text, Transformer } from "react-konva";
+import { Button, Spin } from "antd";
 import Konva from "konva";
 import { useEffect, useRef, useState } from "react";
+import { Circle, Group, Image, Layer, Rect, Stage, Text, Transformer } from "react-konva";
 import * as R from "remeda";
 import { ImageEntry } from "@/bindings";
 import { getRawWebP, getWebP, unwrap, useApiContext, useFn } from "@/lib/api";
-import { Spin } from "antd";
-import { useCaptureArgs } from "./capture-args";
 import { fromPxToMm } from "@/lib/from-px-to-mm";
+import { useCaptureArgs } from "./capture-args";
 
 const PLATE_W = 815;
-const PLATE_H = 600;
+const PLATE_H = 525;
 const OFFSET_X = -100;
 
 const WIDTH = PLATE_W;
 const HEIGHT = PLATE_H;
 
 interface Captured {
-	key: string;
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	image: HTMLImageElement;
+  key: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  image: HTMLImageElement;
 }
 
 const TO_MM = {
-	x(x: number) {
-		return OFFSET_X + x;
-	},
-	y(y: number) {
-		return HEIGHT - y;
-	},
+  x(x: number) {
+    return OFFSET_X + x;
+  },
+  y(y: number) {
+    return HEIGHT - y;
+  },
 };
 
 const TO_PX = {
-	x(x: number) {
-		return x;
-	},
-	y(y: number) {
-		return y - HEIGHT;
-	},
-	width(width: number) {
-		return width;
-	},
-	height(height: number) {
-		return height;
-	},
+  x(x: number) {
+    return x - OFFSET_X;
+  },
+  y(y: number) {
+    return HEIGHT - y;
+  },
 };
 
+interface BigTarget {
+  x1Mm: number;
+  y1Mm: number;
+  x2Mm: number;
+  y2Mm: number;
+}
+
 export function Minimap() {
-	const api = useApiContext();
-	const stageRef = useRef<Konva.Stage>(null);
+  const api = useApiContext();
+  const stageRef = useRef<Konva.Stage>(null);
 
-	const transformerRef = useRef(null);
-	const targetRef = useRef(null);
+  const transformerRef = useRef(null);
+  const targetRef = useRef(null);
 
-	const [captured, $captured] = useState<Captured[]>([]);
+  const [captured, $captured] = useState<Captured[]>([]);
+  const [cArgs, setCArgs] = useCaptureArgs();
+  const [box, $box] = useState<{ xMm: number; yMm: number; width: number; height: number }>();
+  const [cursor, $cursor] = useState({ xMm: 0, yMm: 0 });
+  const wMm = fromPxToMm(480, "Left");
 
-	const [cArgs, setCArgs] = useCaptureArgs();
+  const { run: captureOnPointer, running: loading } = useFn(async (xMm: number, yMm: number) => {
+    const entry = await api.camera.captureXY
+      .query({ x: xMm, y: yMm, align: "Center" }, cArgs)
+      .then(unwrap);
 
-	const [target, $target] = useState({
-		x: 90,
-		y: 180,
-		width: 100,
-		height: 20,
-	});
+    const url = await getWebP(entry);
+    const image = document.createElement("img");
+    image.src = url.toString();
 
-	const xMm = TO_MM.x(target.x);
-	const yMm = TO_MM.y(target.y);
+    $captured((prev) => [
+      ...prev,
+      {
+        key: Date.now().toString(),
+        x: TO_PX.x(xMm) - wMm / 2,
+        y: TO_PX.y(yMm) - wMm / 2,
+        width: wMm,
+        height: wMm,
+        image,
+      },
+    ]);
+  });
 
-	const { run: captureOnPointer, running: loading } = useFn(async () => {
-		const pos = stageRef.current!.getPointerPosition()!;
-		const scale = stageRef.current!.scale()!;
+  const getPointerXY = () => {
+    const pos = stageRef.current!.getPointerPosition()!;
+    const scale = stageRef.current!.scale()!;
 
-		const wMM = fromPxToMm(480, "Left");
-		const x = (pos.x - stageRef.current!.x()) / scale.x - wMM / 2;
-		const y = (pos.y - stageRef.current!.y()) / scale.y - wMM / 2;
+    const x = (pos.x - stageRef.current!.x()) / scale.x;
+    const y = (pos.y - stageRef.current!.y()) / scale.y;
 
-		const xMM = TO_MM.x(x);
-		const yMM = TO_MM.y(y);
+    const xMm = TO_MM.x(x);
+    const yMm = TO_MM.y(y);
+    return { xMm, yMm };
+  };
 
-		const entry = await api.camera.captureXY
-			.query({ x: xMM, y: yMM, align: "Center" }, cArgs)
-			.then(unwrap);
+  const { run: captureTarget, running: loading2 } = useFn(async (target: BigTarget) => {
+    const entry = await api.camera.captureBig
+      .query([target.x1Mm, target.y1Mm], [target.x2Mm, target.y2Mm], cArgs)
+      .then(unwrap);
 
-		const url = await getWebP(entry);
-		const image = document.createElement("img");
-		image.src = url.toString();
+    const url = await getWebP(entry);
+    const image = document.createElement("img");
+    image.src = url.toString();
 
-		$captured((prev) => [
-			...prev,
-			{
-				key: Date.now().toString(),
-				x,
-				y,
-				width: wMM,
-				height: wMM,
-				image,
-			},
-		]);
-	});
+    $captured((prev) => [
+      ...prev,
+      {
+        key: Date.now().toString(),
+        x: TO_PX.x(target.x1Mm),
+        y: TO_PX.y(target.y1Mm),
+        width: target.x2Mm - target.x1Mm,
+        height: target.y2Mm - target.y1Mm,
+        image,
+      },
+    ]);
+  });
 
-	const { run: captureTarget, running: loading2 } = useFn(async () => {
-		const entry = await api.camera.captureBig
-			.query([xMm, yMm], [xMm + target.width, yMm - target.height], cArgs)
-			.then(unwrap);
+  useEffect(() => {
+    transformerRef.current?.nodes([targetRef.current]);
+  }, []);
 
-		const url = await getWebP(entry);
-		const image = document.createElement("img");
-		image.src = url.toString();
+  // const val = (val: number) => val.toFixed(2).padStart(6, " ");
+  // const text = [
+  //   `xy1: ${val(target.xMm)} ${val(target.yMm)}`,
+  //   `wh : ${val(target.width)} ${val(target.height)}`,
+  //   `xyc: ${val(target.xMm + target.width / 2)} ${val(target.yMm - target.height / 2)}`,
+  // ].join("\n");
 
-		$captured((prev) => [
-			...prev,
-			{
-				key: Date.now().toString(),
-				x: target.x,
-				y: target.y,
-				width: target.width,
-				height: target.height,
-				image,
-			},
-		]);
-	});
+  return (
+    <div style={{ width: WIDTH, height: HEIGHT }}>
+      <Button
+        onClick={() => $captured([])}
+        variant="solid"
+        color="danger"
+      >
+        Clear
+      </Button>
+      <Spin spinning={loading || loading2}>
+        <Stage
+          width={WIDTH}
+          height={HEIGHT}
+          ref={stageRef}
+          onWheel={({ evt: e }) => {
+            e.preventDefault();
 
-	useEffect(() => {
-		transformerRef.current?.nodes([targetRef.current]);
-	}, []);
+            const stage = stageRef.current;
+            if (!stage) return;
 
-	const handleWheel = (e) => {
-		e.evt.preventDefault();
+            const oldScale = stage.scaleX();
+            const pointer = stage.getPointerPosition()!;
+            if (e.shiftKey) {
+              const mousePointTo = {
+                x: (pointer.x - stage.x()) / oldScale,
+                y: (pointer.y - stage.y()) / oldScale,
+              };
 
-		const stage = stageRef.current;
-		if (!stage) return;
+              // how to scale? Zoom in? Or zoom out?
+              let direction = e.deltaY > 0 ? 1 : -1;
 
-		const oldScale = stage.scaleX();
-		const pointer = stage.getPointerPosition()!;
+              // when we zoom on trackpad, e.evt.ctrlKey is true
+              // in that case lets revert direction
+              if (e.ctrlKey) {
+                direction = -direction;
+              }
 
-		const mousePointTo = {
-			x: (pointer.x - stage.x()) / oldScale,
-			y: (pointer.y - stage.y()) / oldScale,
-		};
+              const scaleBy = 1.05;
+              const newScale = R.clamp(direction > 0 ? oldScale * scaleBy : oldScale / scaleBy, {
+                min: 1,
+                max: 20,
+              });
 
-		// how to scale? Zoom in? Or zoom out?
-		let direction = e.evt.deltaY > 0 ? 1 : -1;
+              stage.scale({ x: newScale, y: newScale });
 
-		// when we zoom on trackpad, e.evt.ctrlKey is true
-		// in that case lets revert direction
-		if (e.evt.ctrlKey) {
-			direction = -direction;
-		}
+              const newPos = {
+                x: pointer.x - mousePointTo.x * newScale,
+                y: pointer.y - mousePointTo.y * newScale,
+              };
 
-		const scaleBy = 1.05;
-		const newScale = R.clamp(
-			direction > 0 ? oldScale * scaleBy : oldScale / scaleBy,
-			{ min: 1, max: 10 },
-		);
+              stage.position(newPos);
+            } else {
+              stage.position({
+                x: stage.x() + e.deltaX,
+                y: stage.y() + e.deltaY,
+              });
+            }
+          }}
+        >
+          <Layer
+            onMouseDown={() => {
+              const { xMm, yMm } = getPointerXY();
+              $box({
+                xMm: xMm,
+                yMm: yMm,
+                width: 0,
+                height: 0,
+              });
+            }}
+            onMouseMove={() => {
+              const stage = stageRef.current;
+              if (!stage) return;
+              const { xMm, yMm } = getPointerXY();
+              $cursor({ xMm, yMm });
 
-		stage.scale({ x: newScale, y: newScale });
+              if (!box) return;
+              $box({
+                ...box,
+                width: xMm - box.xMm,
+                height: box.yMm - yMm,
+              });
+            }}
+            onMouseUp={() => {
+              if (!box) return;
+              $box(undefined);
 
-		const newPos = {
-			x: pointer.x - mousePointTo.x * newScale,
-			y: pointer.y - mousePointTo.y * newScale,
-		};
+              if (Math.abs(box.width) <= wMm && Math.abs(box.height) <= wMm) {
+                const { xMm, yMm } = getPointerXY();
+                return captureOnPointer(xMm, yMm);
+              }
 
-		stage.position(newPos);
-	};
+              const x1Mm = box?.width >= 0 ? box?.xMm : box?.xMm + box.width;
+              const y1Mm = box?.height >= 0 ? box?.yMm : box?.yMm + box.height;
+              const x2Mm = box?.width >= 0 ? box?.xMm + box.width : box?.xMm;
+              const y2Mm = box?.height >= 0 ? box?.yMm + box.height : box?.yMm;
 
-	return (
-		<div style={{ width: WIDTH, height: HEIGHT }}>
-			<Spin spinning={loading || loading2}>
-				<Stage
-					width={WIDTH}
-					height={HEIGHT}
-					ref={stageRef}
-					onWheel={handleWheel}
-					draggable
-				>
-					<Layer>
-						<Rect
-							name="Background"
-							x={0}
-							y={0}
-							width={WIDTH}
-							height={HEIGHT}
-							fill="#fafafa"
-							onDblClick={captureOnPointer}
-						/>
+              captureTarget({
+                x1Mm,
+                y1Mm,
+                x2Mm,
+                y2Mm,
+              });
+            }}
+          >
+            <Rect
+              name="Background"
+              x={0}
+              y={0}
+              width={WIDTH}
+              height={HEIGHT}
+              fill="#fafafa"
+            />
 
-						<Rect
-							name="Trays / Waste"
-							x={0}
-							y={157}
-							rotationDeg={0.1}
-							width={WIDTH}
-							height={137}
-							fill="#aaa"
-							onDblClick={captureOnPointer}
-						/>
+            <Circle
+              name="Fidcual"
+              x={TO_PX.x(-84.5)}
+              y={TO_PX.y(518)}
+              radius={5}
+              fill={"#0003"}
+              listening={false}
+            />
 
-						{captured.map((entry) => (
-							<Image
-								key={entry.key}
-								x={entry.x}
-								y={entry.y}
-								width={entry.width}
-								height={entry.height}
-								image={entry.image}
-								onDblClick={captureOnPointer}
-							/>
-						))}
+            <Rect
+              name="Trays / Waste"
+              x={0}
+              y={157}
+              rotationDeg={0.1}
+              width={WIDTH}
+              height={137}
+              fill="#aaa"
+              listening={false}
+            />
 
-						<Text
-							name="Capture info"
-							x={target.x + 2}
-							y={target.y + 1}
-							lineHeight={1.3}
-							fill="black"
-							fontSize={5}
-							text={`Place: ${xMm.toFixed(2)}mm x ${yMm.toFixed(2)}mm \nSize  : ${target.width.toFixed(2)}mm x ${target.height.toFixed(2)}mm`}
-						/>
+            {captured.map((entry) => (
+              <Image
+                listening={false}
+                key={entry.key}
+                x={entry.x}
+                y={entry.y}
+                width={entry.width}
+                height={entry.height}
+                image={entry.image}
+              />
+            ))}
 
-						<Rect
-							x={target.x}
-							y={target.y}
-							width={100}
-							height={20}
-							fill="#0002"
-							draggable
-							ref={targetRef}
-							onDblClick={captureTarget}
-							onDragMove={(pos) => {
-								$target({
-									...target,
-									x: pos.target.x(),
-									y: pos.target.y(),
-								});
-							}}
-						/>
-						<Transformer
-							ref={transformerRef}
-							rotateEnabled={false}
-							boundBoxFunc={(_, newBox) => {
-								const scale = stageRef.current!.scale();
-								$target({
-									...target,
-									width: newBox.width / scale.x,
-									height: newBox.height / scale.y,
-								});
+            {box ? (
+              <Rect
+                x={TO_PX.x(box.xMm)}
+                y={TO_PX.y(box.yMm)}
+                width={box.width}
+                height={box.height}
+                strokeWidth={0.5}
+                stroke="#1677ff"
+                fill="#1677ff33"
+              />
+            ) : (
+              <Cursor
+                x={TO_PX.x(cursor.xMm) - wMm / 2}
+                y={TO_PX.y(cursor.yMm) - wMm / 2}
+                wMm={wMm}
+              />
+            )}
+          </Layer>
+        </Stage>
+      </Spin>
+    </div>
+  );
+}
 
-								return newBox;
-							}}
-						/>
-					</Layer>
-				</Stage>
-			</Spin>
-		</div>
-	);
+function Cursor({ x, y, wMm }: { x: number; y: number; wMm: number }) {
+  const thicc = 0.5;
+  const wide = 2.5;
+
+  return (
+    <Group
+      x={x}
+      y={y}
+      width={wMm}
+      height={wMm}
+      stroke="#1677ff"
+      fill="#1677ff33"
+    >
+      {/* Top left */}
+      <Rect
+        x={0}
+        y={0}
+        width={wide}
+        height={thicc}
+        fill="#1677ff"
+      />
+      <Rect
+        x={0}
+        y={0}
+        width={thicc}
+        height={wide}
+        fill="#1677ff"
+      />
+      {/* Top right */}
+      <Rect
+        x={wMm - wide}
+        y={0}
+        width={wide}
+        height={thicc}
+        fill="#1677ff"
+      />
+      <Rect
+        x={wMm - thicc}
+        y={0}
+        width={thicc}
+        height={wide}
+        fill="#1677ff"
+      />
+      {/* Bottom left */}
+      <Rect
+        x={0}
+        y={wMm - thicc}
+        width={wide}
+        height={thicc}
+        fill="#1677ff"
+      />
+      <Rect
+        x={0}
+        y={wMm - wide}
+        width={thicc}
+        height={wide}
+        fill="#1677ff"
+      />
+      {/* Bottom right */}
+      <Rect
+        x={wMm - wide}
+        y={wMm - thicc}
+        width={wide}
+        height={thicc}
+        fill="#1677ff"
+      />
+      <Rect
+        x={wMm - thicc}
+        y={wMm - wide}
+        width={thicc}
+        height={wide}
+        fill="#1677ff"
+      />
+    </Group>
+  );
 }

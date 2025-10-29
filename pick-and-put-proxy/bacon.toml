@@ -20,7 +20,7 @@ need_stdout = false
 command = ["cargo", "run", "--bin", "bindings"]
 
 [jobs.server]
-command = ["cargo", "run", "--bin", "proxy"]
+command = ["cargo", "run", "--", "run"]
 need_stdout = true
 allow_warnings = true
 background = false

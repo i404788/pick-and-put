@@ -1,5 +1,5 @@
 use std::{
-  collections::{BTreeMap, BTreeSet, HashSet},
+  collections::BTreeMap,
   fs,
   path::{Path, PathBuf},
 };
@@ -8,14 +8,10 @@ use axum::routing::{get, post};
 use feox_db::{DatabaseModel, Table};
 use log::*;
 use pick_and_put_proxy::{
-  axum_file_handler,
-  database::{Feeder, gc_all},
-  get_router,
-  math::Vec3,
-  stream_mjpeg,
+  axum_file_handler, database::Feeder, get_router, math::Vec3, stream_mjpeg,
 };
 use serde::{Serialize, de::DeserializeOwned};
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, spawn};
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
 use clap::{Parser, Subcommand};
@@ -151,8 +147,8 @@ async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
       .unwrap();
   }
 
-  info!("Cleaning images");
-  pick_and_put_proxy::database::clean_temp_images().unwrap();
+  let _task = spawn(pick_and_put_proxy::database::clean_temp_images_task());
+
   preload_db(reset_db_defaults);
   // gc_all().unwrap();
 

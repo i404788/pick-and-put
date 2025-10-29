@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use facet::Facet;
 use feox_db::{DatabaseModel, Table};
-use image::{DynamicImage, GrayImage};
+use image::DynamicImage;
 use ulid::Ulid;
 
 use crate::PnpError;
@@ -89,7 +91,7 @@ impl DatabaseModel for ImageEntry {
       .get_one(key)
       .expect("Entry deleted before pre_remove hook");
     let entry = entry.unarchived().unwrap();
-    println!("Removing {}", entry.path());
+    log::info!("Removing {}", entry.path());
 
     match std::fs::remove_file(entry.path()) {
       Ok(()) => {}
@@ -161,7 +163,7 @@ async fn remove(_ctx: crate::RouteCtx, uuid: String) -> crate::Result<()> {
   Ok(table.delete_one(Ulid::from_string(&uuid)?)?)
 }
 
-pub fn clean_temp_images() -> Result<(), PnpError> {
+fn clean_temp_images() -> Result<(), PnpError> {
   let table = Table::<ImageEntry>::new();
   let mut count = 0;
 
@@ -175,6 +177,18 @@ pub fn clean_temp_images() -> Result<(), PnpError> {
 
   log::info!("{count} temp images removed");
   Ok(())
+}
+
+pub async fn clean_temp_images_task() {
+  log::info!("Cleaning images task started");
+
+  loop {
+    if let Err(e) = clean_temp_images() {
+      log::error!("Error cleaning images: {e}")
+    }
+
+    tokio::time::sleep(Duration::from_mins(10)).await;
+  }
 }
 
 crate::make_router!(get, ids, remove, get_url, get_webp);
