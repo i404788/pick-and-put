@@ -1,5 +1,5 @@
 use facet::Facet;
-use feox_db::{DatabaseModel, Key};
+use feox_db::DatabaseModel;
 use rkyv::{Archive, Deserialize, Serialize};
 use ulid::Ulid;
 

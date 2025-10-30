@@ -152,7 +152,7 @@ impl ActiveRunStep {
           ref filled_slots,
         } = feeder.behaviour
         {
-          let tray = tray_table.get_one(id)?.unarchived()?;
+          let _tray = tray_table.get_one(id)?.unarchived()?;
 
           if filled_slots.is_empty() {
             return Err(PnpError::TrayEmpty { tray_id: id });

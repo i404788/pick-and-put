@@ -145,7 +145,7 @@ pub fn gen_steps(
   args: &ActiveRunCompileArgs,
   program: &ProgramDef,
 ) -> crate::Result<Vec<ActiveRunStep>> {
-  let mut tray_mem: TrayMemory = TrayMemory::new();
+  let _tray_mem: TrayMemory = TrayMemory::new();
   let mut nozzle_mem = NozzleMemory::from_attached()?;
 
   let mut steps: Vec<ActiveRunStep> = Vec::new();

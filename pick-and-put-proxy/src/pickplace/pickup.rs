@@ -39,7 +39,7 @@ const PICKUP_Z: f32 = -5.0;
 impl PickUpFrom {
   /// Returns if anything was actuated
   async fn actuate(&self, action: FeederAction) -> crate::Result<bool> {
-    if let PickUpFrom::Feeder { feeder_id, params } = self {
+    if let PickUpFrom::Feeder { feeder_id, params: _ } = self {
       let table = Table::<Feeder>::new();
       let feeder = table.get_one(*feeder_id)?;
       let feeder = feeder.unarchived()?;

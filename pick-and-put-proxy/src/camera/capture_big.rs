@@ -15,7 +15,7 @@ pub async fn capture_big(
   y: f32,
   width: f32,
   height: f32,
-  mut args: CaptureArgs,
+  args: CaptureArgs,
 ) -> crate::Result<GrayImage> {
   // We will clip the images to this size so we can have fast data transfer
   let image_px = CameraSide::Left.image_max_size();

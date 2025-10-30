@@ -9,9 +9,6 @@ use image::codecs::jpeg::JpegEncoder;
 
 use crate::camera::{CameraSide, CaptureArgs, capture};
 
-#[derive(serde::Deserialize)]
-struct StreamMjpegQuery {}
-
 pub async fn stream_mjpeg(
   Path(side): Path<CameraSide>,
   query: Query<CaptureArgs>,
