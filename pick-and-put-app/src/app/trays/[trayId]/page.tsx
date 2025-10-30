@@ -1,27 +1,40 @@
 "use client";
-import { Button, Card, Input, InputNumber, Spin } from "antd";
+import { Button, Card, Empty, Input, InputNumber, Select, Space, Spin } from "antd";
+import build from "next/dist/build";
 import { useParams } from "next/navigation";
 import { useContext, useEffect, useState } from "react";
+import { Group, Rect, Text } from "react-konva";
 import { ImageEntry, Tray } from "@/bindings";
-import { CaptureArgsController, useCaptureArgs } from "@/components/capture-args";
+import {
+  CaptureArgsController,
+  DEFAULT_CAPTURE_ARGS,
+  useCaptureArgs,
+} from "@/components/capture-args";
 import { ImageEntryComp, ImageEntryCrossed } from "@/components/image-ref-image";
-import { SimpleInput, SimpleInputNumber } from "@/components/input";
+import { SimpleInput, SimpleInputNumber, SimpleWrap } from "@/components/input";
 import { ApiContext } from "@/components/layouts/context-provider";
+import { Minimap } from "@/components/minimap/minimap";
+import { MINIMAP_CONSTS, MinimapApi, UseMinimapApi } from "@/components/minimap/use-minimap";
 import { Api, unwrap, useFn } from "@/lib/api";
 import { assert } from "@/lib/assert";
+import { repeat, repeat0 } from "@/lib/nozzles";
 import { usePartialState } from "@/lib/use-partial-state";
 
 interface Props {
   api: Api;
   tray: Tray;
+  minimap: MinimapApi;
   $tray: (value: Partial<Tray>) => void;
+  xy: [number, number];
+  $xy: (xy: [number, number]) => void;
 }
 
-export default function Tray() {
+export default function Page() {
   const api = useContext(ApiContext);
   const trayId = useParams().trayId as string;
+  const minimap = UseMinimapApi();
 
-  const [xy, $xy] = useState([100, 450]);
+  const [xy, $xy] = useState<[number, number]>([0, 450]);
   const { value: tray, update: $tray } = usePartialState<Tray>();
 
   useEffect(() => void api.db.trays.get.query(trayId).then(unwrap).then($tray), []);
@@ -41,11 +54,18 @@ export default function Tray() {
         api={api}
         tray={tray}
         $tray={$tray}
+        xy={xy}
+        $xy={$xy}
+        minimap={minimap}
       />
+
       <Validate
         api={api}
         tray={tray}
         $tray={$tray}
+        xy={xy}
+        $xy={$xy}
+        minimap={minimap}
       />
 
       <Card
@@ -64,7 +84,32 @@ export default function Tray() {
   );
 }
 
-function General({ api, tray, $tray }: Props) {
+function General({ api, tray, $tray, xy, minimap }: Props) {
+  const [captureAsFullId, $captureAsFullId] = useState<number>();
+
+  const { run: captureAsFull, running: capturingAsFull } = useFn(
+    async (is: "full" | "empty", slotId: number) => {
+      const slotY = Math.floor(slotId / tray.slotCountX);
+      const slotX = slotId % tray.slotCountX;
+
+      const x = xy[0] + slotX * tray.slotDeltaX;
+      const y = xy[1] - slotY * tray.slotDeltaY;
+
+      const image = await minimap.captureTarget({
+        xMm: x,
+        yMm: y,
+        width: tray.slotDeltaX,
+        height: tray.slotDeltaY,
+      });
+
+      if (is === "full") {
+        $tray({ slotFilledImage: image.id });
+      } else {
+        $tray({ slotEmptyImage: image.id });
+      }
+    },
+  );
+
   return (
     <Card>
       <div className="grid gap-2 grid-cols-2">
@@ -122,118 +167,108 @@ function General({ api, tray, $tray }: Props) {
           value={tray.slotCountY * tray.slotDeltaY}
           readOnly
         />
+
+        <SimpleWrap label="Filled slot image">
+          <div className="w-48 aspect-square">
+            {tray.slotFilledImage ? (
+              <ImageEntryComp entryId={tray.slotFilledImage} />
+            ) : (
+              <Empty description="None created yet" />
+            )}
+          </div>
+        </SimpleWrap>
+
+        <SimpleWrap label="Filled slot image">
+          <div className="w-48 aspect-square">
+            {tray.slotEmptyImage ? (
+              <ImageEntryComp entryId={tray.slotEmptyImage} />
+            ) : (
+              <Empty description="None created yet" />
+            )}
+          </div>
+        </SimpleWrap>
+
+        <Space.Compact>
+          <Select
+            showSearch
+            className="grow"
+            onSelect={$captureAsFullId}
+            options={repeat0(tray.slotCountX * tray.slotCountY).map((id) => ({
+              label: `Capture ${id.toString().padStart(2, "0")}`,
+              value: id,
+            }))}
+            placeholder="Capture slot"
+          />
+
+          <Button
+            type="primary"
+            disabled={!captureAsFullId}
+            variant={tray.slotFilledImage ? "outlined" : "solid"}
+            color={tray.slotFilledImage ? undefined : "primary"}
+            loading={capturingAsFull}
+            onClick={() => captureAsFull("full", captureAsFullId!)}
+          >
+            as full
+          </Button>
+          <Button
+            type="primary"
+            disabled={!captureAsFullId}
+            variant={tray.slotEmptyImage ? "outlined" : "solid"}
+            color={tray.slotEmptyImage ? undefined : "primary"}
+            loading={capturingAsFull}
+            onClick={() => captureAsFull("empty", captureAsFullId!)}
+          >
+            as empty
+          </Button>
+        </Space.Compact>
       </div>
     </Card>
   );
 }
 
-function Validate({ api, tray, $tray }: Props) {
-  const [x, $x] = useState(300);
-  const [y, $y] = useState(300);
-  const [cArgs, $cArgs] = useCaptureArgs();
-  const [image, $image] = useState<ImageEntry>();
-  const [capturedFrame, $capturedFrame] = useState(false);
-
-  const { run: captureFrame, running: capturingFrame } = useFn(async (x: number, y: number) => {
-    $image(undefined);
-    $capturedFrame(true);
-    await api.camera.captureXY.query({ x, y, align: "Center" }, cArgs).then(unwrap).then($image);
-  });
-
-  const { run: captureOne, running: capturingOne } = useFn(async () => {
-    $image(undefined);
-    $capturedFrame(false);
-    const xhalf = tray.slotDeltaX * 0.5;
-    const yhalf = tray.slotDeltaY * 0.5;
-
-    const xy1: [number, number] = [x - xhalf, y - yhalf];
-    const xy2: [number, number] = [x + xhalf, y + yhalf];
-
-    await api.camera.captureBig.query(xy1, xy2, cArgs).then(unwrap).then($image);
-  });
-
-  const { run: captureRow, running: capturingRow } = useFn(async () => {
-    $image(undefined);
-    $capturedFrame(false);
-    const { slotDeltaX, slotDeltaY, slotCountY } = tray;
-    const xhalf = slotDeltaX * 0.5;
-    const yhalf = slotDeltaY * 0.5;
-
-    const xy1: [number, number] = [x - xhalf, y - yhalf];
-    const xy2: [number, number] = [x + xhalf, y + yhalf + slotDeltaY * slotCountY];
-
-    await api.camera.captureBig.query(xy1, xy2, cArgs).then(unwrap).then($image);
-  });
-
+function Validate({ tray, xy, $xy, minimap }: Props) {
   return (
-    <Card>
-      <div className="grid gap-2 grid-cols-2">
-        <SimpleInputNumber
-          className="w-32!"
-          min={1}
-          suffix="mm"
-          precision={2}
-          label="X"
-          value={x}
-          onValue={$x}
-        />
-        <SimpleInputNumber
-          className="w-32!"
-          min={1}
-          suffix="mm"
-          precision={2}
-          label="y"
-          value={y}
-          onValue={$y}
-        />
+    <Minimap
+      minimap={minimap}
+      objects={[
+        {
+          key: "tray",
+          xMm: xy[0],
+          yMm: xy[1],
+          width: tray.slotCountX * tray.slotDeltaX,
+          height: tray.slotCountY * tray.slotDeltaY,
 
-        <div className="col-span-2">
-          <CaptureArgsController
-            args={cArgs}
-            onChange={$cArgs}
-          />
-        </div>
+          move: (x, y) => $xy([x, y]),
+          build: () => (
+            <>
+              {repeat0(tray.slotCountY).map((y) =>
+                repeat0(tray.slotCountX).map((x) => (
+                  <Group
+                    key={`${x};${y}`}
+                    x={x * tray.slotDeltaX}
+                    y={y * tray.slotDeltaY}
+                  >
+                    <Rect
+                      width={tray.slotDeltaX}
+                      height={tray.slotDeltaY}
+                      stroke={"#1677ff"}
+                      strokeWidth={0.5}
+                    />
 
-        <div className="col-span-2 flex justify-end gap-2">
-          <Button
-            onClick={() => captureFrame(x, y)}
-            loading={capturingFrame}
-            variant="solid"
-          >
-            Capture frame
-          </Button>
-          <Button
-            onClick={captureOne}
-            loading={capturingOne}
-            variant="solid"
-          >
-            Capture slot
-          </Button>
-          <Button
-            onClick={captureRow}
-            loading={capturingRow}
-            variant="solid"
-            color="danger"
-          >
-            Capture row
-          </Button>
-        </div>
-
-        <div className="col-span-2 aspect-square">
-          {capturedFrame ? (
-            <ImageEntryCrossed
-              entryId={image?.id}
-              onClick={(xDelta, yDelta) => {
-                $x(x + xDelta);
-                $y(y + yDelta);
-                captureFrame(x + xDelta, y + yDelta);
-              }}
-            />
-          ) : (
-            <ImageEntryComp entryId={image?.id} />
-          )}
-        </div>
-      </div>
-    </Card>
+                    <Text
+                      x={tray.slotDeltaX / 2 - 4.5}
+                      y={tray.slotDeltaY / 2 - 5}
+                      fill={"#1677ff"}
+                      fontSize={8}
+                      text={`${y * tray.slotCountX + x}`.padStart(2, "0")}
+                    />
+                  </Group>
+                )),
+              )}
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }

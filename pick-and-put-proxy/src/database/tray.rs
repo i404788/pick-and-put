@@ -36,6 +36,16 @@ impl DatabaseModel for Tray {
     "tray"
   }
 
+  fn pre_insert(&self, _key: Key) {
+    for image in self
+      .slot_empty_image
+      .iter()
+      .chain(self.slot_filled_image.iter())
+    {
+      ImageEntry::mark_permanent(*image).unwrap();
+    }
+  }
+
   fn pre_remove(key: Key) {
     let table = Table::<Tray>::new();
     let entry = table
@@ -48,7 +58,7 @@ impl DatabaseModel for Tray {
       .iter()
       .chain(entry.slot_filled_image.iter())
     {
-      ImageEntry::mark_permanent(*image).unwrap();
+      ImageEntry::mark_temp(*image).unwrap();
     }
   }
 }

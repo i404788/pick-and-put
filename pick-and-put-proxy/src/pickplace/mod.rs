@@ -19,22 +19,6 @@ impl Default for NozzlePosition {
   }
 }
 
-impl NozzlePosition {
-  pub fn new(x: f32, y: f32, z: f32) -> Self {
-    Self {
-      x,
-      y,
-      z,
-      rotation: 0.0,
-    }
-  }
-
-  pub fn with_rotation(mut self, rotation: f32) -> Self {
-    self.rotation = rotation;
-    self
-  }
-}
-
 pub use pickup::*;
 pub use placedown::*;
 

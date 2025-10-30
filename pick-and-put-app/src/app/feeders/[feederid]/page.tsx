@@ -31,6 +31,7 @@ import { CameraSidebar } from "@/components/camera-sidebar";
 import { useCaptureArgs } from "@/components/capture-args";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap, useApiContext, useFn, useWebP } from "@/lib/api";
+import { assert } from "@/lib/assert";
 import { debounce, useDebounce } from "@/lib/debounce";
 import { decimal } from "@/lib/decimal";
 import { useApi } from "@/lib/use-api";
@@ -38,7 +39,7 @@ import { useApi } from "@/lib/use-api";
 export default function CreateFeederPage() {
   const api = useApiContext();
   const feederid = useParams().feederid as string;
-  const default_feeder = {
+  const default_feeder: Feeder = {
     id: ulid(),
     origin: { position: { x: 300, y: 300, z: 0 }, c: 0 },
     name: "New Feeder",
@@ -91,6 +92,11 @@ export default function CreateFeederPage() {
   };
 
   const { src: calibSrc } = useWebP(image);
+  const trayId =
+    !!feeder && feeder.behaviour !== "NoAction" && "Tray" in feeder.behaviour
+      ? feeder?.behaviour.Tray.id
+      : null;
+
   if (!feeder) return <div>Loading...</div>;
 
   return (
@@ -167,7 +173,7 @@ export default function CreateFeederPage() {
           </Form.Item>
         </Form>
         <Divider />
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
           <Button
             onClick={submit}
             loading={submitting}
@@ -177,6 +183,42 @@ export default function CreateFeederPage() {
           </Button>
         </div>
       </Card>
+
+      <div></div>
+
+      {trayId && (
+        <TrayCard
+          feeder={feeder}
+          trayId={trayId}
+        />
+      )}
     </div>
+  );
+}
+
+function TrayCard({ feeder, trayId }: { feeder: Feeder; trayId: string }) {
+  const api = useApiContext();
+  const { data: tray } = useApi(api.db.trays.get, trayId);
+
+  const { run: scan, running: scanning } = useFn(async () => {
+    const result = await api.db.feeders.scanFeederTray.mutate(feeder.id).then(unwrap);
+    console.log(result);
+  });
+
+  if (!tray) return null;
+
+  return (
+    <Card title={`Tray: ${tray.name}`}>
+      <div className="flex justify-end gap-2">
+        <Button
+          onClick={scan}
+          loading={scanning}
+          variant="filled"
+          color="green"
+        >
+          Scan tray
+        </Button>
+      </div>
+    </Card>
   );
 }

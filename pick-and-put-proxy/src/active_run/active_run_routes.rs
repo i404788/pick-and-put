@@ -138,6 +138,7 @@ async fn pcb_xy_capture(
       flash_middle: Some(false),
       flash_inner: Some(false),
       flash_outer: Some(true),
+      force_size: None,
     },
   )
   .await?;

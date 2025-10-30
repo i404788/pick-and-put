@@ -3,10 +3,12 @@ use std::collections::BTreeMap;
 use facet::Facet;
 use feox_db::{DatabaseModel, Table};
 
+use image::GrayImage;
 use ulid::Ulid;
 
 use crate::{
   RouteCtx,
+  camera::mm_to_px,
   feeder::FeederAction,
   math::{TransformXYZC, Vec3},
 };
@@ -15,7 +17,13 @@ use crate::{
 #[qubit::ts]
 #[repr(C)]
 pub enum Behaviour {
-  Tray(#[ts(as = "String")] ulid::Ulid),
+  Tray {
+    #[ts(as = "String")]
+    id: ulid::Ulid,
+    /// Which slot index are filled and can be picked
+    /// This should be populated by `scanFeederTray`
+    filled_slots: Vec<usize>,
+  },
   FeederMan(u8),
   NoAction,
 }
@@ -118,7 +126,6 @@ async fn actuate(_ctx: RouteCtx, feeder_id: String, action: FeederAction) -> cra
   let feeder = feeder.unarchived()?;
 
   match feeder.behaviour {
-    Behaviour::Tray(_) => todo!("Trays need to be implemented"),
     Behaviour::FeederMan(id) => {
       let mut feederman = crate::feeder::get_feederman().await.lock().await;
 
@@ -128,9 +135,115 @@ async fn actuate(_ctx: RouteCtx, feeder_id: String, action: FeederAction) -> cra
       };
     }
     Behaviour::NoAction => {}
+    other => todo!("Other actuate: {other:?}"),
   };
 
   Ok(())
+}
+
+#[qubit::handler(mutation, name = "scanFeederTray")]
+pub async fn scan_feeder_tray(_ctx: (), id: String) -> crate::Result<Feeder> {
+  let feeder_id = ulid::Ulid::from_string(&id)?;
+  let feeder_table = Table::<Feeder>::new();
+  let entry = feeder_table.get_one(feeder_id)?;
+  let mut feeder = entry.unarchived()?;
+
+  let Behaviour::Tray {
+    id: tray_id,
+    ref mut filled_slots,
+  } = feeder.behaviour
+  else {
+    return Err(crate::PnpError::UnexpectedError(format!(
+      "Given feeder is not a tray"
+    )));
+  };
+
+  let table = Table::<super::Tray>::new();
+  let entry = table.get_one(tray_id)?;
+  let tray = entry.unarchived()?;
+
+  let Some(img_filled_id) = tray.slot_filled_image else {
+    return Err(crate::PnpError::UnexpectedError(format!(
+      "Missing slot filled image"
+    )));
+  };
+
+  let Some(img_empty_id) = tray.slot_empty_image else {
+    return Err(crate::PnpError::UnexpectedError(format!(
+      "Missing slot filled image"
+    )));
+  };
+
+  let table_images = Table::<super::ImageEntry>::new();
+  let img_filled: GrayImage = table_images
+    .get_one(img_filled_id)?
+    .unarchived()?
+    .get_dynamic_image()?
+    .into();
+
+  let img_empty: GrayImage = table_images
+    .get_one(img_empty_id)?
+    .unarchived()?
+    .get_dynamic_image()?
+    .into();
+
+  let position = feeder.origin.position;
+  let width = tray.slot_count_x as f32 * tray.slot_delta_x;
+  let height = tray.slot_count_y as f32 * tray.slot_delta_y;
+
+  let mut tray_img =
+    crate::camera::capture_big(position.x, position.y, width, height, Default::default()).await?;
+
+  let delta_x_px = mm_to_px(tray.slot_delta_x, crate::CameraSide::Left);
+  let delta_y_px = mm_to_px(tray.slot_delta_y, crate::CameraSide::Left);
+
+  filled_slots.clear();
+
+  tray_img.save(format!("tray.png")).unwrap();
+
+  use imageproc::template_matching::{
+    MatchTemplateMethod::SumOfSquaredErrorsNormalized, find_extremes, match_template_parallel,
+  };
+  let mut slot: usize = 0;
+  for row_y in 0..tray.slot_count_y as usize {
+    for row_x in 0..tray.slot_count_x as usize {
+      let x = row_x as f32 * delta_x_px;
+      let y = row_y as f32 * delta_y_px;
+
+      let slot_img = image::imageops::crop(
+        &mut tray_img,
+        x as u32,
+        y as u32,
+        delta_x_px as u32,
+        delta_y_px as u32,
+      )
+      .to_image();
+
+      slot_img.save(format!("slot-{slot:02}.png")).unwrap();
+
+      let filled_result =
+        match_template_parallel(&slot_img, &img_filled, SumOfSquaredErrorsNormalized);
+
+      let empty_result =
+        match_template_parallel(&slot_img, &img_empty, SumOfSquaredErrorsNormalized);
+
+      // The lower score the better!
+      let filled_score = find_extremes(&filled_result).min_value;
+      let empty_score = find_extremes(&empty_result).min_value;
+
+      if filled_score > empty_score {
+        slot += 1;
+        continue;
+      }
+
+      filled_slots.push(slot);
+      slot += 1;
+    }
+  }
+
+  feeder_table.set_one(feeder.id, &feeder)?;
+
+  Ok(feeder)
 }
 
 crate::make_feox_db_routes!(
@@ -139,5 +252,6 @@ crate::make_feox_db_routes!(
   get_feeders,
   attach_component,
   detach_component,
+  scan_feeder_tray,
   actuate
 );

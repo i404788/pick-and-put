@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use feox_db::Table;
-use futures::future::join3;
+use futures::future::try_join3;
 use protocol::neoden_k1830::move_nozzle::AirMode::Suck;
 use tokio::time::{sleep, sleep_until};
 
@@ -11,7 +11,7 @@ use crate::{
   PnpError,
   database::{self, Feeder, PickupParams},
   feeder::{FeederAction, get_feederman},
-  head::{self, Align, move_wait},
+  head::{self, move_wait},
   math::{TransformXYZC, Vec3},
   nozzle::get_nozzleman,
 };
@@ -31,14 +31,6 @@ pub enum PickUpFrom {
     y: f32,
     z: Option<f32>,
     rotation: Option<f32>,
-  },
-  Tray {
-    #[ts(as = "String")]
-    trayId: ulid::Ulid,
-    slotNr: u32,
-    startX: f32,
-    startY: f32,
-    params: PickupParams,
   },
 }
 
@@ -88,38 +80,6 @@ impl PickUpFrom {
         position: Vec3::new(*x, *y, z.unwrap_or(PICKUP_Z)),
         c: rotation.unwrap_or(0.).to_radians(),
       },
-
-      PickUpFrom::Tray {
-        trayId,
-        slotNr,
-        startX,
-        startY,
-        params,
-      } => {
-        let params = params.clone();
-        let table = Table::<database::Tray>::new();
-
-        let tray = table.get_one(*trayId)?;
-        let tray = tray.unarchived()?;
-
-        let slotY = slotNr % tray.slot_count_y;
-        let slotX = (slotNr - slotY) / tray.slot_count_y;
-
-        let x = startX + slotX as f32 * tray.slot_delta_x;
-        let y = startY + slotY as f32 * tray.slot_delta_y;
-        let z = PICKUP_Z + tray.offset_z.unwrap_or(0.);
-
-        let tray_origin = TransformXYZC {
-          position: Vec3::new(x, y, z),
-          c: 0.,
-        };
-
-        if let Some(offset) = params.offset {
-          tray_origin.add_child(&offset)
-        } else {
-          tray_origin
-        }
-      }
     };
 
     Ok(result)
@@ -150,7 +110,8 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
 
   // Run non-conflicting operations in parallel
   let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(50);
-  let (actuated, rotated, moved) = join3(
+
+  let (actuated, _, __) = try_join3(
     args.from.actuate(FeederAction::Open),
     async {
       nozzleman
@@ -168,17 +129,16 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
       .with_speed_prec(speed_prec),
     ),
   )
-  .await;
+  .await?;
 
-  rotated?;
-  moved?;
-  if actuated? {
+  if actuated {
     sleep_until(min_wait).await;
   }
 
   nozzleman
     .move_nozzle(nzid, nozzle_transform.position.z, None, None)
     .await?;
+
   nozzleman.wait_for_idle().await?;
   nozzleman.set_air_control(nzid, Suck).await?;
   sleep(Duration::from_millis(30)).await;

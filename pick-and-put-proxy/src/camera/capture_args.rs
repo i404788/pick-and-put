@@ -11,7 +11,7 @@ pub enum CameraSide {
 }
 
 impl CameraSide {
-  pub fn image_size(self) -> f32 {
+  pub fn image_max_size(self) -> f32 {
     Camera::from(self.clone()).max_size() as f32
   }
 }
@@ -34,6 +34,7 @@ pub struct CaptureArgs {
   pub flash_inner: Option<bool>,
   pub flash_middle: Option<bool>,
   pub flash_outer: Option<bool>,
+  pub force_size: Option<usize>,
 }
 
 impl CaptureArgs {

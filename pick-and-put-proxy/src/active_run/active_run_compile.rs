@@ -200,7 +200,7 @@ pub fn gen_steps(
     });
 
     // Placedown
-    for (feeder, nozzle_id, program_def_comp) in commitments.iter() {
+    for (_feeder, nozzle_id, program_def_comp) in commitments.iter() {
       output.push(ActiveRunStep::PlaceDown {
         nozzle_id: *nozzle_id,
         pcb_x: program_def_comp.x,

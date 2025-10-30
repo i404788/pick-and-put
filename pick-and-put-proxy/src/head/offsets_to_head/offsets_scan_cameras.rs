@@ -1,6 +1,4 @@
-use std::sync::LazyLock;
-
-use image::{GrayImage, Luma};
+use image::Luma;
 use imageproc::point::Point;
 use pick_and_put_lib::computer_vision::find_fiducial_inverted;
 

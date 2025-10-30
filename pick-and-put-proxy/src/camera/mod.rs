@@ -12,6 +12,7 @@ use tokio::sync::OnceCell;
 use crate::ensure;
 
 pub use capture_args::*;
+pub use capture_big::capture_big;
 pub use capture_nozzles::*;
 pub use px_conversion::*;
 
@@ -61,6 +62,7 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Gray
         args.flash_outer.unwrap_or(false),
         args.flash_middle.unwrap_or(true),
         args.flash_inner.unwrap_or(true),
+        args.force_size,
       )
       .await?
   };
@@ -71,5 +73,6 @@ pub async fn capture(side: CameraSide, args: &CaptureArgs) -> crate::Result<Gray
   )?;
 
   side_aware_flip::side_aware_flip(side, &mut gray_image);
+
   Ok(gray_image)
 }

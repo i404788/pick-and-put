@@ -63,10 +63,11 @@ impl Position {
       //   (start_x + offset_x, y)
       // }
       Position::Feeder(feeder_id) => {
-        let table = Table::<Feeder>::new();
+        let table: Table<Feeder> = Table::<Feeder>::new();
         // let feeder_id = Ulid::from_string(&feeder_id)?;
         let entry = table.get_one(*feeder_id)?;
         let feeder = entry.unarchived()?;
+
         (feeder.origin.position.x, feeder.origin.position.y)
       }
       Position::OnPcb {

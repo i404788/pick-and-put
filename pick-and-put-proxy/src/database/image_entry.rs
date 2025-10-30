@@ -182,13 +182,13 @@ fn clean_temp_images() -> Result<(), PnpError> {
 pub async fn clean_temp_images_task() {
   log::info!("Cleaning images task started");
 
-  loop {
-    if let Err(e) = clean_temp_images() {
-      log::error!("Error cleaning images: {e}")
-    }
-
-    tokio::time::sleep(Duration::from_mins(10)).await;
+  // loop {
+  if let Err(e) = clean_temp_images() {
+    log::error!("Error cleaning images: {e}")
   }
+
+  tokio::time::sleep(Duration::from_mins(10)).await;
+  // }
 }
 
 crate::make_router!(get, ids, remove, get_url, get_webp);

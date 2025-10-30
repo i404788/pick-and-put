@@ -332,8 +332,6 @@ pub trait Locatable {
 mod test {
     use std::f32::consts::PI;
 
-    use approx::assert_abs_diff_eq;
-
     use super::*;
 
     #[test]

@@ -20,12 +20,18 @@ need_stdout = false
 command = ["cargo", "run", "--bin", "bindings"]
 
 [jobs.server]
-command = ["cargo", "run", "--", "run"]
+command = ["cargo", "run", "--release", "--", "run"]
 need_stdout = true
 allow_warnings = true
 background = false
 on_change_strategy = "kill_then_restart"
 # kill = ["pkill", "-TERM", "-P"]
+
+[jobs.remote]
+command = ["bash", "remote.bash"]
+need_stdout = true
+background = false
+on_change_strategy = "kill_then_restart"
 
 
 [keybindings]

@@ -1,5 +1,5 @@
 use imageproc::{
-  contours::{find_contours, find_contours_with_threshold, BorderType},
+  contours::{BorderType, find_contours_with_threshold},
   geometry::min_area_rect,
   image::{self, DynamicImage, GrayImage, RgbImage},
   point::Point,
@@ -54,10 +54,8 @@ pub fn find_fiducial_inverted(image: impl Into<GrayImage>) -> Option<Point<f32>>
   let tl_points = contours
     .iter()
     .filter_map(|contour| {
-
       for p in contour.points.iter() {
-        
-      imageproc::drawing::draw_cross_mut(&mut out, image::Rgb([255, 0, 0]), p.x, p.y);
+        imageproc::drawing::draw_cross_mut(&mut out, image::Rgb([255, 0, 0]), p.x, p.y);
       }
       if contour.border_type != BorderType::Hole {
         return None;
@@ -66,8 +64,6 @@ pub fn find_fiducial_inverted(image: impl Into<GrayImage>) -> Option<Point<f32>>
       if contour.points.len() <= 25 {
         return None;
       }
-
-      
 
       let [topleft, topright, bottomright, bottomleft] = min_area_rect(&contour.points);
 
@@ -87,6 +83,6 @@ pub fn find_fiducial_inverted(image: impl Into<GrayImage>) -> Option<Point<f32>>
       Some(Point::new(tl_center.0 / 4.0, tl_center.1 / 4.0))
     })
     .collect::<Vec<_>>();
-out.save("stuff.png").unwrap();
+  out.save("stuff.png").unwrap();
   super::find_most_center(&tl_points, gray_image.width() as f32).cloned()
 }

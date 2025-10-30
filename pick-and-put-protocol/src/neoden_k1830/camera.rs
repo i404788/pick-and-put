@@ -321,7 +321,7 @@ impl CameraMan {
             } else {
                 // Error occured or timed out
                 // FIXME: race condition possible which inf loops here
-                println!("Stopped capture with timeout");
+                // println!("Stopped capture with timeout");
                 break;
             }
         }
@@ -448,13 +448,14 @@ impl CameraMan {
         outer: bool,
         middle: bool,
         inner: bool,
+        size: Option<usize>,
     ) -> Result<RawImage, PnpCommunicationError> {
         assert!(
             brightness < 1. && brightness > 0.,
             "Brightness out of range"
         );
 
-        let size = self.camera.max_size();
+        let size = size.unwrap_or(self.camera.max_size());
         let mut rows_expected = BTreeSet::<u16>::new();
         for row in 0..size {
             rows_expected.insert(row as u16);

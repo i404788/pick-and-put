@@ -2,13 +2,15 @@ import { Checkbox, Slider } from "antd";
 import { useState } from "react";
 import type { CaptureArgs as Type } from "@/bindings";
 
+export const DEFAULT_CAPTURE_ARGS = {
+  brightness_prec: 0.5,
+  flash_inner: true,
+  flash_middle: true,
+  flash_outer: true,
+};
+
 export function useCaptureArgs(): [Type, (args: Type) => void] {
-  const [args, setArgs] = useState<Type>({
-    brightness_prec: 0.5,
-    flash_inner: true,
-    flash_middle: true,
-    flash_outer: true,
-  });
+  const [args, setArgs] = useState<Type>(DEFAULT_CAPTURE_ARGS);
 
   return [args, setArgs];
 }

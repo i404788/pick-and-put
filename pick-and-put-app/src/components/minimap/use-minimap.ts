@@ -1,5 +1,7 @@
 import type Konva from "konva";
+import { Group } from "konva/lib/Group";
 import { useRef, useState } from "react";
+import { ImageEntry } from "@/bindings";
 import { getWebP, unwrap, useApiContext, useFn } from "@/lib/api";
 import { fromPxToMm } from "@/lib/from-px-to-mm";
 import { useCaptureArgs } from "../capture-args";
@@ -8,6 +10,8 @@ export const MINIMAP_CONSTS = {
   WIDTH: 815,
   HEIGHT: 525,
   OFFSET_X: -100,
+
+  TRAY_WASTE_Y: 448,
 };
 
 function toPx(xy: "x" | "y", value: number): number {
@@ -39,8 +43,8 @@ export interface MinimapApi {
   images: MinimapImage[];
   clearImages(): void;
 
-  captureTarget(target: MinimapTarget): Promise<void>;
-  captureXY(xMm: number, yMm: number): Promise<void>;
+  captureTarget(target: MinimapTarget): Promise<ImageEntry>;
+  captureXY(xMm: number, yMm: number): Promise<ImageEntry>;
 
   toPx(xy: "x" | "y", value: number): number;
   toMm(xy: "x" | "y", value: number): number;
@@ -80,6 +84,8 @@ export function UseMinimapApi(): MinimapApi {
         image,
       },
     ]);
+
+    return entry;
   });
 
   const { run: captureTarget, running: capturingTarget } = useFn(async (target: MinimapTarget) => {
@@ -102,6 +108,8 @@ export function UseMinimapApi(): MinimapApi {
         image,
       },
     ]);
+
+    return entry;
   });
 
   return {

@@ -1,5 +1,7 @@
+use futures::future::try_join;
 use image::GrayImage;
 use protocol::neoden_k1830::move_xy::MoveMan;
+use tokio::spawn;
 
 use crate::{
   CameraSide,
@@ -13,10 +15,16 @@ pub async fn capture_big(
   y: f32,
   width: f32,
   height: f32,
-  args: CaptureArgs,
+  mut args: CaptureArgs,
 ) -> crate::Result<GrayImage> {
-  let image_px = CameraSide::Left.image_size();
-  let image_mm = px_to_mm(image_px, CameraSide::Left);
+  // We will clip the images to this size so we can have fast data transfer
+  let image_px = CameraSide::Left.image_max_size();
+  let image_mm = px_to_mm(CameraSide::Left.image_max_size(), CameraSide::Left);
+
+  // if args.force_size.is_some() {
+  //   log::warn!("Capture args `size` will be overwritten with {image_px}");
+  // }
+  // args.force_size = Some(image_px);
 
   let x_images_count = (width / image_mm).ceil() as usize;
   let y_images_count = (height / image_mm).ceil() as usize;
@@ -36,7 +44,7 @@ pub async fn capture_big(
     // Key is the x axis coordinate
     let mut captured: Vec<(f32, GrayImage)> = Vec::new();
 
-    let x_start = x + (image_mm / 2f32) - 0.75f32;
+    let x_start = x + (image_mm / 2f32);
     let x_end = x_start + (x_images_count as f32 * image_mm);
 
     // We need to convert the requested x to where the camleft is
@@ -60,7 +68,7 @@ pub async fn capture_big(
       x: x_end_aligned,
       y: y_end_aligned,
       align: Align::Center,
-      speed: Some(60f32),
+      speed: Some(85f32),
       acceleration: Some(HeadMoveTo::BASE_ACCEL * 3f32),
     })
     .await?;
@@ -83,7 +91,7 @@ pub async fn capture_big(
     }
   }
 
-  let mut root = image::imageops::crop(
+  let root = image::imageops::crop(
     &mut root,
     0,
     0,
@@ -91,16 +99,6 @@ pub async fn capture_big(
     mm_to_px(height, CameraSide::Left) as u32,
   )
   .to_image();
-
-  let nwidth = mm_to_px(width, CameraSide::Left) * 0.2;
-  let nheight = mm_to_px(height, CameraSide::Left) * 0.2;
-
-  // image::imageops::resize(
-  //   &mut root,
-  //   nwidth as u32,
-  //   nheight as u32,
-  //   image::imageops::FilterType::CatmullRom,
-  // );
 
   Ok(root)
 }
@@ -111,14 +109,19 @@ async fn capture_along_x_axis(
 ) -> crate::Result<(f32, GrayImage)> {
   use protocol::neoden_k1830::move_xy::NeodenMoveResp::HeadPosition;
 
-  let resp = moveman.status().await?;
-  let HeadPosition { current_x, .. } = resp else {
-    unreachable!();
-  };
+  let (current_x, image) = try_join(
+    async {
+      let resp = moveman.status().await?;
+      let HeadPosition { current_x, .. } = resp else {
+        unreachable!();
+      };
 
-  let image: image::ImageBuffer<image::Luma<u8>, Vec<u8>> =
-    capture(CameraSide::Left, cargs).await?;
+      spawn(crate::head::push_position(resp));
+      Ok(current_x + 0.95f32)
+    },
+    capture(CameraSide::Left, cargs),
+  )
+  .await?;
 
-  let _ = crate::head::push_position(resp).await;
   Ok((current_x, image))
 }
