@@ -34,7 +34,7 @@ pub async fn capture_nozzle(
   return camera::capture(side, &args).await;
 
   let nozzleman = get_nozzleman().await;
-  let z_offset = args.z_offset.unwrap_or(0.).clamp(-12., 12.);
+  let z_offset = args.z_offset.unwrap_or(0.).clamp(-4., 12.);
   nozzleman
     .move_nozzle(nozzle_id, 8. + z_offset, None, None)
     .await?;
@@ -64,7 +64,7 @@ pub async fn capture_all_nozzles(
     }
   };
 
-  let z_offset = args.z_offset.unwrap_or(0.).clamp(-12., 12.);
+  let z_offset = args.z_offset.unwrap_or(0.).clamp(-4., 12.);
 
   // Sweep across all nozzles in once go
   // FIXME: move this to triggered capture
