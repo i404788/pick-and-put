@@ -1,0 +1,862 @@
+[
+  [
+    "01K6ARGGYG0EP59Q3JPP6271D3",
+    {
+      "id": "01K6ARGGYG0EP59Q3JPP6271D3",
+      "name": "Feeder 11",
+      "namespace": "Front",
+      "origin": {
+        "position": { "x": 139.472, "y": 13.268, "z": 0.0 },
+        "c": 0.0
+      },
+      "behaviour": { "kind": "FeederMan", "id": 11 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "100R"]
+    }
+  ],
+  [
+    "01K6ARGGYG2K9SMBTFHVX7M8HE",
+    {
+      "id": "01K6ARGGYG2K9SMBTFHVX7M8HE",
+      "name": "Feeder 3",
+      "namespace": "Front",
+      "origin": { "position": { "x": -28.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 3 },
+      "attached": ["01K82X3MPGVVSBEBR25W0SMMVH", "1K"]
+    }
+  ],
+  [
+    "01K6ARGGYG5M5099PVNSPSM500",
+    {
+      "id": "01K6ARGGYG5M5099PVNSPSM500",
+      "name": "Feeder 17",
+      "namespace": "Front",
+      "origin": { "position": { "x": 265.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 17 },
+      "attached": ["01K74JVFX9A3J7TN8Z2H026SKH", "10u"]
+    }
+  ],
+  [
+    "01K6ARGGYG9TC05PW9Q7FB50R6",
+    {
+      "id": "01K6ARGGYG9TC05PW9Q7FB50R6",
+      "name": "Feeder 8",
+      "namespace": "Front",
+      "origin": { "position": { "x": 76.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 8 },
+      "attached": ["01K8NS7FBV3TFE4D93EZP1SVJN", "N0M68S53ICSV"]
+    }
+  ],
+  [
+    "01K6ARGGYGAEE8RJCZ6HDEFYKM",
+    {
+      "id": "01K6ARGGYGAEE8RJCZ6HDEFYKM",
+      "name": "Feeder 1",
+      "namespace": "Front",
+      "origin": { "position": { "x": -70.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 1 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "51K"]
+    }
+  ],
+  [
+    "01K6ARGGYGDWYFJ5R944R8SDCE",
+    {
+      "id": "01K6ARGGYGDWYFJ5R944R8SDCE",
+      "name": "Feeder 13",
+      "namespace": "Front",
+      "origin": { "position": { "x": 181.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 13 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "15K"]
+    }
+  ],
+  [
+    "01K6ARGGYGEV4H6WAWD6Q81VFJ",
+    {
+      "id": "01K6ARGGYGEV4H6WAWD6Q81VFJ",
+      "name": "Feeder 15",
+      "namespace": "Front",
+      "origin": {
+        "position": { "x": 223.65466, "y": 12.265333, "z": 0.0 },
+        "c": 0.0
+      },
+      "behaviour": { "kind": "FeederMan", "id": 15 },
+      "attached": ["01K6ARGWBH2VNS09CAWP3HPQBZ", "MMFTN2362"]
+    }
+  ],
+  [
+    "01K6ARGGYGFH63Y6X0DVK31VYK",
+    {
+      "id": "01K6ARGGYGFH63Y6X0DVK31VYK",
+      "name": "Feeder 16",
+      "namespace": "Front",
+      "origin": { "position": { "x": 244.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 16 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "47K"]
+    }
+  ],
+  [
+    "01K6ARGGYGMDCAFWSG6B7M3NQB",
+    {
+      "id": "01K6ARGGYGMDCAFWSG6B7M3NQB",
+      "name": "Feeder 6",
+      "namespace": "Front",
+      "origin": {
+        "position": { "x": 34.617332, "y": 12.762667, "z": 0.0 },
+        "c": 0.0
+      },
+      "behaviour": { "kind": "FeederMan", "id": 6 },
+      "attached": ["01K74JVFX9A3J7TN8Z2H026SKH", "22n"]
+    }
+  ],
+  [
+    "01K6ARGGYGP8EK8TNHGX245PHF",
+    {
+      "id": "01K6ARGGYGP8EK8TNHGX245PHF",
+      "name": "Feeder 7",
+      "namespace": "Front",
+      "origin": { "position": { "x": 55.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 7 },
+      "attached": ["01K82X3MPGVVSBEBR25W0SMMVH", "4K7"]
+    }
+  ],
+  [
+    "01K6ARGGYGQAVTXYMARM23Z4RS",
+    {
+      "id": "01K6ARGGYGQAVTXYMARM23Z4RS",
+      "name": "Feeder 9",
+      "namespace": "Front",
+      "origin": { "position": { "x": 97.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 9 },
+      "attached": ["01K74JVFX9A3J7TN8Z2H026SKH", "1u"]
+    }
+  ],
+  [
+    "01K6ARGGYGSEHNJW6BV1YQSJZA",
+    {
+      "id": "01K6ARGGYGSEHNJW6BV1YQSJZA",
+      "name": "Feeder 14",
+      "namespace": "Front",
+      "origin": {
+        "position": { "x": 202.91467, "y": 12.485333, "z": 0.0 },
+        "c": 0.0
+      },
+      "behaviour": { "kind": "FeederMan", "id": 14 },
+      "attached": ["01K6ARGWBH2VNS09CAWP3HPQBZ", "IRLML0030"]
+    }
+  ],
+  [
+    "01K6ARGGYGTEPVZKB6JVAV1MS6",
+    {
+      "id": "01K6ARGGYGTEPVZKB6JVAV1MS6",
+      "name": "Feeder 4",
+      "namespace": "Front",
+      "origin": { "position": { "x": -7.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 4 },
+      "attached": ["01K74JVFXDJ7HDDTV1X9PQ1F3Q", "LMR51610XDBVR"]
+    }
+  ],
+  [
+    "01K6ARGGYGVCH0JE4FNBKNXPTS",
+    {
+      "id": "01K6ARGGYGVCH0JE4FNBKNXPTS",
+      "name": "Feeder 5",
+      "namespace": "Front",
+      "origin": { "position": { "x": 13.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 5 },
+      "attached": ["01K6ARGWBH8M6N5N5NSA53F7Z2", "220n"]
+    }
+  ],
+  [
+    "01K6ARGGYGW3R6QPAQCQGV21Z4",
+    {
+      "id": "01K6ARGGYGW3R6QPAQCQGV21Z4",
+      "name": "Feeder 2",
+      "namespace": "Front",
+      "origin": { "position": { "x": -49.5, "y": 12.8, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 2 },
+      "attached": ["01K6ARGWBH8M6N5N5NSA53F7Z2", "4u7"]
+    }
+  ],
+  [
+    "01K6ARGGYGY8SQSW1AK71ZA1RY",
+    {
+      "id": "01K6ARGGYGY8SQSW1AK71ZA1RY",
+      "name": "Feeder 12",
+      "namespace": "Front",
+      "origin": {
+        "position": { "x": 160.53467, "y": 13.045333, "z": 0.0 },
+        "c": 0.0
+      },
+      "behaviour": { "kind": "FeederMan", "id": 12 },
+      "attached": ["01K8N0XSED8S3R2WK56Y9SREN6", "SN65MLVD204B"]
+    }
+  ],
+  [
+    "01K6ARGGYGZKF9ZN780SG1XQ1Y",
+    {
+      "id": "01K6ARGGYGZKF9ZN780SG1XQ1Y",
+      "name": "Feeder 10",
+      "namespace": "Front",
+      "origin": {
+        "position": { "x": 118.517334, "y": 12.722667, "z": 0.0 },
+        "c": 0.0
+      },
+      "behaviour": { "kind": "FeederMan", "id": 10 },
+      "attached": ["01K74JVFX9A3J7TN8Z2H026SKH", "100p"]
+    }
+  ],
+  [
+    "01K6ARGGYH0E737RB48ES280ZV",
+    {
+      "id": "01K6ARGGYH0E737RB48ES280ZV",
+      "name": "Feeder 47",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 204.96667, "y": 509.51334, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 47 },
+      "attached": ["01K6ARGWBH8M6N5N5NSA53F7Z2", "12n"]
+    }
+  ],
+  [
+    "01K6ARGGYH0EE1H79V0JKDW107",
+    {
+      "id": "01K6ARGGYH0EE1H79V0JKDW107",
+      "name": "Feeder 21",
+      "namespace": "Front",
+      "origin": { "position": { "x": 433.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 21 },
+      "attached": ["01K74JVFXBS26KN8QNQQJ5M9X3", "OPA192IDBVR"]
+    }
+  ],
+  [
+    "01K6ARGGYH1T6934104ZWYN80V",
+    {
+      "id": "01K6ARGGYH1T6934104ZWYN80V",
+      "name": "Feeder 23",
+      "namespace": "Front",
+      "origin": { "position": { "x": 475.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 23 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYH2CKVJ9N44XXFVMF5",
+    {
+      "id": "01K6ARGGYH2CKVJ9N44XXFVMF5",
+      "name": "Feeder 65",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 667.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 65 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYH2EZX6AFM9ZQ8Y9SR",
+    {
+      "id": "01K6ARGGYH2EZX6AFM9ZQ8Y9SR",
+      "name": "Feeder 27",
+      "namespace": "Front",
+      "origin": { "position": { "x": 559.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 27 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYH3MH6PVR90E5VPA1S",
+    {
+      "id": "01K6ARGGYH3MH6PVR90E5VPA1S",
+      "name": "Feeder 64",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 646.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 64 },
+      "attached": ["01K74JVFXBS26KN8QNQQJ5M9X3", "AD8065ART"]
+    }
+  ],
+  [
+    "01K6ARGGYH44CZVS1W85S744QG",
+    {
+      "id": "01K6ARGGYH44CZVS1W85S744QG",
+      "name": "Feeder 59",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 541.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 59 },
+      "attached": ["01K74JVFXC85Y2ZX4HEBVNADEJ", "BLUE"]
+    }
+  ],
+  [
+    "01K6ARGGYH54J1CDB9JP31B1BJ",
+    {
+      "id": "01K6ARGGYH54J1CDB9JP31B1BJ",
+      "name": "Feeder 22",
+      "namespace": "Front",
+      "origin": { "position": { "x": 454.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 22 },
+      "attached": ["01K74JVFXDZZ5Y8YPVV06A8DCF", "RP2350_80QFN"]
+    }
+  ],
+  [
+    "01K6ARGGYH578MSF2QPZ8PJD2S",
+    {
+      "id": "01K6ARGGYH578MSF2QPZ8PJD2S",
+      "name": "Feeder 39",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 37.660004, "y": 509.5, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 39 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYH5BT5Q59599ZFVP22",
+    {
+      "id": "01K6ARGGYH5BT5Q59599ZFVP22",
+      "name": "Feeder 26",
+      "namespace": "Front",
+      "origin": { "position": { "x": 538.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 26 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYH5C88YABRWZ8GGJW6",
+    {
+      "id": "01K6ARGGYH5C88YABRWZ8GGJW6",
+      "name": "Feeder 24",
+      "namespace": "Front",
+      "origin": { "position": { "x": 496.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 24 },
+      "attached": ["01K8NW6EF7CNKKM7S4WZ0H1BP0", "VSMB2943SLX01"]
+    }
+  ],
+  [
+    "01K6ARGGYH5CJGC12R5ERP2EYZ",
+    {
+      "id": "01K6ARGGYH5CJGC12R5ERP2EYZ",
+      "name": "Feeder 38",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 16.157337, "y": 509.58267, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 38 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "33R"]
+    }
+  ],
+  [
+    "01K6ARGGYH5YT96YN93DF6BJY8",
+    {
+      "id": "01K6ARGGYH5YT96YN93DF6BJY8",
+      "name": "Feeder 58",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 520.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 58 },
+      "attached": ["01K74JVFXCDTEQX84WNR0ABVBV", "10u,100V"]
+    }
+  ],
+  [
+    "01K6ARGGYH6TRSTE7AJR9F7Q7Y",
+    {
+      "id": "01K6ARGGYH6TRSTE7AJR9F7Q7Y",
+      "name": "Feeder 60",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 562.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 60 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYH6ZS6Z5NYGBD6TW2K",
+    {
+      "id": "01K6ARGGYH6ZS6Z5NYGBD6TW2K",
+      "name": "Feeder 63",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 625.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 63 },
+      "attached": ["01K6ARGWBH2VNS09CAWP3HPQBZ", "DMP3056L"]
+    }
+  ],
+  [
+    "01K6ARGGYH7GH72Q348F9FWENM",
+    {
+      "id": "01K6ARGGYH7GH72Q348F9FWENM",
+      "name": "Feeder 25",
+      "namespace": "Front",
+      "origin": { "position": { "x": 517.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 25 },
+      "attached": ["01K6ARGWBH8M6N5N5NSA53F7Z2", "15p"]
+    }
+  ],
+  [
+    "01K6ARGGYH97DY7AFFCD6G110P",
+    {
+      "id": "01K6ARGGYH97DY7AFFCD6G110P",
+      "name": "Feeder 30",
+      "namespace": "Front",
+      "origin": { "position": { "x": 622.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 30 },
+      "attached": ["01K74JVFXDQFGEEC5S9EBZGPBN", "W25Q16JVUXIQ"]
+    }
+  ],
+  [
+    "01K6ARGGYH9TT0ZFWAN2PHMKAQ",
+    {
+      "id": "01K6ARGGYH9TT0ZFWAN2PHMKAQ",
+      "name": "Feeder 53",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 415.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 53 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYH9VY3AA4D78A18N8P",
+    {
+      "id": "01K6ARGGYH9VY3AA4D78A18N8P",
+      "name": "Feeder 48",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 226.08667, "y": 509.07333, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 48 },
+      "attached": ["01K74JVFX9A3J7TN8Z2H026SKH", "100n"]
+    }
+  ],
+  [
+    "01K6ARGGYHA42CAJDH9S6H75H7",
+    {
+      "id": "01K6ARGGYHA42CAJDH9S6H75H7",
+      "name": "Feeder 55",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 457.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 55 },
+      "attached": ["01K74JVFXBBEKKBTC5G9118CFX", "MBR0580"]
+    }
+  ],
+  [
+    "01K6ARGGYHBJ74BQY1ZNTQ8QZD",
+    {
+      "id": "01K6ARGGYHBJ74BQY1ZNTQ8QZD",
+      "name": "Feeder 19",
+      "namespace": "Front",
+      "origin": { "position": { "x": 391.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 19 },
+      "attached": ["01K6ARGWBH2VNS09CAWP3HPQBZ", "TPD2E2U06DCKR"]
+    }
+  ],
+  [
+    "01K6ARGGYHBW9A3QM6W49ZC9EV",
+    {
+      "id": "01K6ARGGYHBW9A3QM6W49ZC9EV",
+      "name": "Feeder 40",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 58.660004, "y": 509.5, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 40 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "680R"]
+    }
+  ],
+  [
+    "01K6ARGGYHCS3TSQJ0C5HBDBJ1",
+    {
+      "id": "01K6ARGGYHCS3TSQJ0C5HBDBJ1",
+      "name": "Feeder 46",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 184.21466, "y": 509.08533, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 46 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "6K8"]
+    }
+  ],
+  [
+    "01K6ARGGYHDJSSQDZGRM9RS6RR",
+    {
+      "id": "01K6ARGGYHDJSSQDZGRM9RS6RR",
+      "name": "Feeder 29",
+      "namespace": "Front",
+      "origin": { "position": { "x": 601.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 29 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYHF74BP0H51RDZX66N",
+    {
+      "id": "01K6ARGGYHF74BP0H51RDZX66N",
+      "name": "Feeder 36",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": -25.339996, "y": 509.5, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 36 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYHG3E1C8086M1B4XCF",
+    {
+      "id": "01K6ARGGYHG3E1C8086M1B4XCF",
+      "name": "Feeder 37",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": -4.3399963, "y": 509.5, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 37 },
+      "attached": ["01K74JVFXCH65YZHXDGBGGP31Q", "100u"]
+    }
+  ],
+  [
+    "01K6ARGGYHGJRBKJ23G5Y342Y1",
+    {
+      "id": "01K6ARGGYHGJRBKJ23G5Y342Y1",
+      "name": "Feeder 54",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 436.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 54 },
+      "attached": ["01K82X3MPGXC0P37F5QATD4A3F", "1N4148"]
+    }
+  ],
+  [
+    "01K6ARGGYHGTHMTWVGECXWAT7T",
+    {
+      "id": "01K6ARGGYHGTHMTWVGECXWAT7T",
+      "name": "Feeder 35",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": -46.339996, "y": 509.5, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 35 },
+      "attached": ["01K74JVFXBS26KN8QNQQJ5M9X3", "ADP150AUJZ-3.3-R7"]
+    }
+  ],
+  [
+    "01K6ARGGYHGWWK543CYB2AG8XJ",
+    {
+      "id": "01K6ARGGYHGWWK543CYB2AG8XJ",
+      "name": "Feeder 66",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 688.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 66 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYHJXYQQ61DKSDCSD0D",
+    {
+      "id": "01K6ARGGYHJXYQQ61DKSDCSD0D",
+      "name": "Feeder 18",
+      "namespace": "Front",
+      "origin": {
+        "position": { "x": 370.51733, "y": 12.562667, "z": 0.0 },
+        "c": 0.0
+      },
+      "behaviour": { "kind": "FeederMan", "id": 18 },
+      "attached": ["01K74JVFX9A3J7TN8Z2H026SKH", "18n"]
+    }
+  ],
+  [
+    "01K6ARGGYHK1WG876NAK87PMHD",
+    {
+      "id": "01K6ARGGYHK1WG876NAK87PMHD",
+      "name": "Feeder 34",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": -67.86266, "y": 509.52267, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 34 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "0"]
+    }
+  ],
+  [
+    "01K6ARGGYHKCC54ZB3EHZ2N7RM",
+    {
+      "id": "01K6ARGGYHKCC54ZB3EHZ2N7RM",
+      "name": "Feeder 31",
+      "namespace": "Front",
+      "origin": { "position": { "x": 643.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 31 },
+      "attached": ["01K74JVFXE5P86DB837WF81MFR", "3u3"]
+    }
+  ],
+  [
+    "01K6ARGGYHKQRTDT2GDM3DH7D2",
+    {
+      "id": "01K6ARGGYHKQRTDT2GDM3DH7D2",
+      "name": "Feeder 61",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 583.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 61 },
+      "attached": ["01K74JVFXC85Y2ZX4HEBVNADEJ", "GREEN"]
+    }
+  ],
+  [
+    "01K6ARGGYHM13WWNS3QZDPJRMN",
+    {
+      "id": "01K6ARGGYHM13WWNS3QZDPJRMN",
+      "name": "Feeder 32",
+      "namespace": "Front",
+      "origin": { "position": { "x": 664.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 32 },
+      "attached": ["01K8NW6EF7CNKKM7S4WZ0H1BP0", "VEMT2023SLX01"]
+    }
+  ],
+  [
+    "01K6ARGGYHPYJ539YY6S9W5WD6",
+    {
+      "id": "01K6ARGGYHPYJ539YY6S9W5WD6",
+      "name": "Feeder 50",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 268.072, "y": 509.40802, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 50 },
+      "attached": ["01K6ARGWBH8M6N5N5NSA53F7Z2", "10u"]
+    }
+  ],
+  [
+    "01K6ARGGYHQEA6NNNDSQZ4E7RC",
+    {
+      "id": "01K6ARGGYHQEA6NNNDSQZ4E7RC",
+      "name": "Feeder 42",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 100.029335, "y": 509.3907, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 42 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "100K"]
+    }
+  ],
+  [
+    "01K6ARGGYHQHJHVA5EYF6A15JV",
+    {
+      "id": "01K6ARGGYHQHJHVA5EYF6A15JV",
+      "name": "Feeder 52",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 394.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 52 },
+      "attached": ["01K6ARGWBH6GKY2SRXSS658TW7", "10u"]
+    }
+  ],
+  [
+    "01K6ARGGYHQTXJRYV1YVRPQMHS",
+    {
+      "id": "01K6ARGGYHQTXJRYV1YVRPQMHS",
+      "name": "Feeder 49",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 247.13466, "y": 509.02536, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 49 },
+      "attached": ["01K6ARGWBH8M6N5N5NSA53F7Z2", "2u2"]
+    }
+  ],
+  [
+    "01K6ARGGYHQZPCARH7JMBYR04W",
+    {
+      "id": "01K6ARGGYHQZPCARH7JMBYR04W",
+      "name": "Feeder 43",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 121.13467, "y": 509.30533, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 43 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "4K7"]
+    }
+  ],
+  [
+    "01K6ARGGYHS7H9ATEG5P5MK6WW",
+    {
+      "id": "01K6ARGGYHS7H9ATEG5P5MK6WW",
+      "name": "Feeder 20",
+      "namespace": "Front",
+      "origin": { "position": { "x": 412.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 20 },
+      "attached": ["01K74JVFX9A3J7TN8Z2H026SKH", "10p"]
+    }
+  ],
+  [
+    "01K6ARGGYHSVZX9Q9YWSQ6AEK7",
+    {
+      "id": "01K6ARGGYHSVZX9Q9YWSQ6AEK7",
+      "name": "Feeder 62",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 604.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 62 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "1M"]
+    }
+  ],
+  [
+    "01K6ARGGYHV5R8NK0Y43G5HMNS",
+    {
+      "id": "01K6ARGGYHV5R8NK0Y43G5HMNS",
+      "name": "Feeder 57",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 499.07733, "y": 508.76266, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 57 },
+      "attached": ["01K74JVFXASFEQ6KMYVKHKCT52", "1u,100V"]
+    }
+  ],
+  [
+    "01K6ARGGYHV5WH880F3TTMY1HJ",
+    {
+      "id": "01K6ARGGYHV5WH880F3TTMY1HJ",
+      "name": "Feeder 56",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 477.99466, "y": 509.1853, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 56 },
+      "attached": ["01K6ARGWBH8M6N5N5NSA53F7Z2", "100n,100V"]
+    }
+  ],
+  [
+    "01K6ARGGYHVB27TR9Q6YRMNTXX",
+    {
+      "id": "01K6ARGGYHVB27TR9Q6YRMNTXX",
+      "name": "Feeder 45",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 163.66, "y": 509.5, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 45 },
+      "attached": ["01K74JVFXBS26KN8QNQQJ5M9X3", "ADP150AUJZ-1.8-R7"]
+    }
+  ],
+  [
+    "01K6ARGGYHVVJXMWE9AA1ZM699",
+    {
+      "id": "01K6ARGGYHVVJXMWE9AA1ZM699",
+      "name": "Feeder 41",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 79.11567, "y": 509.38535, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 41 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "1K"]
+    }
+  ],
+  [
+    "01K6ARGGYHW6JZ42H9H6QY42NF",
+    {
+      "id": "01K6ARGGYHW6JZ42H9H6QY42NF",
+      "name": "Feeder 28",
+      "namespace": "Front",
+      "origin": { "position": { "x": 580.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 28 },
+      "attached": null
+    }
+  ],
+  [
+    "01K6ARGGYHWFHF0DV4QP7RBDY4",
+    {
+      "id": "01K6ARGGYHWFHF0DV4QP7RBDY4",
+      "name": "Feeder 44",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 142.04, "y": 509.18, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 44 },
+      "attached": ["01K6ARGWBG985EYZBQRKMD490J", "10K"]
+    }
+  ],
+  [
+    "01K6ARGGYHX1BBEXRNHJDRF7XN",
+    {
+      "id": "01K6ARGGYHX1BBEXRNHJDRF7XN",
+      "name": "Feeder 51",
+      "namespace": "Back",
+      "origin": {
+        "position": { "x": 373.0, "y": 509.0, "z": 0.0 },
+        "c": 3.1415927
+      },
+      "behaviour": { "kind": "FeederMan", "id": 51 },
+      "attached": ["01K74JVFXEKXKC17PJ8MTB8BVT", "220R"]
+    }
+  ],
+  [
+    "01K6ARGGYHXQBJHB5XW6AZCRYH",
+    {
+      "id": "01K6ARGGYHXQBJHB5XW6AZCRYH",
+      "name": "Feeder 33",
+      "namespace": "Front",
+      "origin": { "position": { "x": 685.64, "y": 12.2, "z": 0.0 }, "c": 0.0 },
+      "behaviour": { "kind": "FeederMan", "id": 33 },
+      "attached": ["01K74JVFXDP7ME7207W6SRMYCJ", "12MH"]
+    }
+  ],
+  [
+    "01K6B09CS6A2QXAEVYYMNZYS1A",
+    {
+      "id": "01K6B09CS6A2QXAEVYYMNZYS1A",
+      "name": "ShakeFeeder 29",
+      "namespace": "Custom",
+      "origin": {
+        "position": { "x": 605.02, "y": 15.02, "z": -3.0 },
+        "c": 0.0
+      },
+      "behaviour": { "kind": "NoAction" },
+      "attached": ["01K6ARGWBJJDTKK73GN85JP94F", "PIC12F675-ISN"]
+    }
+  ]
+]

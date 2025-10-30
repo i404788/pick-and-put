@@ -39,12 +39,16 @@ const PICKUP_Z: f32 = -5.0;
 impl PickUpFrom {
   /// Returns if anything was actuated
   async fn actuate(&self, action: FeederAction) -> crate::Result<bool> {
-    if let PickUpFrom::Feeder { feeder_id, params: _ } = self {
+    if let PickUpFrom::Feeder {
+      feeder_id,
+      params: _,
+    } = self
+    {
       let table = Table::<Feeder>::new();
       let feeder = table.get_one(*feeder_id)?;
       let feeder = feeder.unarchived()?;
 
-      if let database::Behaviour::FeederMan(id) = feeder.behaviour {
+      if let database::Behaviour::FeederMan { id } = feeder.behaviour {
         let feederman_mutex = get_feederman().await;
         let mut feederman = feederman_mutex.lock().await;
 
@@ -75,9 +79,13 @@ impl PickUpFrom {
 
         // TODO: convert component params to TransformXYZC
 
-        if let Behaviour::Tray { id, filled_slots } = &feeder.behaviour {
+        if let Behaviour::Tray {
+          tray_id,
+          filled_slots,
+        } = &feeder.behaviour
+        {
           let table = Table::<crate::database::Tray>::new();
-          let tray = table.get_one(*id)?.unarchived()?;
+          let tray = table.get_one(*tray_id)?.unarchived()?;
 
           if let Some(slot) = filled_slots.first().cloned() {
             let slot_y = (slot as f32 / tray.slot_count_x as f32).floor();

@@ -1,40 +1,14 @@
 "use client";
 
-import {
-  ArrowLeftOutlined,
-  ColumnHeightOutlined,
-  DeleteFilled,
-  NumberOutlined,
-  ReloadOutlined,
-  ToolOutlined,
-} from "@ant-design/icons";
-import { useMachine } from "@xstate/react";
-import {
-  Button,
-  Card,
-  Descriptions,
-  Divider,
-  Empty,
-  Form,
-  Image,
-  Input,
-  InputNumber,
-  Select,
-} from "antd";
-import useMessage from "antd/es/message/useMessage";
+import { Button, Card, Descriptions, Divider, Form, Input, InputNumber } from "antd";
 import { useParams, useRouter } from "next/navigation";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ulid } from "ulid";
-import type { AnyEventObject, StateFrom } from "xstate";
-import { Feeder } from "@/bindings";
+import type { Feeder } from "@/bindings";
 import { CameraSidebar } from "@/components/camera-sidebar";
 import { useCaptureArgs } from "@/components/capture-args";
-import { SimpleWrap } from "@/components/input";
-import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap, useApiContext, useFn, useWebP } from "@/lib/api";
-import { assert } from "@/lib/assert";
-import { debounce, useDebounce } from "@/lib/debounce";
-import { decimal } from "@/lib/decimal";
+import { useDebounce } from "@/lib/debounce";
 import { repeat0 } from "@/lib/nozzles";
 import { useApi } from "@/lib/use-api";
 
@@ -45,7 +19,7 @@ export default function CreateFeederPage() {
     id: ulid(),
     origin: { position: { x: 300, y: 300, z: 0 }, c: 0 },
     name: "New Feeder",
-    behaviour: "NoAction",
+    behaviour: { kind: "NoAction" },
     namespace: "Custom",
   };
 
@@ -94,10 +68,7 @@ export default function CreateFeederPage() {
   };
 
   const { src: calibSrc } = useWebP(image);
-  const trayProps =
-    !!feeder && feeder.behaviour !== "NoAction" && "Tray" in feeder.behaviour
-      ? feeder?.behaviour.Tray
-      : null;
+  const trayProps = feeder?.behaviour.kind === "Tray" ? feeder?.behaviour : null;
 
   if (!feeder) return <div>Loading...</div>;
 
@@ -191,7 +162,7 @@ export default function CreateFeederPage() {
       {trayProps && (
         <TrayCard
           feeder={feeder}
-          trayId={trayProps.id}
+          trayId={trayProps.tray_id}
           filled={trayProps.filled_slots}
         />
       )}

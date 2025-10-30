@@ -10,6 +10,7 @@ use crate::active_run::{ActiveRunNext, active_run_step_continues};
 use crate::database::{Behaviour, CompDef, ProgramDefComp};
 use crate::head::{HeadPosition, get_moveman, nearest_camera_frame};
 use crate::nozzle::get_nozzleman;
+use crate::pickplace::placedown;
 use crate::*;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -148,14 +149,14 @@ impl ActiveRunStep {
 
         let tray_table = Table::<crate::database::Tray>::new();
         if let Behaviour::Tray {
-          id,
+          tray_id,
           ref filled_slots,
         } = feeder.behaviour
         {
-          let _tray = tray_table.get_one(id)?.unarchived()?;
+          let _tray = tray_table.get_one(tray_id)?.unarchived()?;
 
           if filled_slots.is_empty() {
-            return Err(PnpError::TrayEmpty { tray_id: id });
+            return Err(PnpError::TrayEmpty { tray_id });
           }
         };
 
@@ -172,12 +173,12 @@ impl ActiveRunStep {
         .await?;
 
         if let Behaviour::Tray {
-          id,
+          tray_id,
           ref mut filled_slots,
         } = feeder.behaviour
         {
           filled_slots.pop_first();
-          feeder_table.set_one(id, &feeder)?;
+          feeder_table.set_one(tray_id, &feeder)?;
         }
         Ok(None)
       }
@@ -323,10 +324,12 @@ async fn scan_single_nozzle(
     })
     .publish();
 
-      get_nozzleman()
-        .await
-        .set_air_control(nozzle_id, Blow)
-        .await?;
+      placedown(&pickplace::PlaceDown {
+        nozzle_id,
+        to: pickplace::PlacedownTo::Waste,
+        speed_prec: None,
+      })
+      .await?;
 
       return Ok(None);
     }

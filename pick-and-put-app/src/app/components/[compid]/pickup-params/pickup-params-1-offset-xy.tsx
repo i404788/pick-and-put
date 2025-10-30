@@ -14,22 +14,19 @@ export function sumXYZC(...values: TransformXYZC[]): TransformXYZC {
 
   const [first, ...rest] = values;
 
-
-  return rest.reduce(
-    (a, b) => {
-      let invac = Math.PI*2-a.c;
-      let bx = (b.position.x ?? 0);
-      let by = (b.position.y ?? 0);
-      return {
-        c: a.c + b.c,
-        position: {
-          x: (a.position.x ?? 0) + Math.cos(invac) * bx - Math.sin(invac) * by,
-          y: (a.position.y ?? 0) + Math.sin(invac) * bx + Math.cos(invac) * by,
-          z: (a.position.z ?? 0) + (b.position.z ?? 0),
-        },
-      }},
-    first,
-  );
+  return rest.reduce((a, b) => {
+    let invac = Math.PI * 2 - a.c;
+    let bx = b.position.x ?? 0;
+    let by = b.position.y ?? 0;
+    return {
+      c: a.c + b.c,
+      position: {
+        x: (a.position.x ?? 0) + Math.cos(invac) * bx - Math.sin(invac) * by,
+        y: (a.position.y ?? 0) + Math.sin(invac) * bx + Math.cos(invac) * by,
+        z: (a.position.z ?? 0) + (b.position.z ?? 0),
+      },
+    };
+  }, first);
 }
 
 type OffsetXYForm = {

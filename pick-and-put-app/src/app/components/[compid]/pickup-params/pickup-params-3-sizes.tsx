@@ -4,10 +4,11 @@ import type { ImageEntry, TransformXYZC } from "@/bindings";
 import { ImageEntryComp } from "@/components/image-ref-image";
 import { getRawWebP, unwrap, useFn } from "@/lib/api";
 import { assert } from "@/lib/assert";
+import { fromPxToMm } from "@/lib/from-px-to-mm";
 import { useApi } from "@/lib/use-api";
 import { AngledRect, findBoundingRect, ImageWasm } from "@/pnp-lib/pick_and_put_lib";
 import type { PickupParamsProps } from "./page";
-import { fromPxToMm } from "@/lib/from-px-to-mm";
+import { sumXYZC } from "./pickup-params-1-offset-xy";
 
 type OffsetDoneForm = {
   sizeX: number;
@@ -33,7 +34,25 @@ export function PickupParamsSizes({ api, state, $state }: PickupParamsProps) {
     const imageRef = await api.camera.captureNozzle
       .query(nozzleId, "Front", { brightness_prec: 0.8 })
       .then(unwrap);
-    await api.placedown.mutate(nozzleId, { to: "Waste" }).then(unwrap);
+
+    if (state.dataFeeder?.behaviour.kind === "Tray") {
+      assert(state.feeder, "`feeder` is required");
+      assert(state.params, "`params` is required");
+      const { position } = sumXYZC(state.feeder, state.params);
+
+      await api.placedown
+        .mutate(nozzleId, {
+          to: "Place",
+          x: position.x,
+          y: position.y,
+          z: position.z,
+          rotation: 0,
+        })
+        .then(unwrap);
+    } else {
+      await api.placedown.mutate(nozzleId, { to: "Waste" }).then(unwrap);
+    }
+
     await api.db.feeders.actuate.mutate(feederId, "Close");
 
     const webp = await getRawWebP(imageRef, api);

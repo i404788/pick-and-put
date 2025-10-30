@@ -4,7 +4,7 @@ import { Button, Card, Select } from "antd";
 import { useRouter } from "next/navigation";
 import { Rect } from "react-konva";
 import { ulid } from "ulid";
-import { Feeder } from "@/bindings";
+import type { Feeder } from "@/bindings";
 import { SimpleInput, SimpleInputNumber, SimpleWrap } from "@/components/input";
 import { Minimap } from "@/components/minimap/minimap";
 import { MINIMAP_CONSTS, UseMinimapApi } from "@/components/minimap/use-minimap";
@@ -16,8 +16,12 @@ import { usePartialState } from "@/lib/use-partial-state";
 export default function SetupTray() {
   const { value, update: $value } = usePartialState<Feeder>({
     id: ulid(),
-    name: "",
-    behaviour: { Tray: { id: null!, filled_slots: [] } },
+    name: "Tray ...",
+    behaviour: {
+      kind: "Tray",
+      tray_id: null!,
+      filled_slots: [],
+    },
     namespace: "Tray",
     origin: {
       c: 0,
@@ -58,7 +62,7 @@ export default function SetupTray() {
 
   const minimap = UseMinimapApi();
   const selectedTray = trays?.find(
-    (t) => "Tray" in value.behaviour && t.id === value.behaviour.Tray.id,
+    (t) => value.behaviour.kind === "Tray" && t.id === value.behaviour.tray_id,
   );
 
   return (
@@ -71,7 +75,7 @@ export default function SetupTray() {
           >
             <Select
               options={options}
-              onSelect={(id) => $value({ behaviour: { Tray: { id, filled_slots: [] } } })}
+              onSelect={(tray_id) => $value({ behaviour: { tray_id } })}
             />
           </SimpleWrap>
           <SimpleInput

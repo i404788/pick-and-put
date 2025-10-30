@@ -14,17 +14,21 @@ use crate::{
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet, PartialEq, PartialOrd)]
+#[serde(tag = "kind")]
 #[qubit::ts]
 #[repr(C)]
 pub enum Behaviour {
   Tray {
     #[ts(as = "String")]
-    id: ulid::Ulid,
+    tray_id: ulid::Ulid,
     /// Which slot index are filled and can be picked
     /// This should be populated by `scanFeederTray`
     filled_slots: BTreeSet<usize>,
   },
-  FeederMan(u8),
+  FeederMan {
+    /// Id set in Feeder Manager
+    id: u8,
+  },
   NoAction,
 }
 
@@ -56,7 +60,7 @@ impl Feeder {
         position: pos,
         c: z_rad,
       },
-      behaviour: Behaviour::FeederMan(name),
+      behaviour: Behaviour::FeederMan { id: name },
       attached: None,
     }
   }
@@ -126,7 +130,7 @@ async fn actuate(_ctx: RouteCtx, feeder_id: String, action: FeederAction) -> cra
   let feeder = feeder.unarchived()?;
 
   match feeder.behaviour {
-    Behaviour::FeederMan(id) => {
+    Behaviour::FeederMan { id } => {
       let mut feederman = crate::feeder::get_feederman().await.lock().await;
 
       match action {
@@ -135,6 +139,7 @@ async fn actuate(_ctx: RouteCtx, feeder_id: String, action: FeederAction) -> cra
       };
     }
     Behaviour::NoAction => {}
+    Behaviour::Tray { .. } => {}
     other => todo!("Other actuate: {other:?}"),
   };
 
@@ -149,7 +154,7 @@ pub async fn scan_feeder_tray(_ctx: (), id: String) -> crate::Result<Feeder> {
   let mut feeder = entry.unarchived()?;
 
   let Behaviour::Tray {
-    id: tray_id,
+    tray_id,
     ref mut filled_slots,
   } = feeder.behaviour
   else {

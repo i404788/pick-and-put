@@ -14,12 +14,27 @@ export function PickupParamsSetup({ api, state, $state }: PickupParamsProps) {
     const feeder = await api.db.feeders.get.query(values.feederId).then(unwrap);
     const compDef = await api.db.compDefs.get.query(state.compDefId).then(unwrap);
 
+    const origin = feeder.origin;
+    if (feeder.behaviour.kind === "Tray") {
+      const dataTray = await api.db.trays.get.query(feeder.behaviour.tray_id).then(unwrap);
+
+      const { slotCountX, slotCountY, slotDeltaX, slotDeltaY } = dataTray;
+      const slot = feeder.behaviour.filled_slots[0] ?? 0;
+
+      origin.position.x += (slot % slotCountX) * slotDeltaX + slotDeltaX / 2;
+      origin.position.y -= Math.floor(slot / slotCountY) * slotDeltaY + slotDeltaY / 2;
+
+      state.dataTray = dataTray;
+    }
+
     $state({
+      ...state,
       step: "offsetXY",
-      feeder: feeder.origin,
+      feeder: origin,
       params: compDef.feederParams?.offset ?? { c: 0, position: { x: 0, y: 0, z: 0 } },
       nozzleId: values.nozzleId,
       feederId: values.feederId,
+      dataFeeder: feeder,
     });
   });
 

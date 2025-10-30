@@ -4,7 +4,7 @@ import { Result, Steps } from "antd";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { mergeDeep } from "remeda";
-import type { TransformXYZC } from "@/bindings";
+import type { Feeder, TransformXYZC, Tray } from "@/bindings";
 import { type Api, useApiContext } from "@/lib/api";
 import { PickupParamsSetup } from "./pickup-params-0-setup";
 import { PickupParamsOffsetXY } from "./pickup-params-1-offset-xy";
@@ -16,6 +16,9 @@ export interface PickupParamsCtx {
   compDefId: string;
   nozzleId?: number;
   feederId?: string;
+
+  dataFeeder?: Feeder;
+  dataTray?: Tray;
 
   feeder?: TransformXYZC;
   params?: TransformXYZC;

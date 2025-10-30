@@ -1,11 +1,11 @@
 import { Button, Card, Form, InputNumber } from "antd";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { TransformXYZC } from "@/bindings";
 import { unwrap } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { useApi } from "@/lib/use-api";
 import type { PickupParamsProps } from "./page";
-import { sumXYZC } from './pickup-params-1-offset-xy';
+import { sumXYZC } from "./pickup-params-1-offset-xy";
 
 type OffsetZForm = {
   z: number;
@@ -13,6 +13,7 @@ type OffsetZForm = {
 
 export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
   const params = state.params;
+  const started = useRef(false);
   assert(params, "params is required");
 
   useApi(async (state: PickupParamsProps["state"]) => {
@@ -22,9 +23,12 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
     assert(state.params, "`params` is required");
 
     const { position } = sumXYZC(state.feeder, state.params);
-    await api.nozzle.moveTo //
-      .mutate({ id: state.nozzleId, position: position.z })
-      .then(unwrap);
+
+    if (started.current) {
+      await api.nozzle.moveTo //
+        .mutate({ id: state.nozzleId, position: position.z })
+        .then(unwrap);
+    }
   }, state);
 
   useEffect(() => void startup(), []);
@@ -42,6 +46,12 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
     await api.head.moveToWait
       .mutate({ x: position.x, y: position.y, align: { Nozzle: state.nozzleId } })
       .then(unwrap);
+
+    await api.nozzle.moveTo //
+      .mutate({ id: state.nozzleId, position: position.z })
+      .then(unwrap);
+
+    started.current = true;
   }
 
   async function cancel() {

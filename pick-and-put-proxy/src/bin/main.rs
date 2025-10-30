@@ -281,6 +281,7 @@ async fn main() {
       dump_to::<ProgramDef>(output);
       dump_to::<ImageEntry>(output);
       dump_to::<CompDef>(output);
+      dump_to::<Feeder>(output);
 
       println!("Database dumped to {output:?}");
     }
@@ -291,6 +292,7 @@ async fn main() {
       restore_from::<ProgramDef>(input, *clear);
       restore_from::<ImageEntry>(input, *clear);
       restore_from::<CompDef>(input, *clear);
+      restore_from::<Feeder>(input, *clear);
     }
     Commands::Bindings { path } => {
       let router = get_router();
