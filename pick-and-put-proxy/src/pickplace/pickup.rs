@@ -9,7 +9,7 @@ use tokio::time::{sleep, sleep_until};
 
 use crate::{
   PnpError,
-  database::{self, Feeder, PickupParams},
+  database::{self, Behaviour, Feeder, PickupParams},
   feeder::{FeederAction, get_feederman},
   head::{self, move_wait},
   math::{TransformXYZC, Vec3},
@@ -67,12 +67,31 @@ impl PickUpFrom {
         let feeder = feeder.unarchived()?;
         let params = params.clone();
 
-        // TODO: convert component params to TransformXYZC
-
-        if let Some(offset) = params.offset {
+        let origin = if let Some(offset) = params.offset {
           feeder.origin.add_child(&offset)
         } else {
           feeder.origin
+        };
+
+        // TODO: convert component params to TransformXYZC
+
+        if let Behaviour::Tray { id, filled_slots } = &feeder.behaviour {
+          let table = Table::<crate::database::Tray>::new();
+          let tray = table.get_one(*id)?.unarchived()?;
+
+          if let Some(slot) = filled_slots.first().cloned() {
+            let slot_y = (slot as f32 / tray.slot_count_x as f32).floor();
+            let slot_x = slot as f32 % tray.slot_count_x as f32;
+
+            let offset_x = tray.slot_delta_x / 2.0 + tray.slot_delta_x * slot_x;
+            let offset_y = tray.slot_delta_y / 2.0 + tray.slot_delta_y * slot_y;
+
+            origin.add_child(&TransformXYZC::new(offset_x, offset_y, 0f32, 0f32))
+          } else {
+            todo!("Handle empty tray?")
+          }
+        } else {
+          origin
         }
       }
 

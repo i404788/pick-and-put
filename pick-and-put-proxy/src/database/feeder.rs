@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use facet::Facet;
 use feox_db::{DatabaseModel, Table};
@@ -22,7 +22,7 @@ pub enum Behaviour {
     id: ulid::Ulid,
     /// Which slot index are filled and can be picked
     /// This should be populated by `scanFeederTray`
-    filled_slots: Vec<usize>,
+    filled_slots: BTreeSet<usize>,
   },
   FeederMan(u8),
   NoAction,
@@ -236,7 +236,7 @@ pub async fn scan_feeder_tray(_ctx: (), id: String) -> crate::Result<Feeder> {
         continue;
       }
 
-      filled_slots.push(slot);
+      filled_slots.insert(slot);
       slot += 1;
     }
   }

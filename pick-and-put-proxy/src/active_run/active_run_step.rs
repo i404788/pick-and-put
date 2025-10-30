@@ -7,7 +7,7 @@ use protocol::math::RangeFieldF32;
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_run::{ActiveRunNext, active_run_step_continues};
-use crate::database::{CompDef, ProgramDefComp};
+use crate::database::{Behaviour, CompDef, ProgramDefComp};
 use crate::head::{HeadPosition, get_moveman, nearest_camera_frame};
 use crate::nozzle::get_nozzleman;
 use crate::*;
@@ -143,6 +143,22 @@ impl ActiveRunStep {
             comp_def.name
           )))?;
 
+        let feeder_table = Table::<crate::database::Feeder>::new();
+        let mut feeder = feeder_table.get_one(*feeder_id)?.unarchived()?;
+
+        let tray_table = Table::<crate::database::Tray>::new();
+        if let Behaviour::Tray {
+          id,
+          ref filled_slots,
+        } = feeder.behaviour
+        {
+          let tray = tray_table.get_one(id)?.unarchived()?;
+
+          if filled_slots.is_empty() {
+            return Err(PnpError::TrayEmpty { tray_id: id });
+          }
+        };
+
         let from = pickplace::PickUpFrom::Feeder {
           feeder_id: *feeder_id,
           params: feeder_params,
@@ -155,6 +171,14 @@ impl ActiveRunStep {
         })
         .await?;
 
+        if let Behaviour::Tray {
+          id,
+          ref mut filled_slots,
+        } = feeder.behaviour
+        {
+          filled_slots.pop_first();
+          feeder_table.set_one(id, &feeder)?;
+        }
         Ok(None)
       }
 

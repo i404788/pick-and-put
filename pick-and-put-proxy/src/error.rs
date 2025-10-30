@@ -1,5 +1,7 @@
 use std::array::TryFromSliceError;
 
+use ulid::Ulid;
+
 pub type Result<T> = std::result::Result<T, PnpError>;
 
 #[qubit::ts]
@@ -73,6 +75,12 @@ pub enum PnpError {
 
   #[error("No active run compiled")]
   NoActiveRun,
+
+  #[error("No active run compiled")]
+  TrayEmpty {
+    #[ts(as = "String")]
+    tray_id: Ulid,
+  },
 
   #[error("Bad request: {0}")]
   BadRequest(String),

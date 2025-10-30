@@ -1,5 +1,4 @@
 use feox_db::{FeoxDbError, Table};
-use fjall::GarbageCollection;
 
 pub(crate) mod comp_def;
 pub(crate) mod feeder;
