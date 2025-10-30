@@ -22,18 +22,20 @@ import {
   Select,
 } from "antd";
 import useMessage from "antd/es/message/useMessage";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { ulid } from "ulid";
 import type { AnyEventObject, StateFrom } from "xstate";
 import { Feeder } from "@/bindings";
 import { CameraSidebar } from "@/components/camera-sidebar";
 import { useCaptureArgs } from "@/components/capture-args";
+import { SimpleWrap } from "@/components/input";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap, useApiContext, useFn, useWebP } from "@/lib/api";
 import { assert } from "@/lib/assert";
 import { debounce, useDebounce } from "@/lib/debounce";
 import { decimal } from "@/lib/decimal";
+import { repeat0 } from "@/lib/nozzles";
 import { useApi } from "@/lib/use-api";
 
 export default function CreateFeederPage() {
@@ -92,9 +94,9 @@ export default function CreateFeederPage() {
   };
 
   const { src: calibSrc } = useWebP(image);
-  const trayId =
+  const trayProps =
     !!feeder && feeder.behaviour !== "NoAction" && "Tray" in feeder.behaviour
-      ? feeder?.behaviour.Tray.id
+      ? feeder?.behaviour.Tray
       : null;
 
   if (!feeder) return <div>Loading...</div>;
@@ -186,17 +188,27 @@ export default function CreateFeederPage() {
 
       <div></div>
 
-      {trayId && (
+      {trayProps && (
         <TrayCard
           feeder={feeder}
-          trayId={trayId}
+          trayId={trayProps.id}
+          filled={trayProps.filled_slots}
         />
       )}
     </div>
   );
 }
 
-function TrayCard({ feeder, trayId }: { feeder: Feeder; trayId: string }) {
+function TrayCard({
+  feeder,
+  trayId,
+  filled,
+}: {
+  feeder: Feeder;
+  trayId: string;
+  filled: number[];
+}) {
+  const router = useRouter();
   const api = useApiContext();
   const { data: tray } = useApi(api.db.trays.get, trayId);
 
@@ -205,19 +217,68 @@ function TrayCard({ feeder, trayId }: { feeder: Feeder; trayId: string }) {
     console.log(result);
   });
 
+  function isOccupied(x: number, y: number) {
+    const slot = y * tray?.slotCountX! + x;
+    return filled.indexOf(slot) !== -1;
+  }
+
   if (!tray) return null;
 
   return (
     <Card title={`Tray: ${tray.name}`}>
-      <div className="flex justify-end gap-2">
-        <Button
-          onClick={scan}
-          loading={scanning}
-          variant="filled"
-          color="green"
+      <div className="flex gap-2">
+        <div
+          className="border-2 border-gray-500 rounded-md grid overflow-clip"
+          style={{
+            gridTemplateColumns: `repeat(${tray.slotCountX}, 32px)`,
+            width: tray.slotCountX * 32 + 4,
+          }}
         >
-          Scan tray
-        </Button>
+          {repeat0(tray.slotCountY).map((y) =>
+            repeat0(tray.slotCountX).map((x) => (
+              <div
+                key={`${x}${y}`}
+                className={`aspect-square border-gray-400 border-1 ${isOccupied(x, y) ? "bg-green-200" : "bg-gray-200"}`}
+              ></div>
+            )),
+          )}
+        </div>
+
+        <div className="flex flex-col">
+          <Descriptions
+            column={1}
+            size="small"
+            className="grow"
+            items={[
+              {
+                label: "Size",
+                children: `${tray.slotCountX} columns ${tray.slotCountY} rows`,
+              },
+              {
+                label: "Filled",
+                children: `${filled.length} / ${tray.slotCountX * tray.slotCountY} slots`,
+              },
+            ]}
+          />
+
+          <div className="flex gap-2">
+            <Button
+              onClick={scan}
+              loading={scanning}
+              variant="solid"
+              color="green"
+            >
+              Scan entire tray
+            </Button>
+            <Button
+              onClick={() => router.push(`/trays/${tray.id}`)}
+              variant="filled"
+              color="pink"
+            >
+              Open tray type
+            </Button>
+          </div>
+        </div>
       </div>
     </Card>
   );
