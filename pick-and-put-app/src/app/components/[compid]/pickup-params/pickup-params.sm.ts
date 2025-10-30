@@ -401,6 +401,10 @@ export default setup({
       on: {
         "set.offsetZ": {
           actions: assign({
+            captureArgs: ({context, event}) => ({
+              ...context.captureArgs,
+              z_offset: event.offsetZ ?? context.value?.offsetZ
+            }),
             value: ({ context, event }) => ({
               ...context.value!,
               offsetZ: event.offsetZ ?? context.value?.offsetZ,

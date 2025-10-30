@@ -271,7 +271,7 @@ async fn find_pickup_step(
 async fn scan_single_nozzle(
   nozzle_id: u8,
   side: CameraSide,
-  args: camera::CaptureArgs,
+  mut args: camera::CaptureArgs,
   comp_def: &database::CompDef,
   speed_prec: f32,
   placement_angle: f32,
@@ -287,6 +287,7 @@ async fn scan_single_nozzle(
 
   nozzleman.wait_for_idle().await?;
 
+  args.z_offset = comp_def.size_z;
   let gray_img = camera::capture_nozzle(nozzle_id, side, args, speed_prec).await?;
 
   let img_width = gray_img.width() as f32;

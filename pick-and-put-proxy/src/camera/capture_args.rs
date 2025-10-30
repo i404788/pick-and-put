@@ -34,6 +34,7 @@ pub struct CaptureArgs {
   pub flash_inner: Option<bool>,
   pub flash_middle: Option<bool>,
   pub flash_outer: Option<bool>,
+  pub z_offset: Option<f32>,
   pub force_size: Option<usize>,
 }
 

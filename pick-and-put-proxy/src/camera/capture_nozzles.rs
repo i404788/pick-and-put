@@ -34,12 +34,17 @@ pub async fn capture_nozzle(
   return camera::capture(side, &args).await;
 
   let nozzleman = get_nozzleman().await;
-  nozzleman.move_nozzle(nozzle_id, 8., None, None).await?;
+  let z_offset = args.z_offset.unwrap_or(0.).clamp(-8., 8.);
+  nozzleman
+    .move_nozzle(nozzle_id, 8. + z_offset, None, None)
+    .await?;
   nozzleman.wait_for_idle().await?;
 
   let image = camera::capture(side, &args).await;
 
-  nozzleman.move_nozzle(nozzle_id, 20., None, None).await?;
+  nozzleman
+    .move_nozzle(nozzle_id, 20. + z_offset, None, None)
+    .await?;
 
   image
 }
@@ -59,6 +64,8 @@ pub async fn capture_all_nozzles(
     }
   };
 
+  let z_offset = args.z_offset.unwrap_or(0.).clamp(-8., 8.);
+
   // Sweep across all nozzles in once go
   // FIXME: move this to triggered capture
   move_wait(head::HeadMoveTo::new_nozzle(cam_x, cam_y, 1)).await?;
@@ -74,7 +81,7 @@ pub async fn capture_all_nozzles(
   for i in 0..=7 {
     let id = i + 1;
 
-    nozzleman.move_nozzle(id, 8., None, None).await?;
+    nozzleman.move_nozzle(id, 8. + z_offset, None, None).await?;
     nozzleman.wait_for_idle().await?;
 
     // if let Err(e) = nozzle::move_to(&nozzle::NozzleMoveTo::to(id, 800)).await {
@@ -83,7 +90,9 @@ pub async fn capture_all_nozzles(
 
     images[i as usize] = camera::capture(side, &args).await;
 
-    nozzleman.move_nozzle(id, 20., None, None).await?;
+    nozzleman
+      .move_nozzle(id, 20. + z_offset, None, None)
+      .await?;
   }
 
   let mut map = BTreeMap::new();
