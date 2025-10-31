@@ -16,7 +16,7 @@ import {
 } from "antd";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { use, useContext, useEffect, useState } from "react";
+import { Children, use, useContext, useEffect, useState } from "react";
 // import { FeederParams } from "@/app/feeder-params/[paramId]/page";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { unwrap, useFn, useWebP } from "@/lib/api";
@@ -118,17 +118,12 @@ export default function ComponentPage() {
               {
                 label: "Custom Capture Parameters",
                 children: (
-                  <div>
-                    <Checkbox checked={!!value?.capture_args} onChange={(e) => {
-                      if (e.target.checked) {
-                        $value({ ...value!, capture_args: {} });  
-                      } else {
-                        $value({ ...value!, capture_args: undefined });
-                      }}} />
-                    {value?.capture_args ? 
-                      (<CaptureArgsController args={value?.capture_args} onChange={(e) => $value({...value!, capture_args: e})} />)
-                     : (<div/>)}
-                  </div>
+                  <Checkbox checked={!!value?.capture_args} onChange={(e) => {
+                    if (e.target.checked) {
+                      $value({ ...value!, capture_args: { flash_middle: true, flash_inner: true, flash_outer: true, brightness_prec: 0.8} });  
+                    } else {
+                      $value({ ...value!, capture_args: undefined });
+                    }}} />
                 )
               },
               {
@@ -144,6 +139,12 @@ export default function ComponentPage() {
                   </div>
                 ),
               },
+              ...(value?.capture_args ? [{
+                "label": "Capture",
+                children: (
+                  <CaptureArgsController args={value?.capture_args} onChange={(e) => $value({...value!, capture_args: e})} />
+                )
+              }] : [])
             ]}
           />
 
