@@ -28,7 +28,7 @@ impl From<CameraSide> for Camera {
 }
 
 #[qubit::ts(optional_fields)]
-#[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize, facet::Facet)]
 pub struct CaptureArgs {
   pub brightness_prec: Option<f32>,
   pub flash_inner: Option<bool>,

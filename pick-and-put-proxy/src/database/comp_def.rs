@@ -3,7 +3,7 @@ use feox_db::{DatabaseModel, Table};
 use std::collections::BTreeMap;
 use ulid::Ulid;
 
-use crate::{database::ImageEntry, math::TransformXYZC};
+use crate::{camera::CaptureArgs, database::ImageEntry, math::TransformXYZC};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +37,9 @@ pub struct CompDef {
   /// For example, a resister with `10nF`, `100nF`, and `1uF` values.
   /// But exact same build.
   pub values: Vec<String>,
+
+  /// Overrides for nozzle capture
+  pub capture_args: Option<CaptureArgs>,
 }
 
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]

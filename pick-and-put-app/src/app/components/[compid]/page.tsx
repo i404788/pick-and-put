@@ -4,6 +4,7 @@ import { CameraFilled } from "@ant-design/icons";
 import {
   Button,
   Card,
+  Checkbox,
   Descriptions,
   Divider,
   Empty,
@@ -22,6 +23,7 @@ import { unwrap, useFn, useWebP } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { PickupParamsDescription } from "./pickup-params-description";
 import { PickupParams } from "@/bindings";
+import { CaptureArgsController } from "@/components/capture-args";
 
 export default function ComponentPage() {
   const id = useParams().compid as string;
@@ -112,6 +114,22 @@ export default function ComponentPage() {
                     }))}
                   />
                 ),
+              },
+              {
+                label: "Custom Capture Parameters",
+                children: (
+                  <div>
+                    <Checkbox checked={!!value?.capture_args} onChange={(e) => {
+                      if (e.target.checked) {
+                        $value({ ...value!, capture_args: {} });  
+                      } else {
+                        $value({ ...value!, capture_args: undefined });
+                      }}} />
+                    {value?.capture_args ? 
+                      (<CaptureArgsController args={value?.capture_args} onChange={(e) => $value({...value!, capture_args: e})} />)
+                     : (<div/>)}
+                  </div>
+                )
               },
               {
                 label: "Values",

@@ -48,7 +48,7 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
       .then(unwrap);
 
     await api.nozzle.moveTo //
-      .mutate({ id: state.nozzleId, position: position.z })
+      .mutate({ id: state.nozzleId, position: 4. })
       .then(unwrap);
 
     started.current = true;
@@ -61,7 +61,16 @@ export function PickupParamsOffsetZ({ api, state, $state }: PickupParamsProps) {
   }
 
   async function submit() {
+    assert(state.nozzleId, "`nozzleId` is required");
     assert(state.feederId, "`feederId` is required");
+    assert(state.feeder, "`feeder` is required");
+    assert(state.params, "`params` is required");
+
+    const { position } = sumXYZC(state.feeder, state.params);
+    await api.nozzle.moveTo //
+      .mutate({ id: state.nozzleId, position: position.z })
+      .then(unwrap);
+    
     $state({ step: "sizes", params });
   }
 

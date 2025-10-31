@@ -204,10 +204,20 @@ impl ActiveRunStep {
           let comp_def = table.get_one(program_comp.id)?;
           let comp_def = comp_def.unarchived()?;
 
+          let mut capture_args = *capture_args;
+          if let Some(cap_overrides) = comp_def.capture_args {
+            capture_args.brightness_prec = cap_overrides
+              .brightness_prec
+              .or(cap_overrides.brightness_prec);
+            capture_args.flash_inner = cap_overrides.flash_inner.or(capture_args.flash_inner);
+            capture_args.flash_middle = cap_overrides.flash_middle.or(capture_args.flash_middle);
+            capture_args.flash_outer = cap_overrides.flash_outer.or(cap_overrides.flash_outer);
+          }
+
           let result = scan_single_nozzle(
             *nozzle_id,
             side,
-            *capture_args,
+            capture_args,
             &comp_def,
             active.speed_prec,
             program_comp.angle.unwrap_or(0.0),
