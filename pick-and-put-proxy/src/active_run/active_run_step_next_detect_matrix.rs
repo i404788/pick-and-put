@@ -34,6 +34,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     flash_middle: Some(true),
     flash_outer: Some(false),
     force_size: None,
+    z_offset: None,
   };
 
   for fiducial in &active.program.fiducials {
