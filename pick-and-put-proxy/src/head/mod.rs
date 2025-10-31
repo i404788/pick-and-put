@@ -106,7 +106,7 @@ pub async fn move_wait(args: HeadMoveTo) -> crate::Result<()> {
   loop {
     // Re-assert to avoid race-conditions
     // FIXME: could be done with mutex?
-    nozzleman.zero_nozzles().await?;
+    // nozzleman.zero_nozzles().await?;
 
     let status = moveman.status().await?;
     if status.is_idle()? {
