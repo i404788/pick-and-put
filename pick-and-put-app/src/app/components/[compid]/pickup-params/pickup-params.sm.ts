@@ -18,8 +18,9 @@ import { ulid } from "ulid";
 function getOffset(
   initial: { x: number; y: number; z: number },
   params: PickupParams,
-  feederId: number,
+  feederId: string,
 ) {
+  // FIXME
   const reverse = feederId > 33;
   return {
     x: initial.x + (params.offset?.position.x ?? 0) * (reverse ? -1 : 1),
@@ -140,7 +141,7 @@ export default setup({
       await api.head.moveToWait.mutate({ x, y, align }).then(unwrap);
     },
 
-    async reset(api: Api, feederId?: number) {
+    async reset(api: Api, feederId?: string) {
       await api.nozzle.reset.mutate().then(unwrap);
       if (feederId) await api.db.feeders.actuate.mutate(feederId, "Close").then(unwrap);
     },
@@ -178,6 +179,7 @@ export default setup({
       flash_inner: true,
       flash_middle: false,
       flash_outer: true,
+      offset_z: 0
     },
   }),
 

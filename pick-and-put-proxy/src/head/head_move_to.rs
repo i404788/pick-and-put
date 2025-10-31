@@ -29,7 +29,7 @@ impl TryFrom<HeadMoveTo> for Waypoint {
     ensure!(ARG, y >= 0.0, "Y must be non-negative (got: {y})");
     ensure!(ARG, y <= 600.0, "Y must be no more than 600.0 (got {y})");
     ensure!(ARG, x >= 0.0, "X must be non-negative (got: {x})");
-    ensure!(ARG, x <= 615.0, "X must be no more than 615.0 (got {x})");
+    ensure!(ARG, x <= 616.0, "X must be no more than 616.0 (got {x})");
     let mut cmd = Waypoint::new(x, y);
     if let Some(speed) = value.speed {
       cmd = cmd.with_speed(speed);

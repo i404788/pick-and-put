@@ -32,7 +32,7 @@ export function PickupParamsSizes({ api, state, $state }: PickupParamsProps) {
 
     await api.nozzle.action.mutate(nozzleId, "SuckStart").then(unwrap);
     const imageRef = await api.camera.captureNozzle
-      .query(nozzleId, "Front", { brightness_prec: 0.8 })
+      .query(nozzleId, "Front", { brightness_prec: 0.8, z_offset: Number(form.getFieldValue("sizeZ") ?? 0) })
       .then(unwrap);
 
     if (state.dataFeeder?.behaviour.kind === "Tray") {
