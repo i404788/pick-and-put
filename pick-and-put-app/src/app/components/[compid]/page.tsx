@@ -118,11 +118,11 @@ export default function ComponentPage() {
               {
                 label: "Custom Capture Parameters",
                 children: (
-                  <Checkbox checked={!!value?.capture_args} onChange={(e) => {
+                  <Checkbox checked={!!value?.captureArgs} onChange={(e) => {
                     if (e.target.checked) {
-                      $value({ ...value!, capture_args: { flash_middle: true, flash_inner: true, flash_outer: true, brightness_prec: 0.8} });  
+                      $value({ ...value!, captureArgs: { flash_middle: true, flash_inner: true, flash_outer: true, brightness_prec: 0.8} });  
                     } else {
-                      $value({ ...value!, capture_args: undefined });
+                      $value({ ...value!, captureArgs: undefined });
                     }}} />
                 )
               },
@@ -139,10 +139,10 @@ export default function ComponentPage() {
                   </div>
                 ),
               },
-              ...(value?.capture_args ? [{
+              ...(value?.captureArgs ? [{
                 "label": "Capture",
                 children: (
-                  <CaptureArgsController args={value?.capture_args} onChange={(e) => $value({...value!, capture_args: e})} />
+                  <CaptureArgsController args={value?.captureArgs} onChange={(e) => $value({...value!, captureArgs: e})} />
                 )
               }] : [])
             ]}
