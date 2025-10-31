@@ -7,6 +7,7 @@ use crate::{camera::CaptureArgs, database::ImageEntry, math::TransformXYZC};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, Facet)]
 #[serde(rename_all = "camelCase")]
+#[serde_with::skip_serializing_none]
 #[qubit::ts(optional_fields)]
 pub struct CompDef {
   #[ts(as = "String")]
@@ -39,6 +40,7 @@ pub struct CompDef {
   pub values: Vec<String>,
 
   /// Overrides for nozzle capture
+  #[serde(default)]
   pub capture_args: Option<CaptureArgs>,
 }
 
