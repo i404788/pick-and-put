@@ -196,7 +196,13 @@ pub fn gen_steps(
         .iter()
         .map(|(_, nozzle, prog)| (*nozzle, prog.clone()))
         .collect(),
-      capture_args: Default::default(),
+      capture_args: crate::camera::CaptureArgs {
+        flash_inner: Some(true),
+        flash_middle: Some(true),
+        flash_outer: Some(true),
+        brightness_prec: Some(0.8),
+        ..Default::default()
+      },
     });
 
     // Placedown
