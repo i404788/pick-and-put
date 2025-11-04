@@ -2,7 +2,10 @@ use std::{ops::DerefMut, sync::LazyLock};
 
 use tokio::{sync::Mutex, task::yield_now};
 
-use crate::{WatchValue, active_run::ActiveRunContinues};
+use crate::{
+  WatchValue,
+  active_run::{ActiveRunContinues, StepCache},
+};
 
 static RUNNING_PROGRAM: Mutex<Option<tokio::task::JoinHandle<()>>> = Mutex::const_new(None);
 
@@ -28,6 +31,7 @@ pub async fn start_run_continues(to: ActiveRunContinues) {
 }
 
 async fn run_continues() {
+  let cache = StepCache::default();
   loop {
     if super::ACTIVE_RUN.cloned().await.is_none() {
       log::error!("No active program to run continues");
@@ -39,7 +43,7 @@ async fn run_continues() {
       return;
     }
 
-    if let Err(e) = super::active_run_next().await {
+    if let Err(e) = super::active_run_next(&cache).await {
       log::error!("Error in active program step: {e}");
 
       {

@@ -4,7 +4,7 @@ use protocol::neoden_k1830::conveyor::NeodenConveyorCommand;
 
 use crate::{
   PnpError,
-  active_run::{ActiveRun, ActiveRunContinues},
+  active_run::{ActiveRun, ActiveRunContinues, StepCache},
   conveyor::get_conveyorman,
 };
 
@@ -48,16 +48,16 @@ pub enum ActiveRunNext {
 }
 
 /// Advances the active run to the next step.
-pub async fn active_run_next() -> crate::Result<()> {
+pub async fn active_run_next(cache: &StepCache) -> crate::Result<()> {
   let mut lock = super::ACTIVE_RUN.write().await;
   let active = lock.as_mut().ok_or(crate::PnpError::NoActiveRun)?;
-  let next = run_next(active).await?;
+  let next = run_next(active, cache).await?;
   active.next = next;
 
   Ok(())
 }
 
-async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
+async fn run_next(active: &mut ActiveRun, cache: &StepCache) -> crate::Result<ActiveRunNext> {
   let (pcb_width, pcb_height) = active.board_size_transformed();
 
   let next_action = match active.next {
@@ -141,7 +141,7 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
 
       let next_ttl = ttl.saturating_sub(1);
       let mut steps = steps.clone();
-      let _ignore = run_certain_step(active, steps.pop().unwrap(), next_ttl).await?;
+      let _ignore = run_certain_step(active, cache, steps.pop().unwrap(), next_ttl).await?;
 
       if steps.is_empty() {
         // If this was the last step, we will return to the step that called us.
@@ -159,7 +159,9 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
       }
     }
 
-    ActiveRunNext::Step { step, ttl } => run_certain_step(active, step, ttl.unwrap_or(3)).await?,
+    ActiveRunNext::Step { step, ttl } => {
+      run_certain_step(active, cache, step, ttl.unwrap_or(3)).await?
+    }
 
     ActiveRunNext::ConfirmPlacedComponent { placedown_step, .. } => {
       if placedown_step + 1 < active.steps.len() {
@@ -187,6 +189,7 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
 
 async fn run_certain_step(
   active: &mut super::ActiveRun,
+  cache: &StepCache,
   index: usize,
   ttl: usize,
 ) -> crate::Result<ActiveRunNext> {
@@ -196,14 +199,19 @@ async fn run_certain_step(
     )));
   };
 
-  Ok(step.run(active, index, ttl).await?.unwrap_or_else(|| {
-    if index + 1 < active.steps.len() {
-      ActiveRunNext::Step {
-        step: index + 1,
-        ttl: None,
-      }
-    } else {
-      ActiveRunNext::ConveyerMove
-    }
-  }))
+  Ok(
+    step
+      .run(active, cache, index, ttl)
+      .await?
+      .unwrap_or_else(|| {
+        if index + 1 < active.steps.len() {
+          ActiveRunNext::Step {
+            step: index + 1,
+            ttl: None,
+          }
+        } else {
+          ActiveRunNext::ConveyerMove
+        }
+      }),
+  )
 }

@@ -63,11 +63,10 @@ impl ActiveRunStep {
   pub async fn run(
     &self,
     active: &mut super::ActiveRun,
+    cache: &StepCache,
     current_index: usize,
     ttl: usize,
   ) -> crate::Result<Option<ActiveRunNext>> {
-    let table = Table::<CompDef>::new();
-
     match self {
       ActiveRunStep::PlaceDown {
         nozzle_id,
@@ -76,7 +75,7 @@ impl ActiveRunStep {
         pcb_y,
         comp_def_id,
       } => {
-        let comp_def = table.get_one(*comp_def_id)?;
+        let comp_def = cache.compdefs.get_one(*comp_def_id)?;
         let comp_def = comp_def.unarchived()?;
 
         let matrix_pcb = active.matrix_pcb.unwrap_or_else(|| {
@@ -153,7 +152,7 @@ impl ActiveRunStep {
         nozzle_id,
         comp_def_id,
       } => {
-        let comp_def = table.get_one(*comp_def_id)?;
+        let comp_def = cache.compdefs.get_one(*comp_def_id)?;
         let comp_def = comp_def.unarchived()?;
 
         let feeder_params = comp_def
@@ -163,16 +162,14 @@ impl ActiveRunStep {
             comp_def.name
           )))?;
 
-        let feeder_table = Table::<crate::database::Feeder>::new();
-        let mut feeder = feeder_table.get_one(*feeder_id)?.unarchived()?;
+        let mut feeder = cache.feeders.get_one(*feeder_id)?.unarchived()?;
 
-        let tray_table = Table::<crate::database::Tray>::new();
         if let Behaviour::Tray {
           tray_id,
           ref filled_slots,
         } = feeder.behaviour
         {
-          let _tray = tray_table.get_one(tray_id)?.unarchived()?;
+          let _tray = cache.trays.get_one(tray_id)?.unarchived()?;
 
           if filled_slots.is_empty() {
             return Err(PnpError::TrayEmpty { tray_id });
@@ -201,7 +198,7 @@ impl ActiveRunStep {
         } = feeder.behaviour
         {
           filled_slots.pop_first();
-          feeder_table.set_one(tray_id, &feeder)?;
+          cache.feeders.set_one(tray_id, &feeder)?;
         }
         Ok(None)
       }
@@ -226,7 +223,7 @@ impl ActiveRunStep {
         // TODO(perf): perform in order of nearest to camera
         // TODO(perf): if all components small, try triggered camera
         for (nozzle_id, program_comp) in expected {
-          let comp_def = table.get_one(program_comp.id)?;
+          let comp_def = cache.compdefs.get_one(program_comp.id)?;
           let comp_def = comp_def.unarchived()?;
 
           let mut capture_args = *capture_args;

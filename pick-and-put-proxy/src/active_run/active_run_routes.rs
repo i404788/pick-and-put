@@ -101,7 +101,8 @@ async fn set_speed(_ctx: (), speed: f32) -> crate::Result<()> {
 
 #[qubit::handler(mutation, name = "stepOnce")]
 async fn step_once(_ctx: ()) -> crate::Result<()> {
-  active_run_next::active_run_next().await
+  let cache = StepCache::default();
+  active_run_next::active_run_next(&cache).await
 }
 
 #[qubit::handler(mutation, name = "stepTo")]
@@ -196,7 +197,8 @@ async fn realign_current(_ctx: ()) -> crate::Result<()> {
     }
   }
 
-  active_run_next::active_run_next().await
+  let cache = StepCache::default();
+  active_run_next::active_run_next(&cache).await
 }
 
 #[qubit::handler(mutation, name = "runContinuesSet")]
