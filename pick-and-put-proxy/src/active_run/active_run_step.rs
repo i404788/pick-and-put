@@ -187,6 +187,7 @@ impl ActiveRunStep {
             nozzle_id: *nozzle_id,
             from,
           },
+          cache,
           // FIXME: store previous close time
           Some(tokio::time::Instant::now()),
         )
@@ -406,7 +407,9 @@ fn analyze_component_scan(
   let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
   let scanned_angle = rect.rotation();
 
-  format_rlog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x:.2}, {scanned_y:.2} {scanned_angle:.0}°)")
+  // Run log/image upload async
+  tokio::task::spawn_blocking(move || {
+    format_rlog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x:.2}, {scanned_y:.2} {scanned_angle:.0}°)")
     .with_image_marked(dyn_img, format!("size: {:.2}x{:.2}", px_to_mm(rect.width(), side), px_to_mm(rect.height(), side)))
     .with_crosshair()
     .with_drawn(|img| {
@@ -415,6 +418,7 @@ fn analyze_component_scan(
       draw_cross_mut(img, image::Rgba([0, 255, 0, 255]), img.height() as i32 / 2, img.width() as i32 / 2);
     })
     .publish();
+  });
 
   Ok(Some(super::NozzleScan {
     nozzle_id,

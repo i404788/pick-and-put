@@ -9,6 +9,7 @@ use tokio::time::{sleep, sleep_until};
 
 use crate::{
   PnpError,
+  active_run::StepCache,
   database::{self, Behaviour, Feeder, PickupParams},
   feeder::{FeederAction, get_feederman},
   head::{self, move_wait},
@@ -38,14 +39,13 @@ const PICKUP_Z: f32 = -5.0;
 
 impl PickUpFrom {
   /// Returns if anything was actuated
-  async fn actuate(&self, action: FeederAction) -> crate::Result<bool> {
+  async fn actuate(&self, action: FeederAction, cache: &StepCache) -> crate::Result<bool> {
     if let PickUpFrom::Feeder {
       feeder_id,
       params: _,
     } = self
     {
-      let table = Table::<Feeder>::new();
-      let feeder = table.get_one(*feeder_id)?;
+      let feeder = cache.feeders.get_one(*feeder_id)?;
       let feeder = feeder.unarchived()?;
 
       if let database::Behaviour::FeederMan { id } = feeder.behaviour {
@@ -63,11 +63,10 @@ impl PickUpFrom {
     Ok(false)
   }
 
-  fn coords(&self) -> crate::Result<TransformXYZC> {
+  fn coords(&self, cache: &StepCache) -> crate::Result<TransformXYZC> {
     let result = match self {
       PickUpFrom::Feeder { feeder_id, params } => {
-        let table = Table::<Feeder>::new();
-        let feeder = table.get_one(*feeder_id)?;
+        let feeder = cache.feeders.get_one(*feeder_id)?;
         let feeder = feeder.unarchived()?;
         let params = params.clone();
 
@@ -84,8 +83,7 @@ impl PickUpFrom {
           filled_slots,
         } = &feeder.behaviour
         {
-          let table = Table::<crate::database::Tray>::new();
-          let tray = table.get_one(*tray_id)?.unarchived()?;
+          let tray = cache.trays.get_one(*tray_id)?.unarchived()?;
 
           if let Some(slot) = filled_slots.first().cloned() {
             let slot_y = (slot as f32 / tray.slot_count_x as f32).floor();
@@ -126,6 +124,7 @@ pub struct Pickup {
 
 pub async fn pickup(
   args: &Pickup,
+  cache: &StepCache,
   last_closetime: Option<tokio::time::Instant>,
 ) -> crate::Result<()> {
   #[cfg(feature = "simulate")]
@@ -140,7 +139,7 @@ pub async fn pickup(
   let nzid = args.nozzle_id;
   let speed_prec = args.speed_prec.unwrap_or(1.0);
 
-  let nozzle_transform = args.from.coords()?;
+  let nozzle_transform = args.from.coords(cache)?;
 
   let nozzleman = get_nozzleman().await;
 
@@ -148,7 +147,7 @@ pub async fn pickup(
   let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(50);
 
   let (actuated, _, __) = try_join3(
-    args.from.actuate(FeederAction::Open),
+    args.from.actuate(FeederAction::Open, cache),
     async {
       nozzleman
         .rotate_nozzle(nzid, nozzle_transform.c.to_degrees(), None, None)
@@ -177,15 +176,16 @@ pub async fn pickup(
 
   nozzleman.wait_for_idle().await?;
   nozzleman.set_air_control(nzid, Suck).await?;
-  sleep(Duration::from_millis(15)).await;
+  // TODO(perf): delays needs to be tuned
+  sleep(Duration::from_millis(25)).await;
 
   // TODO(perf): calculating speed here is a bit difficult,
   //   ideally we regulate it by the probability of a decent pickup with some lower/upper bound
   nozzleman.move_nozzle(nzid, 20., None, None).await?;
-  sleep(Duration::from_millis(35)).await; // Cannot rotate while still inside feeder
+  sleep(Duration::from_millis(80)).await; // Cannot rotate while still inside feeder
 
   // We can assume once it's safe to rotate it's safe to close
-  args.from.actuate(FeederAction::Close).await?;
+  args.from.actuate(FeederAction::Close, cache).await?;
 
   // We can assume once it's safe to close, it's safe to rotate
   nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
