@@ -168,22 +168,23 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
 
   nozzleman.wait_for_idle().await?;
   nozzleman.set_air_control(nzid, Suck).await?;
-  sleep(Duration::from_millis(30)).await;
+  sleep(Duration::from_millis(15)).await;
 
   // TODO(perf): calculating speed here is a bit difficult,
   //   ideally we regulate it by the probability of a decent pickup with some lower/upper bound
   nozzleman.move_nozzle(nzid, 20., None, None).await?;
-  sleep(Duration::from_millis(30)).await; // Cannot rotate while still inside feeder
+  sleep(Duration::from_millis(35)).await; // Cannot rotate while still inside feeder
 
-  // FIXME: this rotation is unecessary in theory
-  nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
-  // TODO(perf): we don't need to wait until it's done, only at a safe height
-  nozzleman.wait_for_idle().await?;
-
+  // We can assume once it's safe to rotate it's safe to close
   if args.from.actuate(FeederAction::Close).await? {
     // FIXME: this sleep is not always needed
     sleep(Duration::from_millis(60)).await;
   }
 
+  // We can assume once it's safe to close, it's safe to rotate
+  nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
+
+  // SAFETY: once we are out of range of the feeders we do not need to wait for idle
+  // nozzleman.wait_for_idle().await?;
   Ok(())
 }
