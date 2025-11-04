@@ -61,6 +61,8 @@ impl ActiveRun {
 #[qubit::ts]
 #[derive(Default, Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct NozzleScan {
+  pub nozzle_id: u8,
+
   /// How much the component is offset x
   pub scanned_x: f32,
   /// How much the component is offset y

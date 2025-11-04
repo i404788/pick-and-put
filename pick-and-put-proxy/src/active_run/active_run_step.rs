@@ -3,17 +3,17 @@ use std::f32::consts::PI;
 
 use feox_db::Table;
 use image::GrayImage;
+use image::{DynamicImage, Rgba};
 use nalgebra::{Matrix3, Vector2};
+use pick_and_put_lib::computer_vision::find_bounding_rect;
 use protocol::math::RangeFieldF32;
-use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_run::{ActiveRunNext, active_run_step_continues};
 use crate::database::{Behaviour, CompDef, Feeder, ProgramDefComp, Tray};
-use crate::head::{
-  HeadPosition, get_moveman, move_wait, nearest_camera_frame, nearest_camera_head,
-};
+use crate::head::{HeadPosition, POSITION, get_moveman, move_wait, nearest_camera_frame};
 use crate::nozzle::get_nozzleman;
 use crate::pickplace::placedown;
+use crate::position::Position;
 use crate::*;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -217,6 +217,8 @@ impl ActiveRunStep {
         let status: HeadPosition = moveman.status().await?.try_into()?;
         let side = nearest_camera_frame(status.current_x, status.current_y);
 
+        let mut scan_process = tokio::task::JoinSet::new();
+
         // TODO(perf): perform in order of nearest to camera
         // TODO(perf): if all components small, try triggered camera
         for (nozzle_id, program_comp) in expected {
@@ -233,9 +235,8 @@ impl ActiveRunStep {
             capture_args.flash_outer = cap_overrides.flash_outer.or(cap_overrides.flash_outer);
           }
 
-          let result = scan_single_nozzle(
+          let capture = capture_component(
             *nozzle_id,
-            side,
             capture_args,
             &comp_def,
             active.speed_prec,
@@ -243,11 +244,24 @@ impl ActiveRunStep {
           )
           .await?;
 
-          if let Some(scan) = result {
-            active.matrix_nozzles.insert(*nozzle_id, scan);
+          let comp_def = comp_def.clone();
+          let nozzle_id = *nozzle_id;
+          let placement_angle = program_comp.angle.unwrap_or(0.0);
+          scan_process.spawn_blocking(move || {
+            (
+              nozzle_id,
+              analyze_component_scan(capture, nozzle_id, side, &comp_def, placement_angle),
+            )
+          });
+        }
+
+        while let Some(result) = scan_process.join_next().await {
+          let (nozzle_id, result) = result.expect("Analyze task failed to run");
+          if let Some(scan) = result? {
+            active.matrix_nozzles.insert(scan.nozzle_id, scan);
           } else {
             log::warn!("No component found for nozzle {nozzle_id} on side {side:?}");
-            let retry_step_id = find_pickup_step(active, current_index, *nozzle_id).await?;
+            let retry_step_id = find_pickup_step(active, current_index, nozzle_id).await?;
             retry_steps.push(retry_step_id);
           }
         }
@@ -297,12 +311,10 @@ async fn find_pickup_step(
     )))
 }
 
-#[cfg(todo)]
 async fn capture_component(
   nozzle_id: u8,
-  mut args: camera::CaptureArgs,
+  args: camera::CaptureArgs,
   comp_def: &database::CompDef,
-  cache: &StepCache,
   speed_prec: f32,
   placement_angle: f32,
 ) -> crate::Result<GrayImage> {
@@ -313,30 +325,21 @@ async fn capture_component(
     .await?;
 
   // FIXME: ref table feeder & nearest cam
-  let moveman = get_moveman().await;
-  let pos = HeadPosition::try_from(
-    moveman
-      .status()
-      .await
-      .map_err(|e| PnpError::BadRequest(format!("{e:?}")))?,
-  )?;
-
+  let pos = POSITION.cloned().await;
   let side = nearest_camera_frame(pos.current_x, pos.current_y);
   let (cam_x, cam_y) = match side {
     CameraSide::Back => Position::CameraBack.into_xy()?,
     CameraSide::Front => Position::CameraFront.into_xy()?,
 
     side => {
-      return Err(PnpError::BadRequest(format!(
-        "Invalid {side:?} must be back/front"
-      )));
+      panic!("Invalid camera for component capture {side:?}");
     }
   };
 
   move_wait(head::HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle_id).with_speed_prec(speed_prec))
     .await?;
 
-  let z_offset = args.z_offset.unwrap_or(0.).clamp(-4., 12.);
+  let z_offset = comp_def.size_z.unwrap_or(0.).clamp(-4., 12.);
   nozzleman
     .move_nozzle(nozzle_id, 8. + z_offset, None, None)
     .await?;
@@ -348,7 +351,77 @@ async fn capture_component(
     .move_nozzle(nozzle_id, 20. + z_offset, None, None)
     .await?;
 
-  Ok(todo!())
+  image
+}
+
+fn analyze_component_scan(
+  gray_img: GrayImage,
+  nozzle_id: u8,
+  side: CameraSide,
+  comp_def: &database::CompDef,
+  placement_angle: f32,
+) -> crate::Result<Option<super::NozzleScan>> {
+  let img_width = gray_img.width() as f32;
+  let img_height = gray_img.height() as f32;
+  let dyn_img: DynamicImage = gray_img.clone().into();
+
+  let Some(rect) = find_bounding_rect(&gray_img.into()) else {
+    format_rlog!("Scanned nozzle {nozzle_id} on {side:?} no component")
+      .with_image_marked(dyn_img, "empty")
+      .publish();
+
+    return Ok(None);
+  };
+
+  if comp_def.size_x.is_some() && comp_def.size_y.is_some() {
+    let got_w = px_to_mm(rect.width(), CameraSide::Back);
+    let got_h = px_to_mm(rect.height(), CameraSide::Back);
+    let exp_w = comp_def.size_x.unwrap();
+    let exp_h = comp_def.size_y.unwrap();
+    let t = 0.50; // Tolerance
+
+    let vertically = (got_w - exp_w).abs() < t && (got_h - exp_h).abs() < t;
+    let horizontally = (got_w - exp_h).abs() < t && (got_h - exp_w).abs() < t;
+
+    // Check if dimensions are within tolerance
+    // Sometimes the gotten w is actually the height, so check both ways
+    if !vertically && !horizontally {
+      format_rlog!(
+      "Scanned nozzle {nozzle_id} on {side:?} but component size mismatch\n  {got_w:.2} x {got_h:.2} vs expected {exp_w:.2} x {exp_h:.2}"
+    )
+    .with_image(dyn_img)
+    .with_drawn(|img| {
+      use imageproc::drawing::*;
+      draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+    })
+    .publish();
+
+      return Ok(None);
+    }
+  }
+
+  let center = rect.center();
+  let scanned_x = px_to_mm(center.x - img_width / 2.0, CameraSide::Back);
+  let scanned_y = px_to_mm(center.y - img_height / 2.0, CameraSide::Back);
+  let scanned_angle = rect.rotation();
+
+  format_rlog!("Scanned nozzle {nozzle_id} on {side:?}\nwith component ({scanned_x:.2}, {scanned_y:.2} {scanned_angle:.0}°)")
+    .with_image_marked(dyn_img, format!("size: {:.2}x{:.2}", px_to_mm(rect.width(), side), px_to_mm(rect.height(), side)))
+    .with_crosshair()
+    .with_drawn(|img| {
+      use imageproc::drawing::*;
+      draw_hollow_polygon_mut(img, &rect.polygon(), image::Rgba([255, 0, 0, 255]));
+      draw_cross_mut(img, image::Rgba([0, 255, 0, 255]), img.height() as i32 / 2, img.width() as i32 / 2);
+    })
+    .publish();
+
+  Ok(Some(super::NozzleScan {
+    nozzle_id,
+    scanned_x,
+    scanned_y,
+    scanned_angle,
+    placement_angle,
+  }))
 }
 
 async fn scan_single_nozzle(
@@ -359,9 +432,6 @@ async fn scan_single_nozzle(
   speed_prec: f32,
   placement_angle: f32,
 ) -> crate::Result<Option<super::NozzleScan>> {
-  use image::{DynamicImage, Rgba};
-  use pick_and_put_lib::computer_vision::find_bounding_rect;
-
   let nozzleman = get_nozzleman().await;
 
   nozzleman
@@ -513,6 +583,7 @@ async fn scan_single_nozzle(
   }
 
   Ok(Some(super::NozzleScan {
+    nozzle_id,
     scanned_x,
     scanned_y,
     scanned_angle,
