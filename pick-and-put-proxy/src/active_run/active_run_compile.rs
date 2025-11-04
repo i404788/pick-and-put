@@ -45,24 +45,6 @@ pub enum CompileCompIn {
   Ignore,
 }
 
-struct TrayMemory {
-  nr_memory: BTreeMap<ulid::Ulid, u32>,
-}
-
-impl TrayMemory {
-  pub fn new() -> Self {
-    Self {
-      nr_memory: BTreeMap::new(),
-    }
-  }
-
-  pub fn next(&mut self, tray_id: ulid::Ulid) -> u32 {
-    let nr = self.nr_memory.entry(tray_id).or_insert(0);
-    *nr += 1;
-    *nr - 1
-  }
-}
-
 struct NozzleMemory {
   definitions: BTreeMap<u8, NozzleDef>,
   occupied: BTreeMap<u8, ProgramDefComp>,
@@ -88,7 +70,12 @@ impl NozzleMemory {
     self.occupied.clear()
   }
 
-  pub fn next_dry(&self, allowed: Option<&[Ulid]>, from: &CompileCompIn) -> Option<u8> {
+  pub fn next_dry(
+    &self,
+    feeder_table: &Table<Feeder>,
+    allowed: Option<&[Ulid]>,
+    from: &CompileCompIn,
+  ) -> Option<u8> {
     for (index, nozzle) in &self.definitions {
       if self.occupied.contains_key(index) {
         continue;
@@ -98,8 +85,7 @@ impl NozzleMemory {
       if let CompileCompIn::Feeder { feeder_id, .. } = from {
         use crate::head::Align;
 
-        let table = Table::<Feeder>::new();
-        let feeder = table.get_one(*feeder_id).ok()?;
+        let feeder = feeder_table.get_one(*feeder_id).ok()?;
         let feeder = feeder.unarchived().ok()?;
         let feeder_pos = feeder.origin.position;
 
@@ -122,11 +108,12 @@ impl NozzleMemory {
 
   pub fn next(
     &mut self,
+    feeder_table: &Table<Feeder>,
     allowed: Option<&[ulid::Ulid]>,
     from: &CompileCompIn,
     comp: ProgramDefComp,
   ) -> crate::Result<u8> {
-    let Some(nozzle_id) = self.next_dry(allowed, from) else {
+    let Some(nozzle_id) = self.next_dry(feeder_table, allowed, from) else {
       return Err(PnpError::MissingNozzle {
         allowed: allowed.map(|a| a.iter().map(|v| (*v).into()).collect()),
         value: comp.value,
@@ -142,10 +129,10 @@ impl NozzleMemory {
 ///
 /// TODO: mix feeder usage optimisitcally
 pub fn gen_steps(
+  feeder_table: &Table<Feeder>,
   args: &ActiveRunCompileArgs,
   program: &ProgramDef,
 ) -> crate::Result<Vec<ActiveRunStep>> {
-  let _tray_mem: TrayMemory = TrayMemory::new();
   let mut nozzle_mem = NozzleMemory::from_attached()?;
 
   let mut steps: Vec<ActiveRunStep> = Vec::new();
@@ -237,12 +224,16 @@ pub fn gen_steps(
       let nozzles_allowed = nozzles_allowed.as_ref().map(|v| v.as_ref());
 
       // No space for this component on nozzles, flush steps to program
-      if nozzle_mem.next_dry(nozzles_allowed, feeder).is_none() {
+      if nozzle_mem
+        .next_dry(feeder_table, nozzles_allowed, feeder)
+        .is_none()
+      {
         flush_commitments(std::mem::take(&mut commitments), &mut steps);
         nozzle_mem.clear();
       }
 
-      let nozzle_id = nozzle_mem.next(nozzles_allowed, feeder, (*placement).clone())?;
+      let nozzle_id =
+        nozzle_mem.next(feeder_table, nozzles_allowed, feeder, (*placement).clone())?;
       commitments.push((feeder.clone(), nozzle_id, (*placement).clone()));
     }
   }
@@ -257,9 +248,9 @@ pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<Active
   let program = table.get_one(args.program_id)?;
   let program = program.unarchived()?;
 
-  let steps = gen_steps(&args, &program)?;
-
   let table = Table::<Feeder>::new();
+  let steps = gen_steps(&table, &args, &program)?;
+
   for comp in &args.components {
     if let CompileCompIn::Feeder { feeder_id } = comp.found_in {
       let feeder = table.get_one(feeder_id)?;
