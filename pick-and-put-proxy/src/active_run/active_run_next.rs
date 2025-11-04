@@ -60,7 +60,7 @@ pub async fn active_run_next() -> crate::Result<()> {
 async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
   let (pcb_width, pcb_height) = active.board_size_transformed();
 
-  match active.next {
+  let next_action = match active.next {
     ActiveRunNext::Initialize => {
       // FIXME: seems like there might be a deadlock here or in to continuous
       crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Unblock).await?;
@@ -73,7 +73,7 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
 
       crate::head::initialize(false).await?;
 
-      Ok(ActiveRunNext::ConveyerMove)
+      ActiveRunNext::ConveyerMove
     }
 
     ActiveRunNext::ConveyerMove => {
@@ -85,7 +85,7 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
 
       active.matrix_pcb = None;
 
-      Ok(ActiveRunNext::DetectMatrix)
+      ActiveRunNext::DetectMatrix
     }
     ActiveRunNext::RealignCurrent => {
       let conveyorman = get_conveyorman().await;
@@ -117,14 +117,14 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
 
       active.matrix_pcb = None;
 
-      Ok(ActiveRunNext::DetectMatrix)
+      ActiveRunNext::DetectMatrix
     }
 
     ActiveRunNext::DetectMatrix => {
       use super::active_run_step_next_detect_matrix::step_detect_matrix;
 
       step_detect_matrix(active).await?;
-      Ok(ActiveRunNext::Step { step: 0, ttl: None })
+      ActiveRunNext::Step { step: 0, ttl: None }
     }
 
     ActiveRunNext::RetrySteps {
@@ -145,40 +145,44 @@ async fn run_next(active: &mut ActiveRun) -> crate::Result<ActiveRunNext> {
 
       if steps.is_empty() {
         // If this was the last step, we will return to the step that called us.
-        Ok(ActiveRunNext::Step {
+        ActiveRunNext::Step {
           step: return_to,
           ttl: Some(next_ttl),
-        })
+        }
       } else {
         // If there are more steps to retry, we will retry the next one.
-        Ok(ActiveRunNext::RetrySteps {
+        ActiveRunNext::RetrySteps {
           steps,
           return_to,
           ttl,
-        })
+        }
       }
     }
 
-    ActiveRunNext::Step { step, ttl } => run_certain_step(active, step, ttl.unwrap_or(3)).await,
+    ActiveRunNext::Step { step, ttl } => run_certain_step(active, step, ttl.unwrap_or(3)).await?,
 
     ActiveRunNext::ConfirmPlacedComponent { placedown_step, .. } => {
-      Ok(if placedown_step + 1 < active.steps.len() {
+      if placedown_step + 1 < active.steps.len() {
         ActiveRunNext::Step {
           step: placedown_step + 1,
           ttl: None,
         }
       } else {
-        // Unload current PCB
-        let conveyorman = get_conveyorman().await;
-
-        tokio::time::timeout(Duration::from_secs(5), conveyorman.clear_pcb(pcb_width))
-          .await
-          .map_err(|_| crate::PnpError::UnexpectedError("Timeout unloading pcb".to_string()))??;
-
         ActiveRunNext::ConveyerMove
-      })
+      }
     }
+  };
+
+  if let ActiveRunNext::ConveyerMove = next_action {
+    // Unload current PCB
+    let conveyorman = get_conveyorman().await;
+
+    tokio::time::timeout(Duration::from_secs(5), conveyorman.clear_pcb(pcb_width))
+      .await
+      .map_err(|_| crate::PnpError::UnexpectedError("Timeout unloading pcb".to_string()))??;
   }
+
+  Ok(next_action)
 }
 
 async fn run_certain_step(

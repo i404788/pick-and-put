@@ -34,6 +34,7 @@ impl Position {
 
   const BOARD_BOTTOM_RIGHT: (f32, f32) = (532.6, 92.0);
 
+  // FIXME: allow for table-cache
   pub fn get_xy(&self) -> crate::Result<(f32, f32)> {
     let result = match self {
       // Position::Feeder(feeder_id) => {

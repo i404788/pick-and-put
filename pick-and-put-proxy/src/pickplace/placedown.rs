@@ -89,21 +89,18 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
       nozzleman.wait_for_idle().await?;
     }
 
-    nozzleman
-      .move_nozzle(nzid, loc.z as f32 / 100., None, None)
-      .await?;
+    nozzleman.move_nozzle(nzid, loc.z, None, None).await?;
     nozzleman.wait_for_idle().await?;
 
     // Release Item
     nozzleman.set_air_control(nzid, Blow).await?;
     nozzleman.wait_for_idle().await?;
-    sleep(Duration::from_millis(20)).await;
+    sleep(Duration::from_millis(15)).await;
 
     nozzleman.set_air_control(nzid, Stop).await?;
     nozzleman.move_nozzle(nzid, 20., None, None).await?;
   }
   nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
-  nozzleman.wait_for_idle().await?;
 
   Ok(())
 }

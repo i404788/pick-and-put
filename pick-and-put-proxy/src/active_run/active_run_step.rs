@@ -2,13 +2,16 @@ use std::collections::BTreeMap;
 use std::f32::consts::PI;
 
 use feox_db::Table;
+use image::GrayImage;
 use nalgebra::{Matrix3, Vector2};
 use protocol::math::RangeFieldF32;
 use protocol::neoden_k1830::move_nozzle::AirMode::Blow;
 
 use crate::active_run::{ActiveRunNext, active_run_step_continues};
-use crate::database::{Behaviour, CompDef, ProgramDefComp};
-use crate::head::{HeadPosition, get_moveman, nearest_camera_frame};
+use crate::database::{Behaviour, CompDef, Feeder, ProgramDefComp, Tray};
+use crate::head::{
+  HeadPosition, get_moveman, move_wait, nearest_camera_frame, nearest_camera_head,
+};
 use crate::nozzle::get_nozzleman;
 use crate::pickplace::placedown;
 use crate::*;
@@ -38,6 +41,22 @@ pub enum ActiveRunStep {
     expected: BTreeMap<u8, ProgramDefComp>,
     capture_args: camera::CaptureArgs,
   },
+}
+
+pub struct StepCache {
+  pub compdefs: Table<CompDef>,
+  pub feeders: Table<Feeder>,
+  pub trays: Table<Tray>,
+}
+
+impl Default for StepCache {
+  fn default() -> Self {
+    Self {
+      compdefs: Table::<CompDef>::new(),
+      feeders: Table::<Feeder>::new(),
+      trays: Table::<Tray>::new(),
+    }
+  }
 }
 
 impl ActiveRunStep {
@@ -276,6 +295,60 @@ async fn find_pickup_step(
     .ok_or(PnpError::UnexpectedError(format!(
       "No pickup step for nozzle {nozzle_id} after align"
     )))
+}
+
+#[cfg(todo)]
+async fn capture_component(
+  nozzle_id: u8,
+  mut args: camera::CaptureArgs,
+  comp_def: &database::CompDef,
+  cache: &StepCache,
+  speed_prec: f32,
+  placement_angle: f32,
+) -> crate::Result<GrayImage> {
+  let nozzleman = get_nozzleman().await;
+
+  nozzleman
+    .rotate_nozzle(nozzle_id, placement_angle, None, None)
+    .await?;
+
+  // FIXME: ref table feeder & nearest cam
+  let moveman = get_moveman().await;
+  let pos = HeadPosition::try_from(
+    moveman
+      .status()
+      .await
+      .map_err(|e| PnpError::BadRequest(format!("{e:?}")))?,
+  )?;
+
+  let side = nearest_camera_frame(pos.current_x, pos.current_y);
+  let (cam_x, cam_y) = match side {
+    CameraSide::Back => Position::CameraBack.into_xy()?,
+    CameraSide::Front => Position::CameraFront.into_xy()?,
+
+    side => {
+      return Err(PnpError::BadRequest(format!(
+        "Invalid {side:?} must be back/front"
+      )));
+    }
+  };
+
+  move_wait(head::HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle_id).with_speed_prec(speed_prec))
+    .await?;
+
+  let z_offset = args.z_offset.unwrap_or(0.).clamp(-4., 12.);
+  nozzleman
+    .move_nozzle(nozzle_id, 8. + z_offset, None, None)
+    .await?;
+  nozzleman.wait_for_idle().await?;
+
+  let image = camera::capture(side, &args).await;
+
+  nozzleman
+    .move_nozzle(nozzle_id, 20. + z_offset, None, None)
+    .await?;
+
+  Ok(todo!())
 }
 
 async fn scan_single_nozzle(
