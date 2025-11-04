@@ -124,9 +124,18 @@ pub struct Pickup {
   pub speed_prec: Option<f32>,
 }
 
-pub async fn pickup(args: &Pickup) -> crate::Result<()> {
+pub async fn pickup(
+  args: &Pickup,
+  last_closetime: Option<tokio::time::Instant>,
+) -> crate::Result<()> {
   #[cfg(feature = "simulate")]
   return Ok(());
+
+  // Avoid quick close-open action not feeding
+  if let Some(closetime) = last_closetime {
+    let rest_until = closetime + tokio::time::Duration::from_millis(50);
+    sleep_until(rest_until).await;
+  }
 
   let nzid = args.nozzle_id;
   let speed_prec = args.speed_prec.unwrap_or(1.0);
@@ -176,10 +185,7 @@ pub async fn pickup(args: &Pickup) -> crate::Result<()> {
   sleep(Duration::from_millis(35)).await; // Cannot rotate while still inside feeder
 
   // We can assume once it's safe to rotate it's safe to close
-  if args.from.actuate(FeederAction::Close).await? {
-    // FIXME: this sleep is not always needed
-    sleep(Duration::from_millis(60)).await;
-  }
+  args.from.actuate(FeederAction::Close).await?;
 
   // We can assume once it's safe to close, it's safe to rotate
   nozzleman.rotate_nozzle(nzid, 0., None, None).await?;

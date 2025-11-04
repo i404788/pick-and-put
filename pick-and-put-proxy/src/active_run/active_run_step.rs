@@ -184,11 +184,15 @@ impl ActiveRunStep {
           params: feeder_params,
         };
 
-        pickplace::pickup(&pickplace::Pickup {
-          speed_prec: Some(active.speed_prec),
-          nozzle_id: *nozzle_id,
-          from,
-        })
+        pickplace::pickup(
+          &pickplace::Pickup {
+            speed_prec: Some(active.speed_prec),
+            nozzle_id: *nozzle_id,
+            from,
+          },
+          // FIXME: store previous close time
+          Some(tokio::time::Instant::now()),
+        )
         .await?;
 
         if let Behaviour::Tray {

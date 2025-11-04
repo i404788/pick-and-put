@@ -96,6 +96,8 @@ pub async fn move_wait(args: HeadMoveTo) -> crate::Result<()> {
 
   let moveman = get_moveman().await;
   let nozzleman = get_nozzleman().await;
+  // Request get dropped if not idle
+  nozzleman.wait_for_idle().await?;
   nozzleman.zero_nozzles().await?;
   nozzleman.wait_for_idle().await?;
 
