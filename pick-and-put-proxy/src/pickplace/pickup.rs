@@ -132,7 +132,7 @@ pub async fn pickup(
 
   // Avoid quick close-open action not feeding
   if let Some(closetime) = last_closetime {
-    let rest_until = closetime + tokio::time::Duration::from_millis(50);
+    let rest_until = closetime + tokio::time::Duration::from_millis(70);
     sleep_until(rest_until).await;
   }
 
@@ -144,7 +144,7 @@ pub async fn pickup(
   let nozzleman = get_nozzleman().await;
 
   // Run non-conflicting operations in parallel
-  let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(100);
+  let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(125);
 
   let (actuated, _, __) = try_join3(
     args.from.actuate(FeederAction::Open, cache),
@@ -176,13 +176,13 @@ pub async fn pickup(
 
   nozzleman.wait_for_idle().await?;
   nozzleman.set_air_control(nzid, Suck).await?;
-  // TODO(perf): delays needs to be tuned
-  sleep(Duration::from_millis(25)).await;
+  // TODO(perf): delays needs to be tuned based on item size
+  sleep(Duration::from_millis(40)).await;
 
   // TODO(perf): calculating speed here is a bit difficult,
   //   ideally we regulate it by the probability of a decent pickup with some lower/upper bound
   nozzleman.move_nozzle(nzid, 20., None, None).await?;
-  sleep(Duration::from_millis(80)).await; // Cannot rotate while still inside feeder
+  sleep(Duration::from_millis(70)).await; // Cannot rotate while still inside feeder
 
   // We can assume once it's safe to rotate it's safe to close
   args.from.actuate(FeederAction::Close, cache).await?;
