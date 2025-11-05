@@ -124,9 +124,7 @@ pub async fn move_ignore(args: HeadMoveTo) -> crate::Result<()> {
   return Ok(());
 
   let moveman = get_moveman().await;
-  let nozzleman = get_nozzleman().await;
-  nozzleman.zero_nozzles().await?;
-  nozzleman.wait_for_idle().await?;
+  crate::nozzle::zero_wait().await?;
 
   let waypoint = Waypoint::try_from(args)?;
   moveman.move_xy(waypoint).await?;
