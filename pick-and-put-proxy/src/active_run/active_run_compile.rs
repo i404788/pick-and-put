@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+  collections::{BTreeMap, BTreeSet},
+  usize,
+};
 
 use feox_db::Table;
 use spart::{
@@ -138,17 +141,7 @@ pub fn gen_steps(
   program: &ProgramDef,
 ) -> crate::Result<Vec<ActiveRunStep>> {
   let comp_def_table = Table::<CompDef>::new();
-  let mut nozzle_mem = NozzleMemory::from_attached()?;
-
-  let mut steps: Vec<ActiveRunStep> = Vec::new();
-
-  // First lets build a map of
-  // - Locations where components are in feeders
-  // - Components that will not be placed
-
-  // The feeder locations for every component in the program
-  let mut feeders_kd: KdTree<Point2D<(Ulid, Option<String>)>> = KdTree::new();
-  let mut ignored_components: BTreeSet<(Ulid, Option<String>)> = BTreeSet::new();
+  let nozzle_mem = NozzleMemory::from_attached()?;
 
   /// A struct that holds the defintion (so we don't need to look it up contineusly)
   /// And the places yet to receive a step of placing this component...
@@ -170,7 +163,7 @@ pub fn gen_steps(
   impl StepsJob {
     pub fn pickup_step(&self, nozzle_id: u8) -> ActiveRunStep {
       let CompileCompIn::Feeder { feeder_id } = self.found_in else {
-        unreachable!("Cannot generate pickup step from ignore")
+        unreachable!("Cannot generate pickup step from {:?}", self.found_in)
       };
 
       ActiveRunStep::PickUpFeeder {
@@ -178,6 +171,26 @@ pub fn gen_steps(
         feeder_id,
         comp_def_id: self.def.id,
       }
+    }
+
+    pub fn is_head_xy_ok(
+      &self,
+      nozzle_id: u8,
+      feeder_table: &Table<Feeder>,
+    ) -> crate::Result<bool> {
+      let CompileCompIn::Feeder { feeder_id } = self.found_in else {
+        unreachable!("Cannot validate step from {:?}", self.found_in)
+      };
+
+      // TODO: this should only be a preliminary check (since it can change during the program), it should be verified while running
+      use crate::head::Align;
+      let feeder_pos = feeder_table
+        .get_one(feeder_id)?
+        .unarchived()?
+        .origin
+        .position;
+
+      is_head_xy_ok(feeder_pos.x, feeder_pos.y, &Align::Nozzle(nozzle_id))
     }
   }
 
@@ -229,7 +242,7 @@ pub fn gen_steps(
   let mut output_steps: Vec<ActiveRunStep> = Vec::new();
 
   while !steps_queue.is_empty() {
-    println!("Cycle {}", output_steps.len());
+    log::debug!("Cycle {}", output_steps.len());
 
     // Current (expected) position
     // At the beginning of each loop, we know we've placed down items.
@@ -244,21 +257,21 @@ pub fn gen_steps(
     // let nozzle = nozzle_mem.next_dry(feeder_table, allowed, from);
     for (nozzle_id, nozzle_def) in nozzle_mem.definitions.iter() {
       let mut xy = position.clone();
-      xy.x += offsets.nozzles[*nozzle_id as usize - 1].x as f64;
-      xy.y += offsets.nozzles[*nozzle_id as usize - 1].y as f64;
+      xy.x -= offsets.nozzles[*nozzle_id as usize - 1].x as f64;
+      xy.y -= offsets.nozzles[*nozzle_id as usize - 1].y as f64;
 
-      // TODO: What if the closest 15 will still not allow for pickup?
-      let mut knn_nearest = kdtree.knn_search::<EuclideanDistance>(&xy, 15);
-      println!("Knn nearest search {knn_nearest:?}");
+      let mut knn_nearest = kdtree.knn_search::<EuclideanDistance>(&xy, usize::MAX);
 
       while !knn_nearest.is_empty() {
         let closest = knn_nearest.remove(0);
         let job_key = closest.data.clone().unwrap();
-        println!("Closest {job_key:?}");
 
-        let job = steps_queue
-          .get_mut(&job_key)
-          .expect("KDTree should have same as StepsQueue");
+        let Some(job) = steps_queue.get_mut(&job_key) else {
+          // Because of a bug in kdtree.delete()
+          // The deleted points still match.
+          // We can assume that if the job is not found, we can safely ignore it.
+          continue;
+        };
 
         if let Some(ref allowed) = job.def.allowed_nozzle_ids
           && !allowed.contains(&nozzle_def.id)
@@ -268,18 +281,28 @@ pub fn gen_steps(
           continue;
         }
 
-        // Alright we've determined the closest component
-        // Now lets build the actual steps that will run
-        steps_pickup.push(job.pickup_step(*nozzle_id));
+        if !job.is_head_xy_ok(*nozzle_id, feeder_table)? {
+          // This nozzle is not able to pick up the component
+          // Try the next closest
+          continue;
+        }
 
         let Some(placedown_at) = job.to_place.pop() else {
-          println!("Removed job {job_key:?} because empty queue. Attempted pop");
+          log::warn!("Removed job {job_key:?} because empty pop");
           // This job does not have any placement in the queue
           // Most likely a component feeder registered but not used in this program.
-          assert!(kdtree.delete(&closest));
+
+          // TODO: This does not actually work!
+          // See issuee kdtree
+          kdtree.delete(&closest);
+
           steps_queue.remove(&job_key);
           continue;
         };
+
+        // Alright we've determined the closest component
+        // Now lets build the actual steps that will run
+        steps_pickup.push(job.pickup_step(*nozzle_id));
 
         steps_placedown.push(ActiveRunStep::PlaceDown {
           nozzle_id: *nozzle_id,
@@ -293,10 +316,13 @@ pub fn gen_steps(
 
         // Next lets see if the job's queue is empty
         if job.to_place.is_empty() {
-          println!("Removed job {job_key:?} because empty queue");
+          log::debug!("Removed job {job_key:?} because empty queue");
 
           // We remove if from the kdtree lookup so it will never match again
-          assert!(kdtree.delete(&closest));
+          // TODO: This does not actually work!
+          // See issuee kdtree
+          kdtree.delete(&closest);
+
           // And we remove that job from the overall queue
           // TODO: Technically not needed as it's been removed from the kdtree
           steps_queue.remove(&job_key);
@@ -305,8 +331,8 @@ pub fn gen_steps(
         // Finally we should update where our location is
         position = closest;
         // We subtract the nozzle offsets so we know where the head is more accurately
-        xy.x -= offsets.nozzles[*nozzle_id as usize - 1].x as f64;
-        xy.y -= offsets.nozzles[*nozzle_id as usize - 1].y as f64;
+        position.x += offsets.nozzles[*nozzle_id as usize - 1].x as f64;
+        position.y += offsets.nozzles[*nozzle_id as usize - 1].y as f64;
 
         break;
       }
