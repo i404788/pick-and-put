@@ -4901,6 +4901,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordered-float"
+version = "5.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f4779c6901a562440c3786d08192c6fbda7c1c2060edd10006b05ee35d10f2d"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "owned_ttf_parser"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5034,6 +5043,7 @@ dependencies = [
  "serde",
  "serde_json",
  "socket2",
+ "spart",
  "svg",
  "thiserror 2.0.17",
  "tokio",
@@ -6098,6 +6108,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "spart"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ff7a52d5c8deecccc9f77bafe3185ca81a21f3ed5d84ed89d208edaafef5cfdf"
+dependencies = [
+ "ordered-float 5.1.0",
+ "tracing",
+]
+
+[[package]]
 name = "spin"
 version = "0.9.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7140,7 +7160,7 @@ dependencies = [
  "ndk-sys 0.5.0+25.2.9519653",
  "objc",
  "once_cell",
- "ordered-float",
+ "ordered-float 4.6.0",
  "parking_lot",
  "profiling",
  "range-alloc",
