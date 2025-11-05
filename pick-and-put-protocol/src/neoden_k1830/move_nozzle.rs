@@ -156,8 +156,11 @@ impl NozzleMan {
         speed: Option<u8>,
         accel: Option<u8>,
     ) -> Result<NozzleStatusResp, PnpCommunicationError> {
-        assert!((1..=8).contains(&nozzle_id), "Nozzle id range 1..=8");
-        assert!(mm <= 35. && mm > -8., "mm out of bounds");
+        assert!(
+            (1..=8).contains(&nozzle_id),
+            "Nozzle id ({nozzle_id}) out range 1..=8"
+        );
+        assert!(mm <= 35. && mm > -8., "Nozzle ({mm}mm) out of bounds");
         let deg = (mm * 100.).round() as i64;
 
         let resp = self
@@ -182,7 +185,10 @@ impl NozzleMan {
         speed: Option<u16>,
         accel: Option<u16>,
     ) -> Result<NozzleStatusResp, PnpCommunicationError> {
-        assert!((1..=8).contains(&nozzle_id), "Nozzle id range 1..=8");
+        assert!(
+            (1..=8).contains(&nozzle_id),
+            "Nozzle id ({nozzle_id}) out range 1..=8"
+        );
         assert!(
             degrees < 180. * 8. && degrees > -180. * 8.,
             "degrees out of range"
@@ -210,7 +216,11 @@ impl NozzleMan {
         nozzle_id: u8,
         mode: AirMode,
     ) -> Result<NozzleStatusResp, PnpCommunicationError> {
-        assert!((1..=8).contains(&nozzle_id), "Nozzle id range 1..=8");
+        assert!(
+            (1..=8).contains(&nozzle_id),
+            "Nozzle id ({nozzle_id}) out range 1..=8"
+        );
+
         let resp = self
             .socket
             .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::AirControl {

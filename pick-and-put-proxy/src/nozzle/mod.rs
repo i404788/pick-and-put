@@ -132,8 +132,16 @@ pub async fn move_wait(
   nozzleman.move_nozzle(nozzle_id, mm, speed, accel).await?;
   nozzleman.wait_for_idle().await?;
 
-  // TODO: Necessary?
-  sleep(std::time::Duration::from_millis(50)).await;
+  Ok(())
+}
+
+pub async fn zero_wait() -> crate::Result<()> {
+  #[cfg(feature = "simulate")]
+  return Ok(());
+
+  let nozzleman = get_nozzleman().await;
+  nozzleman.zero_nozzles().await?;
+  nozzleman.wait_for_idle().await?;
 
   Ok(())
 }

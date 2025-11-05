@@ -56,12 +56,18 @@ export function TestingCameraNozzle({ api }: { api: Api }) {
           ]}
         />
 
-        <Button className="w-full" onClick={submit}>
+        <Button
+          className="w-full"
+          onClick={submit}
+        >
           Capture
         </Button>
 
         <div className="aspect-square bg-red-100 flex-1 object-contain">
-          <CrossedImage key={url} src={url} />
+          <CrossedImage
+            key={url}
+            src={url}
+          />
         </div>
       </div>
     </Card>

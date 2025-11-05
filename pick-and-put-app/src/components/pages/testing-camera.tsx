@@ -137,15 +137,36 @@ export function TestingCamera({ api }: { api: Api }) {
             Capture image
           </Button>
 
-          <Checkbox checked={stream} onChange={(e) => $stream(e.target.checked)}>
+          <Button
+            disabled={stream || side === "Left" || side === "Right"}
+            type="primary"
+            className="flex-1"
+            onClick={captureAll}
+            loading={loading}
+          >
+            Capture all nozzles
+          </Button>
+
+          <Checkbox
+            checked={stream}
+            onChange={(e) => $stream(e.target.checked)}
+          >
             Stream
           </Checkbox>
         </div>
 
-        <div className="flex justify-center gap-1">
+        <div className="flex justify-center gap-1 flex-wrap">
           {stream && <CrossedImage src={getStreamUrl()} />}
           {images?.map((url, index) => (
-            <CrossedImage src={url} key={index} />
+            <div
+              key={index}
+              style={{ width: "48%" }}
+            >
+              <CrossedImage
+                src={url}
+                key={index}
+              />
+            </div>
           ))}
         </div>
       </div>

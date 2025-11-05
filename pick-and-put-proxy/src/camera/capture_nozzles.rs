@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 
 use image::GrayImage;
+use protocol::neoden_k1830::move_xy::Waypoint;
 
 use crate::PnpError;
-use crate::head::{NOZZLE_COUNT, move_wait};
+use crate::camera::get_cameraman;
+use crate::head::{NOZZLE_COUNT, get_moveman, move_wait};
 use crate::nozzle::get_nozzleman;
 use crate::position::Position;
 
@@ -64,41 +66,48 @@ pub async fn capture_all_nozzles(
     side => crate::abort!(ARG, "Invalid {side:?} must be back/front"),
   };
 
-  let z_offset = args.z_offset.unwrap_or(0.).clamp(-4., 12.);
+  let z = 8. + args.z_offset.unwrap_or(0.).clamp(-4., 12.);
 
-  let move_from = HeadMoveTo::new_nozzle(cam_x - 100.0, cam_y, 1);
-  let move_to = HeadMoveTo::new_nozzle(cam_x + 100.0, cam_y, 8)
-    .with_speed(80.0)
-    .with_accel(1500.0);
+  let move_from = HeadMoveTo::new_nozzle(cam_x - 50.0, cam_y, 8);
+  let move_to: Waypoint = HeadMoveTo::new_nozzle(cam_x + 50.0, cam_y, 1)
+    .with_speed(100.0)
+    .with_accel(1500.0)
+    .try_into()?;
+
+  head::move_wait(move_from).await?;
 
   let mut x_triggers = [0f32; NOZZLE_COUNT];
-  for nozzle in 0..NOZZLE_COUNT {
-    crate::nozzle::move_wait(nozzle as u8, z_offset, None, None).await?;
-    let aligned = HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle as u8);
-    x_triggers[nozzle] = aligned.x;
+  for nozzle in 1..=NOZZLE_COUNT {
+    crate::nozzle::move_wait(nozzle as u8, z, None, None).await?;
+    let aligned: Waypoint = HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle as u8).try_into()?;
+    x_triggers[NOZZLE_COUNT - nozzle] = aligned.position.0;
   }
 
-  let mut cameraman = CameraMan::new(side.into()).await;
-  let moveman = MoveMan::new().await?;
+  println!("trigger: {x_triggers:?}");
+
+  let mut cameraman = get_cameraman(side).await.lock().await;
+  let moveman = get_moveman().await;
 
   if let CameraResp::Status { ready: 0, .. } = cameraman.status().await.unwrap() {
     cameraman.toggle_ready().await;
     tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
   }
 
-  head::move_wait(move_from).await?;
   moveman.set_trigger_x(x_triggers).await?;
-  head::move_ignore(move_to).await?;
+  moveman.move_xy(move_to).await?;
 
+  let c_size = 480;
   let brightness = args.brightness();
   let (outer, middle, inner) = args.flashes();
   cameraman
-    .capture_on_position_trigger(brightness, outer, middle, inner, Some(240))
+    .capture_on_position_trigger(brightness, outer, middle, inner, Some(c_size))
     .await?;
 
+  crate::nozzle::zero_wait().await?;
+
   let mut map = BTreeMap::new();
-  for trigger in 0..NOZZLE_COUNT {
-    let frame = cameraman.fetch_image(trigger as u8, 240).await.unwrap();
+  for trigger in 1..=NOZZLE_COUNT {
+    let frame = cameraman.fetch_image(trigger as u8 - 1, c_size).await?;
     let size = frame.1 as u32;
 
     let status = moveman.status().await.unwrap();
@@ -109,7 +118,7 @@ pub async fn capture_all_nozzles(
     )?;
 
     camera::side_aware_flip::side_aware_flip(side, &mut gray_image);
-    map.insert(trigger as u8 + 1, gray_image);
+    map.insert(trigger as u8, gray_image);
   }
 
   Ok(map)
