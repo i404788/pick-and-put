@@ -163,7 +163,16 @@ pub async fn pickup(
   let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(80);
 
   let (actuated, _, __) = try_join3(
-    args.from.actuate(FeederAction::Open, cache),
+    async {
+      let mut to_repeat = compdef.and_then(|c| c.feeder_steps).unwrap_or(1);
+      let mut actuated = false;
+      while to_repeat > 0 {
+        actuated = args.from.actuate(FeederAction::Open, cache).await?;
+        to_repeat -= 1;
+      }
+
+      Ok(actuated)
+    },
     async {
       nozzleman
         .rotate_nozzle(nzid, nozzle_transform.c.to_degrees(), None, None)

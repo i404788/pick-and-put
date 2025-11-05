@@ -17,6 +17,13 @@ pub struct CompDef {
   pub tray_params: Option<PickupParams>,
   pub feeder_params: Option<PickupParams>,
 
+  /// How many steps are needed to advance to the next component
+  /// in the feeder.
+  /// 0 is no steps (shake feeder)
+  /// 1 is default
+  /// > 1 will step before picking up
+  pub feeder_steps: Option<u8>,
+
   pub kicad_footprint: Option<String>,
 
   /// Tested nozzle types for this component.
