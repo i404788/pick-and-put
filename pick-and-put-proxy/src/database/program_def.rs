@@ -41,8 +41,10 @@ pub struct ProgramDefFiducial {
 #[serde(rename_all = "camelCase")]
 #[qubit::ts(optional_fields)]
 pub struct ProgramDefComp {
+  /// The id of the component definition
   #[ts(as = "String")]
   pub id: Ulid,
+  /// The specific value
   pub value: Option<String>,
   pub angle: Option<f32>,
   pub x: f32,

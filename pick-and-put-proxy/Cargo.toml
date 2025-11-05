@@ -51,6 +51,7 @@ ts-rs = "11.0.1"
 ulid = { version = "1.2.1", features = ["uuid", "rkyv", "serde"] }
 uuid = { version = "1.18.1", features = ["v4", "serde"] }
 fjall = "2.11.2"
+spart = "0.4.1"
 
 [features]
 default = []
