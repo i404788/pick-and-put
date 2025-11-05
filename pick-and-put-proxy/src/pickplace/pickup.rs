@@ -148,7 +148,7 @@ pub async fn pickup(
   // Avoid quick close-open action not feeding
   let close_time = Duration::from_millis((max_tape_forward * 4.).ceil() as u64);
   if let Some(closetime) = last_closetime {
-    let rest_until = closetime + tokio::time::Duration::from_millis(40) + close_time;
+    let rest_until = closetime + tokio::time::Duration::from_millis(50) + close_time;
     sleep_until(rest_until).await;
   }
 
@@ -203,7 +203,7 @@ pub async fn pickup(
   //   ideally we regulate it by the probability of a decent pickup with some lower/upper bound
   nozzleman.move_nozzle(nzid, 20., None, None).await?;
 
-  let mut open_time = Duration::from_millis(50);
+  let mut open_time = Duration::from_millis(70);
   open_time +=
     Duration::from_millis((component_size.z * 4.).ceil().clamp(0., 100.) as u64).max(close_time);
 
