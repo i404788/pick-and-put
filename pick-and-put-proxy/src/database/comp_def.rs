@@ -22,6 +22,7 @@ pub struct CompDef {
   /// 0 is no steps (shake feeder)
   /// 1 is default
   /// > 1 will step before picking up
+  #[serde(default)]
   pub feeder_steps: Option<u8>,
 
   pub kicad_footprint: Option<String>,
