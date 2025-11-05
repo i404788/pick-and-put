@@ -168,10 +168,6 @@ pub fn gen_steps(
   }
 
   impl StepsJob {
-    pub fn push(&mut self, def: ProgramDefComp) {
-      self.to_place.push(def)
-    }
-
     pub fn pickup_step(&self, nozzle_id: u8) -> ActiveRunStep {
       let CompileCompIn::Feeder { feeder_id } = self.found_in else {
         unreachable!("Cannot generate pickup step from ignore")
@@ -226,13 +222,15 @@ pub fn gen_steps(
       continue;
     };
 
-    point.push(to_place.clone());
+    point.to_place.push(to_place.clone());
   }
 
   let offsets = OffsetsToHead::load();
   let mut output_steps: Vec<ActiveRunStep> = Vec::new();
 
   while !steps_queue.is_empty() {
+    println!("Cycle {}", output_steps.len());
+
     // Current (expected) position
     // At the beginning of each loop, we know we've placed down items.
     // Therefor, the current position is the PCB (see positions/mod.rs)
@@ -251,11 +249,13 @@ pub fn gen_steps(
 
       // TODO: What if the closest 15 will still not allow for pickup?
       let mut knn_nearest = kdtree.knn_search::<EuclideanDistance>(&xy, 15);
+      println!("Knn nearest search {knn_nearest:?}");
 
       while !knn_nearest.is_empty() {
         let closest = knn_nearest.remove(0);
-
         let job_key = closest.data.clone().unwrap();
+        println!("Closest {job_key:?}");
+
         let job = steps_queue
           .get_mut(&job_key)
           .expect("KDTree should have same as StepsQueue");
@@ -272,10 +272,14 @@ pub fn gen_steps(
         // Now lets build the actual steps that will run
         steps_pickup.push(job.pickup_step(*nozzle_id));
 
-        let placedown_at = job
-          .to_place
-          .pop()
-          .expect("Cleanup is always done if the was nothing to place");
+        let Some(placedown_at) = job.to_place.pop() else {
+          println!("Removed job {job_key:?} because empty queue. Attempted pop");
+          // This job does not have any placement in the queue
+          // Most likely a component feeder registered but not used in this program.
+          assert!(kdtree.delete(&closest));
+          steps_queue.remove(&job_key);
+          continue;
+        };
 
         steps_placedown.push(ActiveRunStep::PlaceDown {
           nozzle_id: *nozzle_id,
@@ -289,8 +293,10 @@ pub fn gen_steps(
 
         // Next lets see if the job's queue is empty
         if job.to_place.is_empty() {
+          println!("Removed job {job_key:?} because empty queue");
+
           // We remove if from the kdtree lookup so it will never match again
-          kdtree.delete(&closest);
+          assert!(kdtree.delete(&closest));
           // And we remove that job from the overall queue
           // TODO: Technically not needed as it's been removed from the kdtree
           steps_queue.remove(&job_key);
@@ -301,6 +307,8 @@ pub fn gen_steps(
         // We subtract the nozzle offsets so we know where the head is more accurately
         xy.x -= offsets.nozzles[*nozzle_id as usize - 1].x as f64;
         xy.y -= offsets.nozzles[*nozzle_id as usize - 1].y as f64;
+
+        break;
       }
     }
     // All nozzles have been processed and are hopefully occupied.
