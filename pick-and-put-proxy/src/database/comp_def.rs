@@ -85,8 +85,7 @@ impl DatabaseModel for CompDef {
     "components_def"
   }
 
-  fn pre_remove(key: feox_db::Key) {
-    let table = Table::<Self>::new();
+  fn pre_remove(table: &Table<Self>, key: feox_db::Key) {
     let entry = table
       .get_one(key)
       .expect("Entry deleted before pre_remove hook");

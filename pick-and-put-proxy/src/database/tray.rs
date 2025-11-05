@@ -46,8 +46,7 @@ impl DatabaseModel for Tray {
     }
   }
 
-  fn pre_remove(key: Key) {
-    let table = Table::<Tray>::new();
+  fn pre_remove(table: &Table<Self>, key: Key) {
     let entry = table
       .get_one(key)
       .expect("Entry deleted before pre_remove hook");

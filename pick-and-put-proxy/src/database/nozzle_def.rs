@@ -1,5 +1,5 @@
 use facet::Facet;
-use feox_db::{DatabaseModel, Key};
+use feox_db::{DatabaseModel, Key, Table};
 use ulid::Ulid;
 
 use crate::database::ImageEntry;
@@ -20,8 +20,7 @@ impl DatabaseModel for NozzleDef {
     "nozzle_defs"
   }
 
-  fn pre_remove(key: Key) {
-    let table = feox_db::Table::<NozzleDef>::new();
+  fn pre_remove(table: &Table<Self>, key: Key) {
     let entry = table
       .get_one(key)
       .expect("Entry deleted before pre_remove hook");
