@@ -141,7 +141,7 @@ export function ActiveRunActions({
 
     actions.push(
       <Button
-        key="skip-confirm"
+        key="skip-confirmplacedfalse"
         variant="filled"
         color="red"
         loading={steppingOnce}
@@ -162,14 +162,17 @@ export function ActiveRunActions({
         Capture image
       </Button>,
     );
-  } else if (next.type === "RetrySteps") {
+  } else if (next.type === "RetrySteps" && next.ttl === 0) {
     actions.push(
       <Button
-        key="skip-confirm"
+        key="force-retry-step"
+        color="red"
         variant="filled"
-        color="blue"
         loading={steppingOnce}
-        onClick={() => setNext({ ...next, ttl: 1 })}
+        onClick={async () => {
+          await setNext({ ...next, ttl: 1 });
+          await stepOnce();
+        }}
       >
         Force retry
       </Button>,
