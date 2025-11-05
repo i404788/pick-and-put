@@ -182,7 +182,7 @@ pub async fn pickup(
   // TODO(perf): calculating speed here is a bit difficult,
   //   ideally we regulate it by the probability of a decent pickup with some lower/upper bound
   nozzleman.move_nozzle(nzid, 20., None, None).await?;
-  sleep(Duration::from_millis(70)).await; // Cannot rotate while still inside feeder
+  sleep(Duration::from_millis(100)).await; // Cannot rotate while still inside feeder
 
   // We can assume once it's safe to rotate it's safe to close
   args.from.actuate(FeederAction::Close, cache).await?;
