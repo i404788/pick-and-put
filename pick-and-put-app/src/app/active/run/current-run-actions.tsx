@@ -1,5 +1,11 @@
-import { DeleteFilled } from "@ant-design/icons";
-import { Button, Dropdown } from "antd";
+import {
+  CaretRightOutlined,
+  DeleteFilled,
+  PauseOutlined,
+  StepForwardFilled,
+} from "@ant-design/icons";
+import { Button, Dropdown, Tooltip } from "antd";
+import ButtonGroup from "antd/es/button/button-group";
 import useModal from "antd/es/modal/useModal";
 import { useRouter } from "next/navigation";
 import type { JSX } from "react";
@@ -96,22 +102,6 @@ export function ActiveRunActions({
   }
 
   const next = run.next;
-  if (next.type !== "Initialize") {
-    actions.push(
-      <Button
-        key="move"
-        color="blue"
-        variant="filled"
-        loading={steppingOnce}
-        onClick={async () => {
-          await setNext({ type: "ConveyerMove" });
-          await stepOnce();
-        }}
-      >
-        Move next PCB
-      </Button>,
-    );
-  }
 
   if (next.type === "Initialize") {
     actions.push(
@@ -172,36 +162,22 @@ export function ActiveRunActions({
         Capture image
       </Button>,
     );
-  } else if (continues !== "none") {
+  } else if (next.type === "RetrySteps") {
     actions.push(
       <Button
-        color="red"
-        variant="solid"
-        onClick={() => setContinues("none")}
-      >
-        Stop continuous
-      </Button>,
-    );
-  } else {
-    actions.push(
-      <Dropdown.Button
+        key="skip-confirm"
+        variant="filled"
+        color="blue"
         loading={steppingOnce}
-        onClick={() => stepOnce()}
-        menu={{
-          onClick: (c) => setContinues(c.key as ActiveRunContinues),
-          items: [
-            { key: "completeAll" satisfies ActiveRunContinues, label: "Run continues" },
-            { key: "completeOne" satisfies ActiveRunContinues, label: "Run one PCB" },
-          ],
-        }}
+        onClick={() => setNext({ ...next, ttl: 1 })}
       >
-        Step once
-      </Dropdown.Button>,
+        Force retry
+      </Button>,
     );
   }
 
   return (
-    <div className="flex mt-6 gap-2">
+    <div className="flex mt-6 gap-2 items-center">
       <Button
         variant="text"
         color="danger"
@@ -215,6 +191,37 @@ export function ActiveRunActions({
       <div className="flex-1" />
 
       {actions}
+
+      <ButtonGroup size="large">
+        <Tooltip title="Stop contineus running">
+          <Button
+            color={continues !== "none" ? "primary" : "default"}
+            variant={continues !== "none" ? "solid" : "filled"}
+            disabled={continues === "none"}
+            icon={<PauseOutlined />}
+            onClick={() => setContinues("none")}
+          />
+        </Tooltip>
+        <Tooltip title="Run contineus">
+          <Button
+            color={continues === "none" ? "primary" : "default"}
+            variant={continues === "none" ? "solid" : "filled"}
+            disabled={continues !== "none" || steppingOnce}
+            icon={<CaretRightOutlined />}
+            onClick={() => setContinues("completeAll")}
+          />
+        </Tooltip>
+        <Tooltip title="Step once">
+          <Button
+            loading={steppingOnce}
+            color={"default"}
+            variant={"filled"}
+            disabled={continues !== "none"}
+            icon={<StepForwardFilled />}
+            onClick={stepOnce}
+          />
+        </Tooltip>
+      </ButtonGroup>
     </div>
   );
 }
