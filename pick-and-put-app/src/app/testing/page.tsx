@@ -1,7 +1,7 @@
 "use client";
-import { Button, Card } from "antd";
+import { Button, Card, Checkbox } from "antd";
 import useMessage from "antd/es/message/useMessage";
-import { useContext } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { ApiContext } from "@/components/layouts/context-provider";
 import { TestingCamera } from "@/components/pages/testing-camera";
 import { TestingCameraNozzle } from "@/components/pages/testing-camera-nozzle";
@@ -22,6 +22,33 @@ export default function TestingPage() {
   // 		console.log(`Received ${msg.type}:`, msg.toJSON());
   // 	}
   // });
+
+  // Counts up until > 4*10 cycles
+  const [warmup, $warmup] = useState(0);
+  const warmupRef = useRef(warmup);
+  warmupRef.current = warmup;
+
+  const warm_up_positions = [{x: 10, y: 10}, {x: 10, y: 500}, {x: 570, y: 500}, {x: 570, y: 10}];
+  const tonext_warmup = async () => {
+      console.log(warmupRef)
+      if (warmupRef.current > 0) {
+        const next_pos = warm_up_positions[warmupRef.current % 4];
+        await api.head.moveToWait.mutate({...next_pos, align: 'Center'})
+    
+        if (warmupRef.current > 100 || warmupRef.current === 0) {
+          $warmup(0)
+        } else {
+          $warmup(warmupRef.current + 1);
+        }
+      }
+  };
+
+  useEffect(() => {
+      if (warmup > 0) {
+        setTimeout(tonext_warmup, 2000);
+      }
+  }, [warmup]); // has no dependency - this will be called on-component-mount
+
 
   const [msg, context] = useMessage();
   async function reinitializeNozzle() {
@@ -67,6 +94,10 @@ export default function TestingPage() {
         <Button className="flex-1" onClick={ReinitializeHeadCamera}>
           Reinitialize head camera
         </Button>
+        <Checkbox checked={warmup > 0} onChange={(e) => $warmup(e.target.checked ? 1 : 0)}>
+          Warm Up
+        </Checkbox>
+
       </div>
 
       <TestingBigCamera api={api} />

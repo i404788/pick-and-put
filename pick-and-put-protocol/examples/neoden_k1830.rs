@@ -191,7 +191,7 @@ async fn main() {
         let w = BufWriter::new(file);
 
         camera.toggle_ready().await;
-        let frame = camera.capture(0.6, true, true, true).await.unwrap();
+        let frame = camera.capture(0.6, true, true, true, None).await.unwrap();
         let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
         let mut writer = encoder.write_header().unwrap();
         writer.write_image_data(&frame.0).unwrap();
@@ -201,7 +201,7 @@ async fn main() {
             const SAMPLES: u32 = 50;
             let start = Instant::now();
             for _ in 0..SAMPLES {
-                let frame = camera.capture(0.6, true, true, true).await.unwrap();
+                let frame = camera.capture(0.6, true, true, true, None).await.unwrap();
                 // sleep(Duration::from_millis(50)).await;
             }
 
