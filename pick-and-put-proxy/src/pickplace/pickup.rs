@@ -10,7 +10,7 @@ use tokio::time::{sleep, sleep_until};
 use crate::{
   PnpError,
   active_run::StepCache,
-  database::{self, Behaviour, Feeder, PickupParams},
+  database::{self, Behaviour, CompDef, Feeder, PickupParams},
   feeder::{FeederAction, get_feederman},
   head::{self, move_wait},
   math::{TransformXYZC, Vec3},
@@ -125,14 +125,30 @@ pub struct Pickup {
 pub async fn pickup(
   args: &Pickup,
   cache: &StepCache,
+  compdef: Option<&CompDef>,
   last_closetime: Option<tokio::time::Instant>,
 ) -> crate::Result<()> {
   #[cfg(feature = "simulate")]
   return Ok(());
 
+  let component_size = {
+    if let Some(comp_def) = compdef {
+      Vec3::new(
+        comp_def.size_x.unwrap_or(4.),
+        comp_def.size_y.unwrap_or(4.),
+        comp_def.size_z.unwrap_or(4.),
+      )
+    } else {
+      Vec3::new(15., 15., 15.)
+    }
+  };
+
+  let max_tape_forward = component_size.x.max(component_size.y);
+
   // Avoid quick close-open action not feeding
+  let close_time = Duration::from_millis((max_tape_forward * 4.).ceil() as u64);
   if let Some(closetime) = last_closetime {
-    let rest_until = closetime + tokio::time::Duration::from_millis(70);
+    let rest_until = closetime + tokio::time::Duration::from_millis(40) + close_time;
     sleep_until(rest_until).await;
   }
 
@@ -144,7 +160,7 @@ pub async fn pickup(
   let nozzleman = get_nozzleman().await;
 
   // Run non-conflicting operations in parallel
-  let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(125);
+  let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(80);
 
   let (actuated, _, __) = try_join3(
     args.from.actuate(FeederAction::Open, cache),
@@ -176,13 +192,22 @@ pub async fn pickup(
 
   nozzleman.wait_for_idle().await?;
   nozzleman.set_air_control(nzid, Suck).await?;
-  // TODO(perf): delays needs to be tuned based on item size
-  sleep(Duration::from_millis(40)).await;
+
+  let mut suck_duration = Duration::from_millis(35);
+  suck_duration += Duration::from_millis(
+    ((component_size.x * component_size.y * component_size.z) / 20.).ceil() as u64,
+  );
+  sleep(suck_duration).await;
 
   // TODO(perf): calculating speed here is a bit difficult,
   //   ideally we regulate it by the probability of a decent pickup with some lower/upper bound
   nozzleman.move_nozzle(nzid, 20., None, None).await?;
-  sleep(Duration::from_millis(100)).await; // Cannot rotate while still inside feeder
+
+  let mut open_time = Duration::from_millis(50);
+  open_time +=
+    Duration::from_millis((component_size.z * 4.).ceil().clamp(0., 100.) as u64).max(close_time);
+
+  sleep(open_time).await; // Cannot rotate while still inside feeder
 
   // We can assume once it's safe to rotate it's safe to close
   args.from.actuate(FeederAction::Close, cache).await?;

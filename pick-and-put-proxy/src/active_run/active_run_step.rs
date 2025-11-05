@@ -157,6 +157,7 @@ impl ActiveRunStep {
 
         let feeder_params = comp_def
           .feeder_params
+          .clone()
           .ok_or(PnpError::UnexpectedError(format!(
             "Footprint {} has not been registered yet, please configure it and retry",
             comp_def.name
@@ -188,6 +189,7 @@ impl ActiveRunStep {
             from,
           },
           cache,
+          Some(&comp_def),
           // FIXME: store previous close time
           Some(tokio::time::Instant::now()),
         )
