@@ -8,16 +8,26 @@ pub use channel_value::*;
 pub use quick_crosshair::*;
 
 #[macro_export]
+macro_rules! abort {
+  (ARG, $($arg:tt)*) => {
+    return Err($crate::PnpError::BadRequest(format!($($arg)*)))
+  };
+  ($($arg:tt)*) => {
+    return Err($crate::PnpError::UnexpectedError(format!($($arg)*)))
+  };
+}
+
+#[macro_export]
 macro_rules! ensure {
   (ARG, $cond: expr, $($arg:tt)*) => {
     #[allow(clippy::neg_cmp_op_on_partial_ord)]
     if !($cond) {
-      return Err($crate::PnpError::BadRequest(format!($($arg)*)));
+      crate::abort!(ARG, $($arg)*)
     }
   };
   ($cond: expr, $($arg:tt)*) => {
     if !($cond) {
-      return Err($crate::PnpError::UnexpectedError(format!($($arg)*)));
+      crate::abort!($($arg)*)
     }
   };
 }

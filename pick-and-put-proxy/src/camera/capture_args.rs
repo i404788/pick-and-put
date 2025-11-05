@@ -64,7 +64,17 @@ impl CaptureArgs {
     }
   }
 
+  #[inline(always)]
   pub fn brightness(&self) -> f32 {
     self.brightness_prec.unwrap_or(0.4)
+  }
+
+  #[inline(always)]
+  pub fn flashes(&self) -> (bool, bool, bool) {
+    (
+      self.flash_outer.unwrap_or(false),
+      self.flash_middle.unwrap_or(true),
+      self.flash_inner.unwrap_or(false),
+    )
   }
 }

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use image::GrayImage;
 
 use crate::PnpError;
-use crate::head::move_wait;
+use crate::head::{NOZZLE_COUNT, move_wait};
 use crate::nozzle::get_nozzleman;
 use crate::position::Position;
 
@@ -53,58 +53,63 @@ pub async fn capture_all_nozzles(
   side: CameraSide,
   args: CaptureArgs,
 ) -> crate::Result<BTreeMap<u8, GrayImage>> {
+  use crate::head::HeadMoveTo;
+  use protocol::neoden_k1830::camera::*;
+  use protocol::neoden_k1830::move_xy::MoveMan;
+
   let (cam_x, cam_y) = match side {
     CameraSide::Back => Position::CameraBack.into_xy()?,
     CameraSide::Front => Position::CameraFront.into_xy()?,
 
-    side => {
-      return Err(PnpError::BadRequest(format!(
-        "Invalid {side:?} must be back/front"
-      )));
-    }
+    side => crate::abort!(ARG, "Invalid {side:?} must be back/front"),
   };
 
   let z_offset = args.z_offset.unwrap_or(0.).clamp(-4., 12.);
 
-  // Sweep across all nozzles in once go
-  // FIXME: move this to triggered capture
-  move_wait(head::HeadMoveTo::new_nozzle(cam_x, cam_y, 1)).await?;
-  let move_to = head::HeadMoveTo::new_nozzle(cam_x, cam_y, 8)
+  let move_from = HeadMoveTo::new_nozzle(cam_x - 100.0, cam_y, 1);
+  let move_to = HeadMoveTo::new_nozzle(cam_x + 100.0, cam_y, 8)
     .with_speed(80.0)
     .with_accel(1500.0);
 
-  head::move_wait(move_to).await?;
-
-  // TODO: handle this with triggered capture
-  let nozzleman = get_nozzleman().await;
-  let mut images: [Result<GrayImage, PnpError>; 8] = [const { Err(PnpError::Unreachable) }; 8];
-  for i in 0..=7 {
-    let id = i + 1;
-
-    nozzleman.move_nozzle(id, 8. + z_offset, None, None).await?;
-    nozzleman.wait_for_idle().await?;
-
-    // if let Err(e) = nozzle::move_to(&nozzle::NozzleMoveTo::to(id, 800)).await {
-    //   log::error!("Error in nozzle down camera seq: {e:?}");
-    // };
-
-    images[i as usize] = camera::capture(side, &args).await;
-
-    nozzleman
-      .move_nozzle(id, 20. + z_offset, None, None)
-      .await?;
+  let mut x_triggers = [0f32; NOZZLE_COUNT];
+  for nozzle in 0..NOZZLE_COUNT {
+    crate::nozzle::move_wait(nozzle as u8, z_offset, None, None).await?;
+    let aligned = HeadMoveTo::new_nozzle(cam_x, cam_y, nozzle as u8);
+    x_triggers[nozzle] = aligned.x;
   }
 
+  let mut cameraman = CameraMan::new(side.into()).await;
+  let moveman = MoveMan::new().await?;
+
+  if let CameraResp::Status { ready: 0, .. } = cameraman.status().await.unwrap() {
+    cameraman.toggle_ready().await;
+    tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+  }
+
+  head::move_wait(move_from).await?;
+  moveman.set_trigger_x(x_triggers).await?;
+  head::move_ignore(move_to).await?;
+
+  let brightness = args.brightness();
+  let (outer, middle, inner) = args.flashes();
+  cameraman
+    .capture_on_position_trigger(brightness, outer, middle, inner, Some(240))
+    .await?;
+
   let mut map = BTreeMap::new();
-  for (index, result) in images.into_iter().enumerate() {
-    match result {
-      Ok(img) => {
-        map.insert(index as u8 + 1, img);
-      }
-      Err(e) => {
-        log::error!("Error capturing image for nozzle {index}: {e:?}");
-      }
-    }
+  for trigger in 0..NOZZLE_COUNT {
+    let frame = cameraman.fetch_image(trigger as u8, 240).await.unwrap();
+    let size = frame.1 as u32;
+
+    let status = moveman.status().await.unwrap();
+    println!("Capture at Move {status:?}");
+
+    let mut gray_image = GrayImage::from_vec(size, size, frame.0).ok_or(
+      crate::PnpError::ImageConversion("Could not deserialize image".to_string()),
+    )?;
+
+    camera::side_aware_flip::side_aware_flip(side, &mut gray_image);
+    map.insert(trigger as u8 + 1, gray_image);
   }
 
   Ok(map)
