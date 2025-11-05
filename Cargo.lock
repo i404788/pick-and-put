@@ -6109,9 +6109,8 @@ dependencies = [
 
 [[package]]
 name = "spart"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff7a52d5c8deecccc9f77bafe3185ca81a21f3ed5d84ed89d208edaafef5cfdf"
+version = "0.4.2"
+source = "git+https://github.com/habedi/spart.git?rev=d38841d#d38841d9748a289504d9dd749ec7dc5b286520e6"
 dependencies = [
  "ordered-float 5.1.0",
  "tracing",

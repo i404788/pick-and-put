@@ -198,6 +198,7 @@ pub fn gen_steps(
   let mut steps_queue: BTreeMap<(Ulid, Option<String>), StepsJob> = BTreeMap::new();
 
   for component in args.components.iter() {
+    // FIXME: if height > 8 or (height > 4 & distance to nearest component < 1mm) defer placement to end of program
     let position = match component.found_in {
       CompileCompIn::Ignore => continue,
       CompileCompIn::Feeder { feeder_id } => {
@@ -244,6 +245,16 @@ pub fn gen_steps(
   while !steps_queue.is_empty() {
     log::debug!("Cycle {}", output_steps.len());
 
+    if output_steps.len() > 1000 {
+      log::warn!(
+        "Exceeded maximum cycles for compilation, most likely an unsatisfiable condition triggered"
+      );
+      return Err(PnpError::UnexpectedError(
+        "Exceeded maximum cycles for compilation, most likely an unsatisfiable condition triggered"
+          .to_string(),
+      ));
+    }
+
     // Current (expected) position
     // At the beginning of each loop, we know we've placed down items.
     // Therefor, the current position is the PCB (see positions/mod.rs)
@@ -260,18 +271,20 @@ pub fn gen_steps(
       xy.x -= offsets.nozzles[*nozzle_id as usize - 1].x as f64;
       xy.y -= offsets.nozzles[*nozzle_id as usize - 1].y as f64;
 
-      let mut knn_nearest = kdtree.knn_search::<EuclideanDistance>(&xy, usize::MAX);
+      let mut knn_nearest = kdtree.knn_search::<EuclideanDistance>(&xy, 10);
 
+      println!("nearest {knn_nearest:?}");
       while !knn_nearest.is_empty() {
         let closest = knn_nearest.remove(0);
         let job_key = closest.data.clone().unwrap();
 
-        let Some(job) = steps_queue.get_mut(&job_key) else {
-          // Because of a bug in kdtree.delete()
-          // The deleted points still match.
-          // We can assume that if the job is not found, we can safely ignore it.
-          continue;
-        };
+        let job = steps_queue.get_mut(&job_key).expect("Item doesn't exist");
+        // let Some(job) = steps_queue.get_mut(&job_key) else {
+        //   // Because of a bug in kdtree.delete()
+        //   // The deleted points still match.
+        //   // We can assume that if the job is not found, we can safely ignore it.
+        //   continue;
+        // };
 
         if let Some(ref allowed) = job.def.allowed_nozzle_ids
           && !allowed.contains(&nozzle_def.id)
@@ -284,6 +297,11 @@ pub fn gen_steps(
         if !job.is_head_xy_ok(*nozzle_id, feeder_table)? {
           // This nozzle is not able to pick up the component
           // Try the next closest
+          log::trace!(
+            "Nozzle {} cannot reach candidate feeder for component {}",
+            *nozzle_id,
+            job.def.name
+          );
           continue;
         }
 
@@ -357,7 +375,7 @@ pub fn gen_steps(
   }
 
   // If steps_queue is empty, it will break this while loop
-  return Ok(output_steps);
+  Ok(output_steps)
 
   // // Sorted feeder index
   // let feeder_index = args

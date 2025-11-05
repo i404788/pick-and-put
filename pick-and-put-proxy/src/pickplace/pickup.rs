@@ -160,7 +160,7 @@ pub async fn pickup(
   let nozzleman = get_nozzleman().await;
 
   // Run non-conflicting operations in parallel
-  let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(80);
+  let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(100);
 
   let (actuated, _, __) = try_join3(
     async {

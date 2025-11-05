@@ -1,11 +1,12 @@
 import { ulid } from "ulid";
+import { API_URL } from "./api";
 
 export async function uploadFile(name: string, data: Uint8Array): Promise<string> {
   const ext = name.split(".").pop() ?? "";
   const id = ulid();
   const path = `${id}.${ext}`;
 
-  const resp = await fetch(`/upload/${path}`, {
+  const resp = await fetch(`${API_URL}/upload/${path}`, {
     method: "POST",
     body: data,
     headers: {
