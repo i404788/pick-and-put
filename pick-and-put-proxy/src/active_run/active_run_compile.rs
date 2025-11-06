@@ -1,7 +1,4 @@
-use std::{
-  collections::{BTreeMap, BTreeSet},
-  usize,
-};
+use std::collections::BTreeMap;
 
 use feox_db::Table;
 use spart::{
@@ -15,6 +12,7 @@ use crate::{
   active_run::{ActiveRun, ActiveRunStep},
   database::{CompDef, Feeder, NozzleDef, ProgramDef, ProgramDefComp},
   head::{NOZZLE_COUNT, OffsetsToHead, is_head_xy_ok},
+  math::Vec3,
   nozzle::NozzlesAttached,
 };
 
@@ -152,6 +150,27 @@ pub fn gen_steps(
     pub found_in: CompileCompIn,
     // Yet to place in a step
     pub to_place: Vec<ProgramDefComp>,
+    pub feeder_position: Vec3,
+  }
+
+  impl Ord for StepsJob {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+      // Placing order by contextless priority
+      match (self.def.size_z, other.def.size_z) {
+        (None, None) => std::cmp::Ordering::Equal,
+        (None, Some(_)) => std::cmp::Ordering::Less,
+        (Some(_), None) => std::cmp::Ordering::Greater,
+        (Some(a), Some(b)) if a > b => std::cmp::Ordering::Greater,
+        (Some(a), Some(b)) if a <= b => std::cmp::Ordering::Less,
+        (Some(_), Some(_)) => std::cmp::Ordering::Equal,
+      }
+    }
+  }
+
+  impl PartialOrd for StepsJob {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+      Some(self.cmp(other))
+    }
   }
 
   impl PartialEq for StepsJob {
@@ -159,6 +178,8 @@ pub fn gen_steps(
       self.def.id == other.def.id && self.value == other.value
     }
   }
+
+  impl Eq for StepsJob {}
 
   impl StepsJob {
     pub fn pickup_step(&self, nozzle_id: u8) -> ActiveRunStep {
@@ -171,6 +192,10 @@ pub fn gen_steps(
         feeder_id,
         comp_def_id: self.def.id,
       }
+    }
+
+    pub fn difficult_placement(&self) -> bool {
+      self.def.size_z.is_some_and(|v| v > 6.)
     }
 
     pub fn is_head_xy_ok(
@@ -194,8 +219,8 @@ pub fn gen_steps(
     }
   }
 
-  let mut kdtree: KdTree<Point2D<(Ulid, Option<String>)>> = KdTree::new();
-  let mut steps_queue: BTreeMap<(Ulid, Option<String>), StepsJob> = BTreeMap::new();
+  let mut deferred_steps: BTreeMap<(Ulid, Option<String>), StepsJob> = BTreeMap::new();
+  let mut pending_steps: BTreeMap<(Ulid, Option<String>), StepsJob> = BTreeMap::new();
 
   for component in args.components.iter() {
     // FIXME: if height > 8 or (height > 4 & distance to nearest component < 1mm) defer placement to end of program
@@ -218,19 +243,26 @@ pub fn gen_steps(
       value: component.value.clone(),
       found_in: component.found_in.clone(),
       to_place: Default::default(),
+      feeder_position: position,
     };
 
     let key = (component.comp_def_id, component.value.clone());
-    steps_queue.insert(key.clone(), data);
-
-    let point = Point2D::new(position.x as f64, position.y as f64, Some(key));
-    kdtree.insert(point).unwrap();
+    if data.difficult_placement() {
+      // Too difficult to place in initial batch
+      deferred_steps.insert(key.clone(), data);
+      continue;
+    } else {
+      pending_steps.insert(key.clone(), data);
+    }
   }
 
   for to_place in program.components.iter() {
     let identifier = (to_place.id, to_place.value.clone());
 
-    let Some(point) = steps_queue.get_mut(&identifier) else {
+    let Some(point) = pending_steps
+      .get_mut(&identifier)
+      .or_else(|| deferred_steps.get_mut(&identifier))
+    else {
       // If the point does not exit, it has been ignored
       // See the for loop above
       continue;
@@ -242,236 +274,149 @@ pub fn gen_steps(
   let offsets = OffsetsToHead::load();
   let mut output_steps: Vec<ActiveRunStep> = Vec::new();
 
-  while !steps_queue.is_empty() {
-    log::debug!("Cycle {}", output_steps.len());
+  for mut stage in [pending_steps, deferred_steps] {
+    let mut kdtree: KdTree<Point2D<(Ulid, Option<String>)>> = KdTree::new();
 
-    if output_steps.len() > 1000 {
-      log::warn!(
-        "Exceeded maximum cycles for compilation, most likely an unsatisfiable condition triggered"
+    for (key, comp) in stage.iter() {
+      let point = Point2D::new(
+        comp.feeder_position.x as f64,
+        comp.feeder_position.y as f64,
+        Some(key.clone()),
       );
-      return Err(PnpError::UnexpectedError(
+      kdtree.insert(point).unwrap();
+    }
+
+    while !stage.is_empty() {
+      log::debug!("Cycle {}", output_steps.len());
+
+      if output_steps.len() > 1000 {
+        log::warn!(
+          "Exceeded maximum cycles for compilation, most likely an unsatisfiable condition triggered"
+        );
+        return Err(PnpError::UnexpectedError(
         "Exceeded maximum cycles for compilation, most likely an unsatisfiable condition triggered"
           .to_string(),
       ));
-    }
-
-    // Current (expected) position
-    // At the beginning of each loop, we know we've placed down items.
-    // Therefor, the current position is the PCB (see positions/mod.rs)
-    let mut position = Point2D::new(532.0, 92.0, None);
-
-    // These are the final steps that will be added to the compiled program
-    let mut steps_pickup: Vec<ActiveRunStep> = Vec::with_capacity(NOZZLE_COUNT);
-    let mut steps_placedown: Vec<ActiveRunStep> = Vec::with_capacity(NOZZLE_COUNT);
-    let mut step_scan: BTreeMap<u8, ProgramDefComp> = BTreeMap::new();
-
-    // let nozzle = nozzle_mem.next_dry(feeder_table, allowed, from);
-    for (nozzle_id, nozzle_def) in nozzle_mem.definitions.iter() {
-      let mut xy = position.clone();
-      xy.x -= offsets.nozzles[*nozzle_id as usize - 1].x as f64;
-      xy.y -= offsets.nozzles[*nozzle_id as usize - 1].y as f64;
-
-      let mut knn_nearest = kdtree.knn_search::<EuclideanDistance>(&xy, 10);
-
-      println!("nearest {knn_nearest:?}");
-      while !knn_nearest.is_empty() {
-        let closest = knn_nearest.remove(0);
-        let job_key = closest.data.clone().unwrap();
-
-        let job = steps_queue.get_mut(&job_key).expect("Item doesn't exist");
-        // let Some(job) = steps_queue.get_mut(&job_key) else {
-        //   // Because of a bug in kdtree.delete()
-        //   // The deleted points still match.
-        //   // We can assume that if the job is not found, we can safely ignore it.
-        //   continue;
-        // };
-
-        if let Some(ref allowed) = job.def.allowed_nozzle_ids
-          && !allowed.contains(&nozzle_def.id)
-        {
-          // This nozzle is not allowed to pick up the component
-          // Try the next closest (max of 15)
-          continue;
-        }
-
-        if !job.is_head_xy_ok(*nozzle_id, feeder_table)? {
-          // This nozzle is not able to pick up the component
-          // Try the next closest
-          log::trace!(
-            "Nozzle {} cannot reach candidate feeder for component {}",
-            *nozzle_id,
-            job.def.name
-          );
-          continue;
-        }
-
-        let Some(placedown_at) = job.to_place.pop() else {
-          log::warn!("Removed job {job_key:?} because empty pop");
-          // This job does not have any placement in the queue
-          // Most likely a component feeder registered but not used in this program.
-
-          // TODO: This does not actually work!
-          // See issuee kdtree
-          kdtree.delete(&closest);
-
-          steps_queue.remove(&job_key);
-          continue;
-        };
-
-        // Alright we've determined the closest component
-        // Now lets build the actual steps that will run
-        steps_pickup.push(job.pickup_step(*nozzle_id));
-
-        steps_placedown.push(ActiveRunStep::PlaceDown {
-          nozzle_id: *nozzle_id,
-          pcb_x: placedown_at.x,
-          pcb_y: placedown_at.y,
-          rotation: placedown_at.angle.unwrap_or(0.0),
-          comp_def_id: job.def.id,
-        });
-
-        step_scan.insert(*nozzle_id, placedown_at);
-
-        // Next lets see if the job's queue is empty
-        if job.to_place.is_empty() {
-          log::debug!("Removed job {job_key:?} because empty queue");
-
-          // We remove if from the kdtree lookup so it will never match again
-          // TODO: This does not actually work!
-          // See issuee kdtree
-          kdtree.delete(&closest);
-
-          // And we remove that job from the overall queue
-          // TODO: Technically not needed as it's been removed from the kdtree
-          steps_queue.remove(&job_key);
-        }
-
-        // Finally we should update where our location is
-        position = closest;
-        // We subtract the nozzle offsets so we know where the head is more accurately
-        position.x += offsets.nozzles[*nozzle_id as usize - 1].x as f64;
-        position.y += offsets.nozzles[*nozzle_id as usize - 1].y as f64;
-
-        break;
       }
+
+      // Current (expected) position
+      // At the beginning of each loop, we know we've placed down items.
+      // Therefor, the current position is the PCB (see positions/mod.rs)
+      let mut position = Point2D::new(532.0, 92.0, None);
+
+      // These are the final steps that will be added to the compiled program
+      let mut steps_pickup: Vec<ActiveRunStep> = Vec::with_capacity(NOZZLE_COUNT);
+      let mut steps_placedown: Vec<ActiveRunStep> = Vec::with_capacity(NOZZLE_COUNT);
+      let mut step_scan: BTreeMap<u8, ProgramDefComp> = BTreeMap::new();
+
+      // let nozzle = nozzle_mem.next_dry(feeder_table, allowed, from);
+      for (nozzle_id, nozzle_def) in nozzle_mem.definitions.iter() {
+        let mut xy = position.clone();
+        xy.x -= offsets.nozzles[*nozzle_id as usize - 1].x as f64;
+        xy.y -= offsets.nozzles[*nozzle_id as usize - 1].y as f64;
+
+        let knn_nearest = kdtree.knn_search::<EuclideanDistance>(&xy, 10);
+        let mut knn_nearest = knn_nearest.as_slice();
+
+        if knn_nearest.is_empty() {
+          log::warn!("No feeders found in kdtree, but stage is not empty; assuming completion");
+          break;
+        }
+
+        println!("nearest {knn_nearest:?}");
+        while let [closest, rest @ ..] = knn_nearest {
+          knn_nearest = rest;
+
+          let job_key = closest.data.clone().unwrap();
+
+          let job = stage.get_mut(&job_key).expect("Item doesn't exist");
+
+          if let Some(ref allowed) = job.def.allowed_nozzle_ids
+            && !allowed.contains(&nozzle_def.id)
+          {
+            // This nozzle is not allowed to pick up the component
+            // Try the next closest (max of 15)
+            continue;
+          }
+
+          if !job.is_head_xy_ok(*nozzle_id, feeder_table)? {
+            // This nozzle is not able to pick up the component
+            // Try the next closest
+            log::trace!(
+              "Nozzle {} cannot reach candidate feeder for component {}",
+              *nozzle_id,
+              job.def.name
+            );
+            continue;
+          }
+
+          let Some(placedown_at) = job.to_place.pop() else {
+            log::warn!("Removed job {job_key:?} because empty pop");
+            // This job does not have any placement in the queue
+            // Most likely a component feeder registered but not used in this program.
+
+            kdtree.delete(closest);
+            stage.remove(&job_key);
+            continue;
+          };
+
+          // Alright we've determined the closest component
+          // Now lets build the actual steps that will run
+          steps_pickup.push(job.pickup_step(*nozzle_id));
+
+          steps_placedown.push(ActiveRunStep::PlaceDown {
+            nozzle_id: *nozzle_id,
+            pcb_x: placedown_at.x,
+            pcb_y: placedown_at.y,
+            rotation: placedown_at.angle.unwrap_or(0.0),
+            comp_def_id: job.def.id,
+          });
+
+          step_scan.insert(*nozzle_id, placedown_at);
+
+          // Next lets see if the job's queue is empty
+          if job.to_place.is_empty() {
+            log::debug!("Removed job {job_key:?} because empty queue");
+
+            // We remove if from the kdtree lookup so it will never match again
+            kdtree.delete(closest);
+
+            // And we remove that job from the overall queue
+            // TODO: Technically not needed as it's been removed from the kdtree
+            stage.remove(&job_key);
+          }
+
+          // Finally we should update where our location is
+          position = closest.clone();
+          // We subtract the nozzle offsets so we know where the head is more accurately
+          position.x += offsets.nozzles[*nozzle_id as usize - 1].x as f64;
+          position.y += offsets.nozzles[*nozzle_id as usize - 1].y as f64;
+
+          break;
+        }
+      }
+      // All nozzles have been processed and are hopefully occupied.
+      // Let's add the just created steps!
+
+      output_steps.extend(steps_pickup);
+
+      output_steps.push(ActiveRunStep::ScanNozzles {
+        expected: step_scan,
+        capture_args: crate::camera::CaptureArgs {
+          flash_inner: Some(true),
+          flash_middle: Some(true),
+          flash_outer: Some(true),
+          brightness_prec: Some(0.8),
+          ..Default::default()
+        },
+      });
+
+      output_steps.extend(steps_placedown);
     }
-    // All nozzles have been processed and are hopefully occupied.
-    // Let's add the just created steps!
-
-    output_steps.extend(steps_pickup);
-
-    output_steps.push(ActiveRunStep::ScanNozzles {
-      expected: step_scan,
-      capture_args: crate::camera::CaptureArgs {
-        flash_inner: Some(true),
-        flash_middle: Some(true),
-        flash_outer: Some(true),
-        brightness_prec: Some(0.8),
-        ..Default::default()
-      },
-    });
-
-    output_steps.extend(steps_placedown);
   }
 
   // If steps_queue is empty, it will break this while loop
   Ok(output_steps)
-
-  // // Sorted feeder index
-  // let feeder_index = args
-  //   .components
-  //   .iter()
-  //   .map(|v| ((v.comp_def_id, v.value.clone()), v.found_in.clone()))
-  //   .collect::<BTreeMap<(ulid::Ulid, Option<String>), CompileCompIn>>();
-
-  // // All information needed to generate steps
-  // type PnpCommitment = (CompileCompIn, u8, ProgramDefComp);
-  // let mut commitments = Vec::<PnpCommitment>::new();
-
-  // fn flush_commitments(
-  //   commitments: Vec<(CompileCompIn, u8, ProgramDefComp)>,
-  //   output: &mut Vec<ActiveRunStep>,
-  // ) {
-  //   if commitments.is_empty() {
-  //     return;
-  //   }
-
-  //   // Pickup
-  //   for commit in commitments.iter() {
-  //     output.push(match commit.0 {
-  //       CompileCompIn::Feeder { feeder_id } => ActiveRunStep::PickUpFeeder {
-  //         feeder_id,
-  //         comp_def_id: commit.2.id,
-  //         nozzle_id: commit.1,
-  //       },
-
-  //       CompileCompIn::Ignore => unreachable!("Ignore component should not be used for pickup"),
-  //     });
-  //   }
-
-  //   // Scan
-  //   output.push(ActiveRunStep::ScanNozzles {
-  //     expected: commitments
-  //       .iter()
-  //       .map(|(_, nozzle, prog)| (*nozzle, prog.clone()))
-  //       .collect(),
-  //     capture_args: crate::camera::CaptureArgs {
-  //       flash_inner: Some(true),
-  //       flash_middle: Some(true),
-  //       flash_outer: Some(true),
-  //       brightness_prec: Some(0.8),
-  //       ..Default::default()
-  //     },
-  //   });
-
-  //   // Placedown
-  //   for (_feeder, nozzle_id, program_def_comp) in commitments.iter() {
-  //     output.push(ActiveRunStep::PlaceDown {
-  //       nozzle_id: *nozzle_id,
-  //       pcb_x: program_def_comp.x,
-  //       pcb_y: program_def_comp.y,
-  //       rotation: program_def_comp.angle.unwrap_or(0.),
-  //       comp_def_id: program_def_comp.id,
-  //     });
-  //   }
-  // }
-
-  // for (comp_id, feeder) in feeder_index.iter() {
-  //   if matches!(feeder, CompileCompIn::Ignore) {
-  //     continue; // Skip components that are marked as Ignore
-  //   }
-
-  //   let footprint = comp_def_table.get_one(comp_id.0)?;
-  //   let footprint = footprint.unarchived()?;
-
-  //   for (_, placement) in prog_index.range((
-  //     std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MIN)),
-  //     std::ops::Bound::Included(&(comp_id.0, comp_id.1.clone(), usize::MAX)),
-  //   )) {
-  //     let nozzles_allowed = footprint
-  //       .allowed_nozzle_ids
-  //       .as_ref()
-  //       .map(|ids| ids.to_vec());
-  //     let nozzles_allowed = nozzles_allowed.as_ref().map(|v| v.as_ref());
-
-  //     // No space for this component on nozzles, flush steps to program
-  //     if nozzle_mem
-  //       .next_dry(feeder_table, nozzles_allowed, feeder)
-  //       .is_none()
-  //     {
-  //       flush_commitments(std::mem::take(&mut commitments), &mut steps);
-  //       nozzle_mem.clear();
-  //     }
-
-  //     let nozzle_id =
-  //       nozzle_mem.next(feeder_table, nozzles_allowed, feeder, (*placement).clone())?;
-  //     commitments.push((feeder.clone(), nozzle_id, (*placement).clone()));
-  //   }
-  // }
-
-  // flush_commitments(std::mem::take(&mut commitments), &mut steps);
-
-  // Ok(steps)
 }
 
 pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<ActiveRun> {
