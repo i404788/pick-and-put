@@ -46,7 +46,6 @@ pub async fn offsets_scan_nozzles() -> crate::Result<()> {
     let offset_x = expected_offset_x - center_point.x;
     let offset_y = expected_offset_y + center_point.y;
 
-    move_nozzle(nozzle_id as u8, 8.0, None, None).await?;
     move_head(HeadMoveTo::new(
       cam_x + offset_x,
       cam_y + offset_y,
@@ -54,6 +53,7 @@ pub async fn offsets_scan_nozzles() -> crate::Result<()> {
     ))
     .await?;
 
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     move_nozzle(nozzle_id as u8, 8.0, None, None).await?;
     let image = capture(CameraSide::Front, &cargs).await?;
     move_nozzle(nozzle_id as u8, 20.0, None, None).await?;
