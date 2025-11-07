@@ -18,6 +18,9 @@ pub enum Position {
   Pcb,
 }
 
+pub const CAM_FRONT: (f32, f32) = (319.0, 7.3);
+pub const CAM_BACK: (f32, f32) = (320.465, 514.822);
+
 impl Position {
   // const FEEDER_1_17: (f32, f32) = (-66.52499, 6.5730003);
   // const FEEDER_18_33: (f32, f32) = (374.119, 6.5730003);
@@ -26,9 +29,6 @@ impl Position {
   // const FEEDER_51_66: (f32, f32) = (369.535, 515.537);
 
   // const FEEDER_OFFSET: f32 = 21.0;
-
-  pub const CAM_FRONT: (f32, f32) = (319.0, 7.3);
-  pub const CAM_BACK: (f32, f32) = (320.45, 514.8);
 
   pub const WASTE: (f32, f32) = (350.0, 400.0);
 
@@ -85,8 +85,8 @@ impl Position {
         )
       }
 
-      Position::CameraBack => Position::CAM_BACK,
-      Position::CameraFront => Position::CAM_FRONT,
+      Position::CameraBack => CAM_BACK,
+      Position::CameraFront => CAM_FRONT,
       Position::Wastebasket => Position::WASTE,
       Position::Pcb => todo!(),
     };
