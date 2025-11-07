@@ -250,7 +250,6 @@ pub fn gen_steps(
     if data.difficult_placement() {
       // Too difficult to place in initial batch
       deferred_steps.insert(key.clone(), data);
-      continue;
     } else {
       pending_steps.insert(key.clone(), data);
     }

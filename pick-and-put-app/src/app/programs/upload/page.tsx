@@ -33,6 +33,7 @@ export default function ProgramsPage() {
   const api = useContext(ApiContext);
   const [$msg, Context] = useMessage();
 
+  const [svg, $svg] = useState<string>("");
   const [file, $file] = useState<RcFile>();
   const [program, $program] = useState<ProgramDef>();
 
@@ -90,6 +91,9 @@ export default function ProgramsPage() {
 
         const fileId = ulid();
         $file(file);
+
+        const svg_url = URL.createObjectURL(new Blob([kicad.getSvg("F.Cu")], {type: 'image/svg+xml'}))
+        $svg(svg_url)
 
         const kicadAllComps = kicad.getComponents();
         const kicadComps = kicadAllComps.filter((c) => !c.fiducial && !c.ignore);
@@ -233,6 +237,8 @@ export default function ProgramsPage() {
             },
           ]}
         />
+
+        <img src={svg}></img>
 
         <div className="flex justify-end mt-4">
           <Button type="primary" loading={submitting} onClick={submit}>
