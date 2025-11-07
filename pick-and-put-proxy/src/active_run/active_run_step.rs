@@ -261,10 +261,18 @@ impl ActiveRunStep {
 
         while let Some(result) = scan_process.join_next().await {
           let (nozzle_id, result) = result.expect("Analyze task failed to run");
+
           if let Some(scan) = result? {
             active.matrix_nozzles.insert(scan.nozzle_id, scan);
           } else {
             log::warn!("No component found for nozzle {nozzle_id} on side {side:?}");
+            placedown(&pickplace::PlaceDown {
+              nozzle_id,
+              to: pickplace::PlacedownTo::Waste,
+              speed_prec: Some(active.speed_prec),
+            })
+            .await?;
+
             let retry_step_id = find_pickup_step(active, current_index, nozzle_id).await?;
             retry_steps.push(retry_step_id);
           }
