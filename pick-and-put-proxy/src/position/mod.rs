@@ -19,7 +19,7 @@ pub enum Position {
 }
 
 pub const CAM_FRONT: (f32, f32) = (319.0, 7.3);
-pub const CAM_BACK: (f32, f32) = (320.465, 514.822);
+pub const CAM_BACK: (f32, f32) = (320.4, 514.822);
 
 impl Position {
   // const FEEDER_1_17: (f32, f32) = (-66.52499, 6.5730003);
