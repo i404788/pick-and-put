@@ -146,7 +146,8 @@ pub async fn pickup(
   let max_tape_forward = component_size.x.max(component_size.y);
 
   // Avoid quick close-open action not feeding
-  let close_time = Duration::from_millis((max_tape_forward * 4.).ceil() as u64);
+  let close_time =
+    Duration::from_millis((max_tape_forward * component_size.z.sqrt() * 4.).ceil() as u64);
   if let Some(closetime) = last_closetime {
     let rest_until = closetime + tokio::time::Duration::from_millis(50) + close_time;
     sleep_until(rest_until).await;
