@@ -32,7 +32,7 @@ impl Position {
 
   pub const WASTE: (f32, f32) = (350.0, 400.0);
 
-  const BOARD_BOTTOM_RIGHT: (f32, f32) = (532.6, 92.0);
+  const BOARD_BOTTOM_RIGHT: (f32, f32) = (532.1, 91.5);
 
   // FIXME: allow for table-cache
   pub fn get_xy(&self) -> crate::Result<(f32, f32)> {
