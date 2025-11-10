@@ -25,6 +25,7 @@ pub struct ActiveRunCompileArgs {
   pub components: Vec<CompileComp>,
   pub request_amount: usize,
   pub rotate_90: bool,
+  pub outer_flash: bool,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -421,7 +422,7 @@ pub fn gen_steps(
 pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<ActiveRun> {
   let table = Table::<ProgramDef>::new();
   let program = table.get_one(args.program_id)?;
-  let program = program.unarchived()?;
+  let mut program = program.unarchived()?;
 
   let table = Table::<Feeder>::new();
   let steps = gen_steps(&table, &args, &program)?;
@@ -434,6 +435,12 @@ pub fn compile_program_steps(args: ActiveRunCompileArgs) -> crate::Result<Active
       feeder.attached = Some((comp.comp_def_id, comp.value.clone().unwrap_or_default()));
 
       table.set_one(feeder_id, &feeder)?;
+    }
+  }
+
+  if args.outer_flash {
+    for fiducial in &mut program.fiducials {
+      fiducial.outer_flash = args.outer_flash;
     }
   }
 
