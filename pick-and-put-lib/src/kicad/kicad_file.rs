@@ -95,7 +95,7 @@ impl KicadPcbFile {
   }
 
   #[wasm_bindgen(js_name = "findBestFiducials")]
-  pub fn find_best_fiducials(&self) -> Result<Vec<FiducialPoint>, String> {
+  pub fn find_best_fiducials(&self, invert_primary: bool) -> Result<Vec<FiducialPoint>, String> {
     let mut all = self
       .get_components()?
       .iter()
@@ -104,7 +104,7 @@ impl KicadPcbFile {
         name: Some(c.name.clone()),
         x: c.x.unwrap(),
         y: c.y.unwrap(),
-        inverted: false,
+        inverted: invert_primary,
       })
       .collect::<Vec<_>>();
 

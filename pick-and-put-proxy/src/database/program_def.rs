@@ -32,6 +32,8 @@ pub struct ProgramDefFiducial {
   pub x: f32,
   pub y: f32,
   pub inverted: Option<bool>,
+  #[serde(default)]
+  pub outer_flash: bool,
 }
 
 /// Placement Item from input file

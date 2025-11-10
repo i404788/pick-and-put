@@ -92,6 +92,15 @@ export default function Page() {
             <Checkbox />
           </Form.Item>
 
+          <Form.Item<ActiveRunCompileArgs>
+            label="Outer Fiducial flash"
+            name="outerFlash"
+            valuePropName="checked"
+          >
+            <Checkbox />
+          </Form.Item>
+        
+
           <div className="flex justify-end">
             <Button disabled={disabled} type="primary" onClick={() => submit(value)}>
               Compile

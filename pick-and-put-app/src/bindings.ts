@@ -13,20 +13,56 @@
 
 */
 import type { Query, Mutation, Subscription } from "@qubit-rs/client";
-export type Behaviour = { "kind": "Tray", tray_id: string, 
-/**
- * Which slot index are filled and can be picked
- * This should be populated by `scanFeederTray`
- */
-filled_slots: Array<number>, } | { "kind": "FeederMan", 
-/**
- * Id set in Feeder Manager
- */
-id: number, } | { "kind": "NoAction" };
-export type TransformXYZC = { position: Vec3, c: number, };
-export type ConveyorMoveArgs = { mm: number, speed?: number, torque?: number, acceleration?: number, };
+export type HeadPosition = { raw_x: number, current_x: number, raw_y: number, current_y: number, };
+export type NozzleDef = { id: string, name: string, image: string, };
+export type Position = { "Feeder": string } | { "OnPcb": { x: number, y: number, pcb_width: number, pcb_height: number, } } | "CameraBack" | "CameraFront" | "Wastebasket" | "Pcb";
+export type ActiveRunCompileArgs = { programId: string, components: Array<CompileComp>, requestAmount: number, rotate90: boolean, };
+export type PnpError = { "kind": "Send", "message": string } | { "kind": "Recv", "message": string } | { "kind": "Tungstenite", "message": string } | { "kind": "Deserialize", "message": string } | { "kind": "Serialize", "message": string } | { "kind": "MachineError", "message": string } | { "kind": "UnexpectedError", "message": string } | { "kind": "ImageConversion", "message": string } | { "kind": "ImageOpen", "message": { path: string, message: string, } } | { "kind": "ImageRefMissingUsed" } | { "kind": "Database", "message": string } | { "kind": "KeyNotFound", "message": { key: string, partition: string, } } | { "kind": "Timeout", "message": string } | { "kind": "MissingComponent", "message": { component_id: string, program_id: string, } } | { "kind": "MissingNozzle", "message": { allowed: Array<string> | null, value: string | null, } } | { "kind": "FailedFiducialDetection", "message": { x: number, y: number, } } | { "kind": "NoAllowedNozzlesForComponent", "message": { component_id: string, program_id: string, } } | { "kind": "OffsetScanFailedSecondScan", "message": { scan: string, x: number, y: number, } } | { "kind": "NoActiveRun" } | { "kind": "TrayEmpty", "message": { tray_id: string, } } | { "kind": "BadRequest", "message": string } | { "kind": "Unreachable" } | { "kind": "ActiveRunNotSet" } | { "kind": "FeoxDb", "message": string } | { "kind": "UlidError", "message": string };
+export type ActiveRunContinues = "completeAll" | "completeOne" | { "step": number } | { "errored": string } | "none";
+export type Align = "Center" | "CamLeft" | "CamRight" | { "Nozzle": number };
 export type RunLog = { id: string, image: string | null, step: ActiveRunNext | null, message: string, };
-export type PlacedownTo = { "to": "Place", x: number, y: number, z: number | null, rotation: number | null, } | { "to": "Waste" };
+export type ImageEntry = { id: string, temp: boolean, width: number, height: number, };
+export type HeadMoveTo = { x: number, y: number, align: Align, speed?: number, acceleration?: number, };
+export type CompileComp = { compDefId: string, value: string | null, } & ({ "in": "Feeder", feeder_id: string, } | { "in": "Ignore" });
+export type Feeder = { id: string, name: string, namespace: string, origin: TransformXYZC, behaviour: Behaviour, 
+/**
+ * FootprintId/Value
+ */
+attached?: [string, string], };
+export type CompDef = { id: string, name: string, description?: string, trayParams?: PickupParams, feederParams?: PickupParams, kicadFootprint?: string, 
+/**
+ * Tested nozzle types for this component.
+ * If none are specified, the component is compatible with all nozzle types.
+ */
+allowedNozzleIds?: Array<string>, sizeX?: number, sizeY?: number, sizeZ?: number, image?: string, 
+/**
+ * The different types of this component.
+ * A component can have different values but the same footprint.
+ *
+ * For example, a resister with `10nF`, `100nF`, and `1uF` values.
+ * But exact same build.
+ */
+values: Array<string>, 
+/**
+ * Overrides for nozzle capture
+ */
+captureArgs?: CaptureArgs, 
+/**
+ * How many steps are needed to advance to the next component
+ * in the feeder.
+ * 0 is no steps (shake feeder)
+ * 1 is default
+ * > 1 will step before picking up
+ */
+feederSteps?: number, };
+export type NozzleMoveTo = { id: number, position: number, speed?: number, accel?: number, };
+export type FeederAction = "Open" | "Close";
+export type PickupParams = { offset?: TransformXYZC, 
+/**
+ * Wether the component placement have been confirmed in a program.
+ * If this is false we will ask the first time we place this component.
+ */
+confirmed?: boolean, };
 export type ActiveRun = { 
 /**
  * The program that is currently running.
@@ -62,15 +98,55 @@ rotate90: boolean,
  * 100% (1) is normal speed
  */
 speedPrec: number, };
-export type ConveyorAction = "Raise" | "Lower" | "Block" | "Unblock" | "TrackZero";
-export type Feeder = { id: string, name: string, namespace: string, origin: TransformXYZC, behaviour: Behaviour, 
+export type ActiveRunNext = { "type": "Initialize" } | { "type": "ConveyerMove" } | { "type": "RealignCurrent" } | { "type": "DetectMatrix" } | { "type": "Step", step: number, ttl: number | null, } | { "type": "ConfirmPlacedComponent", 
 /**
- * FootprintId/Value
+ * The component definition ID that was placed.
  */
-attached?: [string, string], };
-export type ActiveRunCompileArgs = { programId: string, components: Array<CompileComp>, requestAmount: number, rotate90: boolean, };
-export type HeadMoveTo = { x: number, y: number, align: Align, speed?: number, acceleration?: number, };
-export type NozzleDef = { id: string, name: string, image: string, };
+comp_def_id: string, 
+/**
+ * Which step it was that placed the component.
+ */
+placedown_step: number, 
+/**
+ * Wether this step was interrupting a continuous run.
+ */
+run_continues: ActiveRunContinues, } | { "type": "RetrySteps", steps: Array<number>, return_to: number, ttl: number, };
+export type PickUpFrom = { "from": "Feeder", feeder_id: string, 
+/**
+ * The `FeederParams` to use when picking up
+ */
+params: PickupParams, } | { "from": "Place", x: number, y: number, z: number | null, rotation: number | null, };
+export type ProgramDefComp = { 
+/**
+ * The id of the component definition
+ */
+id: string, 
+/**
+ * The specific value
+ */
+value?: string, angle?: number, x: number, y: number, };
+export type ConveyorAction = "Raise" | "Lower" | "Block" | "Unblock" | "TrackZero";
+export type NozzleRotate = { id: number, degrees: number, speed?: number, acceleration?: number, };
+export type CaptureArgs = { brightness_prec?: number, flash_inner?: boolean, flash_middle?: boolean, flash_outer?: boolean, z_offset?: number, force_size?: number, };
+export type ProgramDefFiducial = { name?: string, x: number, y: number, inverted?: boolean, outerFlash: boolean, };
+export type NozzleAction = "SuckStart" | "SuckStop" | "Blow";
+export type ConveyorMoveArgs = { mm: number, speed?: number, torque?: number, acceleration?: number, };
+export type TransformXYZC = { position: Vec3, c: number, };
+export type CameraSide = "Right" | "Left" | "Front" | "Back";
+export type ProgramDef = { id: string, name: string, description?: string, kicadFilePath: string, components: Array<ProgramDefComp>, fiducials: Array<ProgramDefFiducial>, boardSize: [number, number], createdAt: string, lastUsed?: string, };
+export type Vec3 = { x: number, y: number, z: number, };
+export type PlacedownTo = { "to": "Place", x: number, y: number, z: number | null, rotation: number | null, } | { "to": "Waste" };
+export type Behaviour = { "kind": "Tray", tray_id: string, 
+/**
+ * Which slot index are filled and can be picked
+ * This should be populated by `scanFeederTray`
+ */
+filled_slots: Array<number>, } | { "kind": "FeederMan", 
+/**
+ * Id set in Feeder Manager
+ */
+id: number, } | { "kind": "NoAction" };
+export type ActiveRunStep = { "type": "PickUpFeeder", nozzle_id: number, feeder_id: string, comp_def_id: string, } | { "type": "PlaceDown", nozzle_id: number, pcb_x: number, pcb_y: number, rotation: number, comp_def_id: string, } | { "type": "ScanNozzles", expected: { [key in number]?: ProgramDefComp }, capture_args: CaptureArgs, };
 export type ConveyorStatus = { track1Active: boolean, track2Active: boolean, track3Active: boolean, widthInitialized: boolean, widthActive: boolean, 
 /**
  * Wether the track has zeroed.
@@ -92,78 +168,10 @@ scannerBlocker: boolean,
  * The scanner just before the exit.
  */
 scannerExit: boolean, };
-export type ProgramDefFiducial = { name?: string, x: number, y: number, inverted?: boolean, };
-export type Position = { "Feeder": string } | { "OnPcb": { x: number, y: number, pcb_width: number, pcb_height: number, } } | "CameraBack" | "CameraFront" | "Wastebasket" | "Pcb";
-export type ImageEntry = { id: string, temp: boolean, width: number, height: number, };
-export type FeederAction = "Open" | "Close";
-export type NozzleMoveTo = { id: number, position: number, speed?: number, accel?: number, };
-export type Vec3 = { x: number, y: number, z: number, };
-export type PnpError = { "kind": "Send", "message": string } | { "kind": "Recv", "message": string } | { "kind": "Tungstenite", "message": string } | { "kind": "Deserialize", "message": string } | { "kind": "Serialize", "message": string } | { "kind": "MachineError", "message": string } | { "kind": "UnexpectedError", "message": string } | { "kind": "ImageConversion", "message": string } | { "kind": "ImageOpen", "message": { path: string, message: string, } } | { "kind": "ImageRefMissingUsed" } | { "kind": "Database", "message": string } | { "kind": "KeyNotFound", "message": { key: string, partition: string, } } | { "kind": "Timeout", "message": string } | { "kind": "MissingComponent", "message": { component_id: string, program_id: string, } } | { "kind": "MissingNozzle", "message": { allowed: Array<string> | null, value: string | null, } } | { "kind": "FailedFiducialDetection", "message": { x: number, y: number, } } | { "kind": "NoAllowedNozzlesForComponent", "message": { component_id: string, program_id: string, } } | { "kind": "OffsetScanFailedSecondScan", "message": { scan: string, x: number, y: number, } } | { "kind": "NoActiveRun" } | { "kind": "TrayEmpty", "message": { tray_id: string, } } | { "kind": "BadRequest", "message": string } | { "kind": "Unreachable" } | { "kind": "ActiveRunNotSet" } | { "kind": "FeoxDb", "message": string } | { "kind": "UlidError", "message": string };
-export type NozzleAction = "SuckStart" | "SuckStop" | "Blow";
-export type CaptureArgs = { brightness_prec?: number, flash_inner?: boolean, flash_middle?: boolean, flash_outer?: boolean, z_offset?: number, force_size?: number, };
 export type Tray = { id: string, name: string, 
 /**
  * Delta between slots in the tray.
  * From a certain slot start position
  */
 slotDeltaX: number, slotDeltaY: number, slotCountX: number, slotCountY: number, slotEmptyImage?: string, slotFilledImage?: string, offsetZ?: number, };
-export type ActiveRunNext = { "type": "Initialize" } | { "type": "ConveyerMove" } | { "type": "RealignCurrent" } | { "type": "DetectMatrix" } | { "type": "Step", step: number, ttl: number | null, } | { "type": "ConfirmPlacedComponent", 
-/**
- * The component definition ID that was placed.
- */
-comp_def_id: string, 
-/**
- * Which step it was that placed the component.
- */
-placedown_step: number, 
-/**
- * Wether this step was interrupting a continuous run.
- */
-run_continues: ActiveRunContinues, } | { "type": "RetrySteps", steps: Array<number>, return_to: number, ttl: number, };
-export type HeadPosition = { raw_x: number, current_x: number, raw_y: number, current_y: number, };
-export type CameraSide = "Right" | "Left" | "Front" | "Back";
-export type ProgramDefComp = { id: string, value?: string, angle?: number, x: number, y: number, };
-export type ProgramDef = { id: string, name: string, description?: string, kicadFilePath: string, components: Array<ProgramDefComp>, fiducials: Array<ProgramDefFiducial>, boardSize: [number, number], createdAt: string, lastUsed?: string, };
-export type ActiveRunContinues = "completeAll" | "completeOne" | { "step": number } | { "errored": string } | "none";
-export type CompDef = { id: string, name: string, description?: string, trayParams?: PickupParams, feederParams?: PickupParams, 
-/**
- * How many steps are needed to advance to the next component
- * in the feeder.
- * 0 is no steps (shake feeder)
- * 1 is default
- * > 1 will step before picking up
- */
-feederSteps?: number, kicadFootprint?: string, 
-/**
- * Tested nozzle types for this component.
- * If none are specified, the component is compatible with all nozzle types.
- */
-allowedNozzleIds?: Array<string>, sizeX?: number, sizeY?: number, sizeZ?: number, image?: string, 
-/**
- * The different types of this component.
- * A component can have different values but the same footprint.
- *
- * For example, a resister with `10nF`, `100nF`, and `1uF` values.
- * But exact same build.
- */
-values: Array<string>, 
-/**
- * Overrides for nozzle capture
- */
-captureArgs?: CaptureArgs, };
-export type ActiveRunStep = { "type": "PickUpFeeder", nozzle_id: number, feeder_id: string, comp_def_id: string, } | { "type": "PlaceDown", nozzle_id: number, pcb_x: number, pcb_y: number, rotation: number, comp_def_id: string, } | { "type": "ScanNozzles", expected: { [key in number]?: ProgramDefComp }, capture_args: CaptureArgs, };
-export type PickUpFrom = { "from": "Feeder", feeder_id: string, 
-/**
- * The `FeederParams` to use when picking up
- */
-params: PickupParams, } | { "from": "Place", x: number, y: number, z: number | null, rotation: number | null, };
-export type PickupParams = { offset?: TransformXYZC, 
-/**
- * Wether the component placement have been confirmed in a program.
- * If this is false we will ask the first time we place this component.
- */
-confirmed?: boolean, };
-export type Align = "Center" | "CamLeft" | "CamRight" | { "Nozzle": number };
-export type NozzleRotate = { id: number, degrees: number, speed?: number, acceleration?: number, };
-export type CompileComp = { compDefId: string, value: string | null, } & ({ "in": "Feeder", feeder_id: string, } | { "in": "Ignore" });
 export type QubitServer = { pickup: Mutation<[nozzle_id: number, from: PickUpFrom], { Ok : null } | { Err : PnpError }>, placedown: Mutation<[nozzle_id: number, to: PlacedownTo], { Ok : null } | { Err : PnpError }>, positionOf: Query<[pos: Position], { Ok : [number, number] } | { Err : PnpError }>, pxToMm: Query<[px: number, side: CameraSide], number>, activeRun: { compile: Mutation<[args: ActiveRunCompileArgs], { Ok : ActiveRun } | { Err : PnpError }>, get: Query<[], { Ok : ActiveRun | null } | { Err : PnpError }>, getMatrix: Query<[nozzle_id: number | null], { Ok : string } | { Err : PnpError }>, pcbXYCapture: Mutation<[x: number, y: number, nozzle_id: number | null], { Ok : ImageEntry } | { Err : PnpError }>, pcbXYPoint: Mutation<[x: number, y: number, nozzle_id: number], { Ok : null } | { Err : PnpError }>, realignCurrent: Mutation<[], { Ok : null } | { Err : PnpError }>, remove: Mutation<[], { Ok : null } | { Err : PnpError }>, runContinuesGet: Query<[], { Ok : ActiveRunContinues } | { Err : PnpError }>, runContinuesSet: Mutation<[to: ActiveRunContinues], { Ok : null } | { Err : PnpError }>, runContinuesSub: Subscription<[], ActiveRunContinues>, setSpeed: Mutation<[speed: number], { Ok : null } | { Err : PnpError }>, stepOnce: Mutation<[], { Ok : null } | { Err : PnpError }>, stepTo: Mutation<[next: ActiveRunNext], { Ok : null } | { Err : PnpError }>, sub: Subscription<[], ActiveRun | null>, subLogs: Subscription<[], Array<RunLog>>, }, camera: { capture: Query<[side: CameraSide, args: CaptureArgs], { Ok : ImageEntry } | { Err : PnpError }>, captureAllNozzles: Query<[side: CameraSide, args: CaptureArgs], { Ok : { [key in number]?: ImageEntry } } | { Err : PnpError }>, captureBig: Query<[x: number, y: number, width: number, height: number, args: CaptureArgs], { Ok : ImageEntry } | { Err : PnpError }>, captureNozzle: Query<[nozzle_id: number, side: CameraSide, args: CaptureArgs], { Ok : ImageEntry } | { Err : PnpError }>, captureXY: Query<[position: HeadMoveTo, args: CaptureArgs], { Ok : ImageEntry } | { Err : PnpError }>, }, conveyor: { action: Mutation<[args: ConveyorAction], { Ok : null } | { Err : PnpError }>, moveTo: Mutation<[tracks: Array<number>, args: ConveyorMoveArgs], { Ok : null } | { Err : PnpError }>, setTrackSize: Mutation<[track_size: number], { Ok : null } | { Err : PnpError }>, status: Query<[], { Ok : ConveyorStatus } | { Err : PnpError }>, }, db: { compDefs: { findByFootprintIds: Query<[footprint_ids: Array<string>], { Ok : { [key in string]?: CompDef } } | { Err : PnpError }>, findReferencedPrograms: Query<[id: string], { Ok : Array<string>>, get: Query<[uuid: string], { Ok : CompDef } | { Err : PnpError }>, getAll: Query<[], { Ok : Array<CompDef>>, getMany: Query<[component_ids: Array<string>], { Ok : { [key in string]?: CompDef } } | { Err : PnpError }>, ids: Query<[], { Ok : Array<string>>, insert_ulid: Mutation<[value: CompDef], { Ok : string } | { Err : PnpError }>, remove: Mutation<[uuid: string], { Ok : null } | { Err : PnpError }>, set: Mutation<[uuid: string, value: CompDef], { Ok : null } | { Err : PnpError }>, }, feeders: { actuate: Mutation<[feeder_id: string, action: FeederAction], { Ok : null } | { Err : PnpError }>, attachComponent: Mutation<[feeder_id: string, fp_id: string, value: string | null], { Ok : null } | { Err : PnpError }>, detachComponent: Mutation<[feeder_id: string], { Ok : null } | { Err : PnpError }>, get: Query<[uuid: string], { Ok : Feeder } | { Err : PnpError }>, getAll: Query<[], { Ok : Array<Feeder>>, getFeeders: Query<[], { Ok : { [key in string]?: { [key in string]?: string } } } | { Err : PnpError }>, ids: Query<[], { Ok : Array<string>>, insert_ulid: Mutation<[value: Feeder], { Ok : string } | { Err : PnpError }>, remove: Mutation<[uuid: string], { Ok : null } | { Err : PnpError }>, scanFeederTray: Mutation<[id: string], { Ok : Feeder } | { Err : PnpError }>, set: Mutation<[uuid: string, value: Feeder], { Ok : null } | { Err : PnpError }>, }, images: { get: Query<[uuid: string], { Ok : ImageEntry } | { Err : PnpError }>, getUrl: Query<[uuid: string], { Ok : string } | { Err : PnpError }>, getWebP: Query<[uuid: string], { Ok : Array<number>>, ids: Query<[], { Ok : Array<string>>, remove: Mutation<[uuid: string], { Ok : null } | { Err : PnpError }>, }, nozzleDefs: { get: Query<[uuid: string], { Ok : NozzleDef } | { Err : PnpError }>, getAll: Query<[], { Ok : Array<NozzleDef>>, ids: Query<[], { Ok : Array<string>>, insert_ulid: Mutation<[value: NozzleDef], { Ok : string } | { Err : PnpError }>, remove: Mutation<[uuid: string], { Ok : null } | { Err : PnpError }>, set: Mutation<[uuid: string, value: NozzleDef], { Ok : null } | { Err : PnpError }>, }, programDefs: { get: Query<[uuid: string], { Ok : ProgramDef } | { Err : PnpError }>, getAll: Query<[], { Ok : Array<ProgramDef>>, ids: Query<[], { Ok : Array<string>>, insert_ulid: Mutation<[value: ProgramDef], { Ok : string } | { Err : PnpError }>, remove: Mutation<[uuid: string], { Ok : null } | { Err : PnpError }>, set: Mutation<[uuid: string, value: ProgramDef], { Ok : null } | { Err : PnpError }>, }, trays: { get: Query<[uuid: string], { Ok : Tray } | { Err : PnpError }>, getAll: Query<[], { Ok : Array<Tray>>, ids: Query<[], { Ok : Array<string>>, insert_ulid: Mutation<[value: Tray], { Ok : string } | { Err : PnpError }>, remove: Mutation<[uuid: string], { Ok : null } | { Err : PnpError }>, set: Mutation<[uuid: string, value: Tray], { Ok : null } | { Err : PnpError }>, }, }, head: { getPos: Query<[], { Ok : HeadPosition } | { Err : PnpError }>, initialize: Mutation<[], { Ok : null } | { Err : PnpError }>, moveToWait: Mutation<[args: HeadMoveTo], { Ok : null } | { Err : PnpError }>, scanOffsetCameras: Mutation<[], { Ok : null } | { Err : PnpError }>, scanOffsetNozzles: Mutation<[], { Ok : null } | { Err : PnpError }>, subscribePos: Subscription<[], HeadPosition>, }, nozzle: { action: Mutation<[nozzle_id: number, do_action: NozzleAction], { Ok : null } | { Err : PnpError }>, clearAttached: Mutation<[id: number], { Ok : null } | { Err : PnpError }>, getAttached: Query<[], { Ok : { [key in number]?: NozzleDef } } | { Err : PnpError }>, moveTo: Mutation<[args: NozzleMoveTo], { Ok : null } | { Err : PnpError }>, reset: Mutation<[], { Ok : null } | { Err : PnpError }>, rotate: Query<[args: NozzleRotate], { Ok : null } | { Err : PnpError }>, setAttached: Mutation<[id: number, nozzle_def_id: string], { Ok : null } | { Err : PnpError }>, }, };

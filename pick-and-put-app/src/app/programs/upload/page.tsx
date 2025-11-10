@@ -4,6 +4,7 @@ import { UploadOutlined } from "@ant-design/icons";
 import {
   Button,
   Card,
+  Checkbox,
   Descriptions,
   Input,
   Table,
@@ -33,6 +34,7 @@ export default function ProgramsPage() {
   const api = useContext(ApiContext);
   const [$msg, Context] = useMessage();
 
+  const [invertPrimary, $invertPrimary] = useState<boolean>(false);
   const [svg, $svg] = useState<string>("");
   const [file, $file] = useState<RcFile>();
   const [program, $program] = useState<ProgramDef>();
@@ -164,7 +166,7 @@ export default function ProgramsPage() {
           description: "",
 
           boardSize: [width, height],
-          fiducials: kicad.findBestFiducials(),
+          fiducials: kicad.findBestFiducials(invertPrimary),
           components: comps,
 
           createdAt: new Date().toISOString(),
@@ -182,8 +184,9 @@ export default function ProgramsPage() {
     return (
       <div className="flex justify-center">
         {Context}
-        <Card className="max-w-6xl flex-1" title="Create Components">
+        <Card className="max-w-6xl flex-1" title="Upload PCB file">
           <div className="max-w-xl mx-auto aspect-video">
+            <Checkbox value={invertPrimary} onChange={(e) => $invertPrimary(e.target.checked)}> Invert primary fiducials </Checkbox>
             <Dragger {...props}>
               <p className="ant-upload-drag-icon">
                 <UploadOutlined />

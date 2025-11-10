@@ -29,7 +29,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
   };
 
   let mut capture_args = crate::camera::CaptureArgs {
-    brightness_prec: Some(0.12),
+    brightness_prec: Some(0.15),
     flash_inner: Some(false),
     flash_middle: Some(true),
     flash_outer: Some(false),
@@ -71,6 +71,14 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
       capture_args.brightness_prec = Some(0.4)
     } else {
       capture_args.brightness_prec = Some(0.15)
+    }
+
+    if fiducial.outer_flash {
+      capture_args.flash_outer = Some(true);
+      capture_args.flash_middle = Some(false);
+    } else {
+      capture_args.flash_outer = Some(false);
+      capture_args.flash_middle = Some(true);
     }
 
     let mut image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
@@ -156,6 +164,14 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
       capture_args.brightness_prec = Some(0.4)
     } else {
       capture_args.brightness_prec = Some(0.15)
+    }
+
+    if fiducial_info.outer_flash {
+      capture_args.flash_outer = Some(true);
+      capture_args.flash_middle = Some(false);
+    } else {
+      capture_args.flash_outer = Some(false);
+      capture_args.flash_middle = Some(true);
     }
 
     let mut image = crate::camera::capture(crate::CameraSide::Right, &capture_args).await?;
