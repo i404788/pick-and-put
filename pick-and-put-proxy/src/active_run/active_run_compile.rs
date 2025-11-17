@@ -343,9 +343,10 @@ pub fn gen_steps(
             // This nozzle is not able to pick up the component
             // Try the next closest
             log::warn!(
-              "Nozzle {} cannot reach candidate feeder for component {}",
+              "Nozzle {} cannot reach candidate feeder for component {}/{:?}",
               *nozzle_id,
-              job.def.name
+              job.def.name,
+              job.value
             );
             continue;
           }
