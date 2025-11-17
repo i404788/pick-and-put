@@ -189,6 +189,10 @@ impl CameraMan {
         }
     }
 
+    pub fn max_size(&self) -> usize {
+        self.camera.max_size()
+    }
+
     pub async fn status(&self) -> Result<CameraResp, PnpCommunicationError> {
         Ok(self
             .socket

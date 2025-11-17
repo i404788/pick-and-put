@@ -61,6 +61,13 @@ async fn main() {
                 ),
         )
         .subcommand(
+            Command::new("camera")
+                .about("control camera")
+                .version("1.0")
+                .arg(Arg::new("index").short('i').long("index"))
+                .arg(Arg::new("resolution").short('R').long("resolution")),
+        )
+        .subcommand(
             Command::new("camera-move")
                 .about("Synchronized movement & control")
                 .version("1.0")
@@ -171,6 +178,38 @@ async fn main() {
             let file = std::fs::File::create(path).unwrap();
             let w = BufWriter::new(file);
 
+            let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
+            let mut writer = encoder.write_header().unwrap();
+            writer.write_image_data(&frame.0).unwrap();
+        }
+    }
+
+    if let Some(submatches) = matches.subcommand_matches("camera-crop") {
+        let index = submatches
+            .get_one::<String>("index")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+
+        let mut camera = CameraMan::new(Camera::from_index(index)).await;
+
+        // Capture/encode test
+        camera.toggle_ready().await;
+        let max_size = camera.max_size();
+        let max_size = submatches
+            .get_one::<String>("resolution")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(max_size);
+
+        for size in [max_size, max_size / 2, max_size / 4, max_size / 8] {
+            let filename = format!("./camera-{}.png", size);
+            let path = std::path::Path::new(&filename);
+            let file = std::fs::File::create(path).unwrap();
+            let w = BufWriter::new(file);
+
+            let frame = camera
+                .capture(0.6, true, true, true, Some(size))
+                .await
+                .unwrap();
             let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
             let mut writer = encoder.write_header().unwrap();
             writer.write_image_data(&frame.0).unwrap();
