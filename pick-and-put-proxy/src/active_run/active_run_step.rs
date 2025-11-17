@@ -365,6 +365,10 @@ async fn capture_component(
     .max(comp_def.size_y.unwrap_or(10.));
   let cam_size = mm_to_px(component_size * 2., CameraSide::Front).ceil() as usize;
   args.force_size = Some(cam_size.clamp(200, 960));
+  log::info!(
+    "Using camera resolution {:?} for {component_size}mm",
+    args.force_size
+  );
 
   let image = camera::capture(side, &args).await;
 
