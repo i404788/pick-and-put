@@ -193,7 +193,6 @@ async fn main() {
         let mut camera = CameraMan::new(Camera::from_index(index)).await;
 
         // Capture/encode test
-        camera.toggle_ready().await;
         let max_size = camera.max_size();
         let max_size = submatches
             .get_one::<String>("resolution")
