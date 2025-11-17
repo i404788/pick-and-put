@@ -61,8 +61,8 @@ async fn main() {
                 ),
         )
         .subcommand(
-            Command::new("camera")
-                .about("control camera")
+            Command::new("camera-crop")
+                .about("Test camera crops")
                 .version("1.0")
                 .arg(Arg::new("index").short('i').long("index"))
                 .arg(Arg::new("resolution").short('R').long("resolution")),
