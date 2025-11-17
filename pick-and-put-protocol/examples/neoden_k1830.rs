@@ -217,7 +217,7 @@ async fn main() {
 
             let start = Instant::now();
             let frame = camera
-                .capture(0.6, true, true, true, Some(size))
+                .capture(0.8, true, true, true, Some(size))
                 .await
                 .unwrap();
 

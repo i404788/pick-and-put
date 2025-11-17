@@ -1,6 +1,7 @@
 use crate::{PnpCommunicationError, neoden_k1830::SeqUdp};
 use deku::prelude::*;
 use std::{collections::BTreeSet, net::Ipv4Addr, time::Duration};
+use tokio::time::sleep;
 
 use super::NeodenCommand;
 
@@ -470,7 +471,13 @@ impl CameraMan {
         let mut image = vec![0; size * size];
 
 
+        // self.socket.deku_cmd::<CameraResp>(NeodenCameraCommand::Status).await?;
+
         for i in 0..2 {
+            // FIXME: Camera didn't start occurs whenever a higher resolution is selected after a lower once
+            //  issuing the command twice starts it but corrupts it
+            //  using toggle_ready fixes it every other time (corrupt, ok, corrupt ok) filtering for only the predicate case
+            //  with an additional delay it's about 1/5 chance
             let cmd = NeodenCameraCommand::Capture {
                 unknown3: [0u8; 3],
                 width: size as u32,
@@ -484,7 +491,7 @@ impl CameraMan {
                 immediate_trigger: 1u32,
             };
 
-            let pollresp = self.socket.deku_cmd::<CameraResp>(cmd).await?;
+            let mut pollresp = self.socket.deku_cmd::<CameraResp>(cmd).await?;
             match pollresp {
                 CameraResp::Status {
                     receiving,
@@ -496,14 +503,17 @@ impl CameraMan {
                         println!("Bad resp recv={receiving} cap={capturing} rdy={ready}");
                         if i == 0 {
                             self.toggle_ready().await;
+                            // sleep(Duration::from_millis(50)).await;
                             continue;
                         }
                         return Err(PnpCommunicationError::StateError("Camera didn't start"));
                     }
+                    break;
                 }
                 CameraResp::FrameLine { .. } => unreachable!(),
             }
         }
+        
         // println!("pollresp: {pollresp:02X?}");
 
         let mut data_buf = [0u8; 1440];
