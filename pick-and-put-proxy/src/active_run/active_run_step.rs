@@ -9,6 +9,7 @@ use pick_and_put_lib::computer_vision::find_bounding_rect;
 use protocol::math::RangeFieldF32;
 
 use crate::active_run::{ActiveRunNext, active_run_step_continues};
+use crate::camera::mm_to_px;
 use crate::database::{Behaviour, CompDef, Feeder, ProgramDefComp, Tray};
 use crate::head::{HeadPosition, POSITION, get_moveman, move_wait, nearest_camera_frame};
 use crate::nozzle::get_nozzleman;
@@ -325,7 +326,7 @@ async fn find_pickup_step(
 
 async fn capture_component(
   nozzle_id: u8,
-  args: camera::CaptureArgs,
+  mut args: camera::CaptureArgs,
   comp_def: &database::CompDef,
   speed_prec: f32,
   placement_angle: f32,
@@ -356,6 +357,14 @@ async fn capture_component(
     .move_nozzle(nozzle_id, 8. + z_offset, None, None)
     .await?;
   nozzleman.wait_for_idle().await?;
+
+  // Adjust camera crop based on component size
+  let component_size = comp_def
+    .size_x
+    .unwrap_or(10.)
+    .max(comp_def.size_y.unwrap_or(10.));
+  let cam_size = mm_to_px(component_size * 2., CameraSide::Front).ceil() as usize;
+  args.force_size = Some(cam_size.clamp(200, 960));
 
   let image = camera::capture(side, &args).await;
 

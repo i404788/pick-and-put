@@ -1,5 +1,5 @@
 const HEAD_UNIT: f32 = 0.02;
-const PLATE_UNIT: f32 = 0.021_413_276;
+const FRAME_UNIT: f32 = 0.021_413_276;
 
 pub fn px_to_mm(px: f32, side: super::CameraSide) -> f32 {
   match side {
@@ -8,7 +8,7 @@ pub fn px_to_mm(px: f32, side: super::CameraSide) -> f32 {
 
     // 467px is 10mm
     // So 1px is 0.0214132762313mm
-    super::CameraSide::Front | super::CameraSide::Back => px * PLATE_UNIT,
+    super::CameraSide::Front | super::CameraSide::Back => px * FRAME_UNIT,
   }
 }
 
@@ -19,7 +19,7 @@ pub fn mm_to_px(mm: f32, side: super::CameraSide) -> f32 {
 
     // 467px is 10mm
     // So 1px is 0.0214132762313mm
-    super::CameraSide::Front | super::CameraSide::Back => mm / PLATE_UNIT,
+    super::CameraSide::Front | super::CameraSide::Back => mm / FRAME_UNIT,
   }
 }
 
