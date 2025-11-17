@@ -208,7 +208,7 @@ impl CameraMan {
     pub async fn toggle_ready(&self) {
         // Might not respond, depending on state
         tokio::time::timeout(
-            Duration::from_millis(20),
+            Duration::from_millis(15),
             self.socket
                 .deku_cmd::<CameraResp>(NeodenCameraCommand::CancelCapture),
         )
@@ -469,33 +469,40 @@ impl CameraMan {
 
         let mut image = vec![0; size * size];
 
-        let cmd = NeodenCameraCommand::Capture {
-            unknown3: [0u8; 3],
-            width: size as u32,
-            height: size as u32,
-            brightness: (self.camera.brightness_factor() * brightness) as u32,
-            _padding: 0u8,
-            outer,
-            middle,
-            inner,
-            // Required
-            immediate_trigger: 1u32,
-        };
 
-        let pollresp = self.socket.deku_cmd::<CameraResp>(cmd).await?;
-        match pollresp {
-            CameraResp::Status {
-                receiving,
-                capturing,
-                ready,
-                ..
-            } => {
-                if ready != 0 {
-                    println!("Bad resp recv={receiving} cap={capturing} rdy={ready}");
-                    return Err(PnpCommunicationError::StateError("Camera didn't start"));
+        for i in 0..2 {
+            let cmd = NeodenCameraCommand::Capture {
+                unknown3: [0u8; 3],
+                width: size as u32,
+                height: size as u32,
+                brightness: (self.camera.brightness_factor() * brightness) as u32,
+                _padding: 0u8,
+                outer,
+                middle,
+                inner,
+                // Required
+                immediate_trigger: 1u32,
+            };
+
+            let pollresp = self.socket.deku_cmd::<CameraResp>(cmd).await?;
+            match pollresp {
+                CameraResp::Status {
+                    receiving,
+                    capturing,
+                    ready,
+                    ..
+                } => {
+                    if ready != 0 {
+                        println!("Bad resp recv={receiving} cap={capturing} rdy={ready}");
+                        if i == 0 {
+                            self.toggle_ready().await;
+                            continue;
+                        }
+                        return Err(PnpCommunicationError::StateError("Camera didn't start"));
+                    }
                 }
+                CameraResp::FrameLine { .. } => unreachable!(),
             }
-            CameraResp::FrameLine { .. } => unreachable!(),
         }
         // println!("pollresp: {pollresp:02X?}");
 
