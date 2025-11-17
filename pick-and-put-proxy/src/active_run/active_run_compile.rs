@@ -289,7 +289,7 @@ pub fn gen_steps(
     while !stage.is_empty() {
       log::debug!("Cycle {}", output_steps.len());
 
-      if output_steps.len() > 1000 {
+      if output_steps.len() > 5000 {
         log::warn!(
           "Exceeded maximum cycles for compilation, most likely an unsatisfiable condition triggered"
         );
@@ -315,7 +315,7 @@ pub fn gen_steps(
         xy.x -= offsets.nozzles[*nozzle_id as usize - 1].x as f64;
         xy.y -= offsets.nozzles[*nozzle_id as usize - 1].y as f64;
 
-        let knn_nearest = kdtree.knn_search::<EuclideanDistance>(&xy, 10);
+        let knn_nearest = kdtree.knn_search::<EuclideanDistance>(&xy, 15);
         let mut knn_nearest = knn_nearest.as_slice();
 
         if knn_nearest.is_empty() {
