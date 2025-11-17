@@ -65,7 +65,13 @@ async fn main() {
                 .about("Test camera crops")
                 .version("1.0")
                 .arg(Arg::new("index").short('i').long("index"))
-                .arg(Arg::new("resolution").short('R').long("resolution")),
+                .arg(Arg::new("resolution").short('R').long("resolution"))
+                .arg(
+                    Arg::new("toggle")
+                        .short('t')
+                        .long("toggle")
+                        .action(ArgAction::SetTrue),
+                ),
         )
         .subcommand(
             Command::new("camera-move")
@@ -193,6 +199,10 @@ async fn main() {
         let mut camera = CameraMan::new(Camera::from_index(index)).await;
 
         // Capture/encode test
+        if *submatches.get_one::<bool>("toggle").unwrap_or(&false) {
+            camera.toggle_ready().await;
+        }
+
         let max_size = camera.max_size();
         let max_size = submatches
             .get_one::<String>("resolution")
