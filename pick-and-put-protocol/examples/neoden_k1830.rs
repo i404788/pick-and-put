@@ -215,10 +215,13 @@ async fn main() {
             let file = std::fs::File::create(path).unwrap();
             let w = BufWriter::new(file);
 
+            let start = Instant::now();
             let frame = camera
                 .capture(0.6, true, true, true, Some(size))
                 .await
                 .unwrap();
+
+            println!("{size}x{size}: {:?}", start.elapsed());
             let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
             let mut writer = encoder.write_header().unwrap();
             writer.write_image_data(&frame.0).unwrap();
