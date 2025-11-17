@@ -342,7 +342,7 @@ pub fn gen_steps(
           if !job.is_head_xy_ok(*nozzle_id, feeder_table)? {
             // This nozzle is not able to pick up the component
             // Try the next closest
-            log::trace!(
+            log::warn!(
               "Nozzle {} cannot reach candidate feeder for component {}",
               *nozzle_id,
               job.def.name
