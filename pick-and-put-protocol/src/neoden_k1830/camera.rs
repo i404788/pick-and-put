@@ -460,6 +460,8 @@ impl CameraMan {
         );
 
         let size = size.unwrap_or(self.camera.max_size());
+        let size = size.div_ceil(4) * 4; // Size needs to be multiple of 4
+
         let mut rows_expected = BTreeSet::<u16>::new();
         for row in 0..size {
             rows_expected.insert(row as u16);

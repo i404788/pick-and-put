@@ -221,6 +221,7 @@ async fn main() {
                 .await
                 .unwrap();
 
+            let size = frame.1;
             println!("{size}x{size}: {:?}", start.elapsed());
             let encoder = png_encoder(w, frame.1 as u32, frame.1 as u32);
             let mut writer = encoder.write_header().unwrap();
