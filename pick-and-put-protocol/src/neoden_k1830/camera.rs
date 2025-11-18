@@ -64,6 +64,10 @@ pub enum NeodenCameraCommand {
     /// NOTE: seems to just be the enumeration of 0..480 so maybe it's for ack'ing the response?
     #[deku(id = 0x05)]
     ReqLine(ReqLineCmd),
+
+    #[deku(id = 0x64)]
+    Initialize,
+    
 }
 
 #[derive(Debug, PartialEq, DekuRead, DekuWrite)]
@@ -87,6 +91,11 @@ pub enum CameraResp {
         #[deku(read_all)]
         line_data: Vec<u8>,
     },
+
+    #[deku(id = 0x64)]
+    Initialized {
+        unknown: [u8; 7],
+    }
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -568,6 +577,37 @@ impl CameraMan {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn test_odd_reqs() {
+        let bin = hex::decode("080402f5bee0010000e0010000540100000000000001000000").unwrap();
+        let cmd = NeodenCameraCommand::from_bytes((&bin[1..], 0)).unwrap().1;
+        println!("{cmd:02X?}");
+
+        let bin = hex::decode("010100010000").unwrap();
+        let cmd = CameraResp::from_bytes((&bin[1..], 0)).unwrap().1;
+        println!("resp {cmd:02X?}");
+
+        let bin = hex::decode("010101000000").unwrap();
+        let cmd = CameraResp::from_bytes((&bin[1..], 0)).unwrap().1;
+        println!("resp {cmd:02X?}");
+
+
+        let bin = hex::decode("0a04000000e0010000e0010000540100000700000000000000").unwrap();
+        let cmd = NeodenCameraCommand::from_bytes((&bin[1..], 0)).unwrap().1;
+        println!("{cmd:02X?}");
+        
+        let bin = hex::decode("0101ff000000").unwrap();
+        let cmd = CameraResp::from_bytes((&bin[1..], 0)).unwrap().1;
+        println!("resp {cmd:02X?}");
+
+        let bin = hex::decode("010100ff0000").unwrap();
+        let cmd = CameraResp::from_bytes((&bin[1..], 0)).unwrap().1;
+        println!("resp {cmd:02X?}");
+
+        panic!()
+       
+    }
 
     #[test]
     fn test_camera_req() {
