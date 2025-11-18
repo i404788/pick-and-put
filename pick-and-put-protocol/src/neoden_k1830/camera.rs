@@ -324,7 +324,7 @@ impl CameraMan {
                         line_nr, line_data, ..
                     } => {
                         // assert_eq!(page, 0x00); // For anomoly detection
-                        log::trace!("Received line {line_nr} of size {}", line_data.le)
+                        log::trace!("Received line {line_nr} of size {}", line_data.len());
                         row_set.remove(&line_nr);
                         let line_nr = line_nr as usize;
                         image_dst[line_nr * size..(line_nr + 1) * size].copy_from_slice(&line_data);
@@ -482,11 +482,16 @@ impl CameraMan {
 
         // self.socket.deku_cmd::<CameraResp>(NeodenCameraCommand::Status).await?;
 
+        let mut data_buf = [0u8; 1440];
         for i in 0..2 {
             // FIXME: Camera didn't start occurs whenever a higher resolution is selected after a lower once
             //  issuing the command twice starts it but corrupts it
             //  using toggle_ready fixes it every other time (corrupt, ok, corrupt ok) filtering for only the predicate case
             //  with an additional delay it's about 1/5 chance
+
+            // Clear data_socket to avoid false-positive completions
+            self.data_socket.try_recv(&mut data_buf).ok();
+
             let cmd = NeodenCameraCommand::Capture {
                 unknown3: [0u8; 3],
                 width: size as u32,
@@ -512,8 +517,7 @@ impl CameraMan {
                     if ready != 0 {
                         println!("Bad resp recv={receiving} cap={capturing} rdy={ready}");
                         if i == 0 {
-                            self.toggle_ready().await;
-                            // sleep(Duration::from_millis(50)).await;
+                            sleep(Duration::from_millis(50)).await;
                             continue;
                         }
                         return Err(PnpCommunicationError::StateError("Camera didn't start"));
@@ -527,7 +531,6 @@ impl CameraMan {
 
         // println!("pollresp: {pollresp:02X?}");
 
-        let mut data_buf = [0u8; 1440];
         loop {
             let data_len = self.data_socket.recv(&mut data_buf).await.unwrap();
             let pollresp = CameraResp::from_bytes((&data_buf[..data_len], 0))
@@ -581,7 +584,6 @@ impl CameraMan {
 #[cfg(test)]
 mod test {
     use super::*;
-
 
     #[test]
     fn test_odd_reqs() {
