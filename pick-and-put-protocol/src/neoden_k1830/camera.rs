@@ -517,7 +517,7 @@ impl CameraMan {
                     if ready != 0 {
                         println!("Bad resp recv={receiving} cap={capturing} rdy={ready}");
                         if i == 0 {
-                            sleep(Duration::from_millis(50)).await;
+                            sleep(Duration::from_millis(10)).await;
                             continue;
                         }
                         return Err(PnpCommunicationError::StateError("Camera didn't start"));
