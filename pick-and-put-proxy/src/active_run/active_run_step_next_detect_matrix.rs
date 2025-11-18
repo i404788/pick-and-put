@@ -5,6 +5,9 @@ use crate::{PnpError, format_rlog, head::move_wait, position::Position, px_to_mm
 
 use super::ActiveRunNext;
 
+const FID_BRIGHTNESS: f32 = 0.2;
+const INV_FID_BRIGHTNESS: f32 = 0.4;
+
 pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<()> {
   use crate::head::HeadMoveTo;
   use nalgebra::Vector2;
@@ -29,7 +32,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
   };
 
   let mut capture_args = crate::camera::CaptureArgs {
-    brightness_prec: Some(0.15),
+    brightness_prec: Some(FID_BRIGHTNESS),
     flash_inner: Some(false),
     flash_middle: Some(true),
     flash_outer: Some(false),
@@ -68,9 +71,9 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     .await?;
 
     if fiducial.inverted.is_some_and(|v| v) {
-      capture_args.brightness_prec = Some(0.4)
+      capture_args.brightness_prec = Some(INV_FID_BRIGHTNESS)
     } else {
-      capture_args.brightness_prec = Some(0.15)
+      capture_args.brightness_prec = Some(FID_BRIGHTNESS)
     }
 
     if fiducial.outer_flash {
@@ -161,9 +164,9 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     .await?;
 
     if fiducial_info.inverted.is_some_and(|v| v) {
-      capture_args.brightness_prec = Some(0.4)
+      capture_args.brightness_prec = Some(INV_FID_BRIGHTNESS)
     } else {
-      capture_args.brightness_prec = Some(0.15)
+      capture_args.brightness_prec = Some(FID_BRIGHTNESS)
     }
 
     if fiducial_info.outer_flash {

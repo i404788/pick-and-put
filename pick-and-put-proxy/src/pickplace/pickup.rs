@@ -205,7 +205,9 @@ pub async fn pickup(
 
   let mut suck_duration = Duration::from_millis(35);
   suck_duration += Duration::from_millis(
-    ((component_size.x * component_size.y * component_size.z) / 20.).ceil() as u64,
+    (component_size.x * component_size.y * component_size.z)
+      .sqrt()
+      .ceil() as u64,
   );
   sleep(suck_duration).await;
 
@@ -215,7 +217,7 @@ pub async fn pickup(
 
   let mut open_time = Duration::from_millis(70);
   open_time +=
-    Duration::from_millis((component_size.z * 4.).ceil().clamp(0., 100.) as u64).max(close_time);
+    Duration::from_millis((component_size.z * 5.).ceil().clamp(0., 100.) as u64).max(close_time);
 
   sleep(open_time).await; // Cannot rotate while still inside feeder
 

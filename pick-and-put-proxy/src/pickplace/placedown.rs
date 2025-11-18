@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use futures::future::try_join;
 use protocol::neoden_k1830::move_nozzle::AirMode::{Blow, Stop};
 use tokio::time::sleep;
 
@@ -73,22 +74,27 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   let speed_prec = args.speed_prec.unwrap_or(1.0);
   let nozzleman = get_nozzleman().await;
 
-  move_wait(head::HeadMoveTo::new_nozzle(loc.x, loc.y, nzid).with_speed_prec(speed_prec)).await?;
+  let _ = try_join(
+    move_wait(head::HeadMoveTo::new_nozzle(loc.x, loc.y, nzid).with_speed_prec(speed_prec)),
+    async {
+      if loc.rotation != 0.0 {
+        // FIXME: this should probably be batched (all nozzles rotating at the same time)
+        // Rotation is done when nozzles have been scanned.
+        // So they kind of are if implemented with scan all nozzles
+        nozzleman
+          .rotate_nozzle(nzid, loc.rotation, None, None)
+          .await?;
+
+        nozzleman.wait_for_idle().await?;
+      }
+      Ok(())
+    },
+  )
+  .await?;
 
   if matches!(args.to, PlacedownTo::Waste) {
     nozzleman.set_air_control(nzid, Blow).await?;
   } else {
-    if loc.rotation != 0.0 {
-      // FIXME: this should probably be batched (all nozzles rotating at the same time)
-      // Rotation is done when nozzles have been scanned.
-      // So they kind of are if implemented with scan all nozzles
-      nozzleman
-        .rotate_nozzle(nzid, loc.rotation, None, None)
-        .await?;
-
-      nozzleman.wait_for_idle().await?;
-    }
-
     nozzleman.move_nozzle(nzid, loc.z, None, None).await?;
     nozzleman.wait_for_idle().await?;
 
