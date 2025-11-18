@@ -67,7 +67,6 @@ pub enum NeodenCameraCommand {
 
     #[deku(id = 0x64)]
     Initialize,
-    
 }
 
 #[derive(Debug, PartialEq, DekuRead, DekuWrite)]
@@ -92,10 +91,9 @@ pub enum CameraResp {
         line_data: Vec<u8>,
     },
 
+    // NOTE: could also just be Ping
     #[deku(id = 0x64)]
-    Initialized {
-        unknown: [u8; 7],
-    }
+    Initialized { unknown: [u8; 7] },
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -331,6 +329,7 @@ impl CameraMan {
                         let line_nr = line_nr as usize;
                         image_dst[line_nr * size..(line_nr + 1) * size].copy_from_slice(&line_data);
                     }
+                    CameraResp::Initialized { unknown } => unreachable!(),
                 }
             } else {
                 // Error occured or timed out
@@ -428,6 +427,7 @@ impl CameraMan {
                 }
             }
             CameraResp::FrameLine { .. } => unreachable!(),
+            CameraResp::Initialized { unknown } => unreachable!(),
         }
 
         println!("Waiting for trigger...");
@@ -449,6 +449,7 @@ impl CameraMan {
                     }
                 }
                 CameraResp::FrameLine { .. } => {}
+                CameraResp::Initialized { unknown } => unreachable!(),
             }
         }
 
@@ -478,7 +479,6 @@ impl CameraMan {
         }
 
         let mut image = vec![0; size * size];
-
 
         // self.socket.deku_cmd::<CameraResp>(NeodenCameraCommand::Status).await?;
 
@@ -520,9 +520,10 @@ impl CameraMan {
                     break;
                 }
                 CameraResp::FrameLine { .. } => unreachable!(),
+                CameraResp::Initialized { .. } => unreachable!(),
             }
         }
-        
+
         // println!("pollresp: {pollresp:02X?}");
 
         let mut data_buf = [0u8; 1440];
@@ -540,6 +541,7 @@ impl CameraMan {
                     }
                 }
                 CameraResp::FrameLine { .. } => {}
+                CameraResp::Initialized { .. } => unreachable!(),
             }
         }
 
@@ -592,11 +594,10 @@ mod test {
         let cmd = CameraResp::from_bytes((&bin[1..], 0)).unwrap().1;
         println!("resp {cmd:02X?}");
 
-
         let bin = hex::decode("0a04000000e0010000e0010000540100000700000000000000").unwrap();
         let cmd = NeodenCameraCommand::from_bytes((&bin[1..], 0)).unwrap().1;
         println!("{cmd:02X?}");
-        
+
         let bin = hex::decode("0101ff000000").unwrap();
         let cmd = CameraResp::from_bytes((&bin[1..], 0)).unwrap().1;
         println!("resp {cmd:02X?}");
@@ -606,7 +607,6 @@ mod test {
         println!("resp {cmd:02X?}");
 
         panic!()
-       
     }
 
     #[test]
