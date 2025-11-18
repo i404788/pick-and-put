@@ -3855,9 +3855,9 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kicad-parser"
-version = "0.0.4"
+version = "0.0.5"
 source = "sparse+https://crates.devd.pw/api/v1/crates/"
-checksum = "c981fda685f86d6ae6b1d89a0fc8da27f7423f3eabe14dc2097fb5eadfc20ca4"
+checksum = "7c99f4d4ddf7e9e22121050fad0f4f9ae190ed25568a763491b21c949f9c1a79"
 dependencies = [
  "anyhow",
  "backtrace",
@@ -5133,7 +5133,9 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "deku",
+ "env_logger",
  "hex",
+ "log",
  "png",
  "thiserror 2.0.17",
  "tokio",

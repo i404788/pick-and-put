@@ -15,9 +15,9 @@ pub struct KicadFileComponent {
 
   pub ignore: bool,
 
-  pub x: Option<f32>,
-  pub y: Option<f32>,
-  pub angle: Option<f32>,
+  pub x: Option<f64>,
+  pub y: Option<f64>,
+  pub angle: Option<f64>,
 }
 
 impl TryFrom<Footprint> for KicadFileComponent {
@@ -61,9 +61,9 @@ impl TryFrom<Footprint> for KicadFileComponent {
       footprint_id,
       ignore: fp.attributes.map(|f| f.do_not_populate).unwrap_or(false),
 
-      x: fp.position.as_ref().map(|f| f.x as f32),
-      y: fp.position.as_ref().map(|f| f.y as f32),
-      angle: fp.position.as_ref().and_then(|r| r.angle).map(|a| a as f32),
+      x: fp.position.as_ref().map(|f| f.x),
+      y: fp.position.as_ref().map(|f| f.y),
+      angle: fp.position.as_ref().and_then(|r| r.angle),
     })
   }
 }

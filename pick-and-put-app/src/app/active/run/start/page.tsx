@@ -22,6 +22,7 @@ export default function Page() {
     components: [],
     requestAmount: 1,
     rotate90: false,
+    outerFlash: false,
   });
 
 

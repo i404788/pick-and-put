@@ -19,6 +19,7 @@ export default function Page() {
   const { data: attached, reload: reloadAttached } = useApi(async (): Promise<FeederInfoRow[]> => {
     const feeders = await api.db.feeders.getAll.query().then(unwrap);
 
+    // FIXME do this on the backend
     const values = feeders.map(async (feeder): Promise<FeederInfoRow> => {
       if (!feeder.attached) {
         return {

@@ -1,4 +1,7 @@
-use kicad_parser::{common::GetBoundingBox, pcb_file::PcbFile};
+use kicad_parser::{
+  common::{BoundingBox, GetBoundingBox},
+  pcb_file::PcbFile,
+};
 use wasm_bindgen::prelude::*;
 
 use crate::kicad::pcb_file_components::KicadFileComponent;
@@ -35,27 +38,29 @@ impl KicadPcbFile {
   }
 
   #[wasm_bindgen(js_name = "boardWidth", getter)]
-  pub fn board_width(&self) -> f32 {
+  pub fn board_width(&self) -> f64 {
     let bounding = self.pcb_file.bounding_box();
-    bounding.width() as f32
+    bounding.width()
   }
 
   #[wasm_bindgen(js_name = "boardHeight", getter)]
-  pub fn board_height(&self) -> f32 {
+  pub fn board_height(&self) -> f64 {
     let bounding = self.pcb_file.bounding_box();
-    bounding.height() as f32
+    bounding.height()
   }
 
   #[wasm_bindgen(js_name = "getComponents")]
   pub fn get_components(&self) -> Result<Vec<KicadFileComponent>, String> {
     // The pcb is never positioned on 0;0.
     // So we need to offset the components by the bounding boxes/cuts.
+    // FIXME: this is not the correct bounding box (should be edge.cuts)
     let bounding = self.pcb_file.bounding_box();
-    let offset_x = bounding.min_x as f32;
-    let offset_y = bounding.min_y as f32;
+    let offset_x = bounding.min_x;
+    let offset_y = bounding.min_y;
 
     use kicad_parser::common::FootprintType;
     let mut out: Vec<KicadFileComponent> = Vec::new();
+    let layer = kicad_parser::common::Layer("F.Cu".to_string());
 
     for footprint in self.pcb_file.footprints.iter() {
       let Some(attrs) = &footprint.attributes else {
@@ -80,12 +85,37 @@ impl KicadPcbFile {
         continue;
       }
 
+      let anchor = footprint
+        .position
+        .clone()
+        .expect("Footprint without position?");
+
+      // AABB for the pads of the  *rotated* component
+      // Purely to find the new center
+      let mut bounds = BoundingBox::default();
+
+      for pad in footprint.pads.iter() {
+        let pad_pos = anchor.transform_position(&pad.position);
+        if pad.layers.contains(&layer) {
+          let rel_start = pad_pos.transform_angle(pad.size);
+
+          let pad_bounds = BoundingBox {
+            min_x: pad_pos.x - rel_start.x / 2.,
+            min_y: pad_pos.y - rel_start.y / 2.,
+            max_x: pad_pos.x + rel_start.x / 2.,
+            max_y: pad_pos.y + rel_start.y / 2.,
+          };
+          bounds.envelop(&pad_bounds);
+        }
+      }
+
+      let (nx, ny) = bounds.center();
       if let Some(ref mut x) = component.x {
-        *x -= offset_x;
+        *x = nx - offset_x;
       }
 
       if let Some(ref mut y) = component.y {
-        *y -= offset_y;
+        *y = ny - offset_y;
       }
 
       out.push(component);
@@ -210,8 +240,8 @@ impl KicadPcbFile {
           let pad_pos = fp_pos.transform_position(&pad.position);
           out.push(FiducialPoint {
             name,
-            x: (pad_pos.x - offset_x) as f32,
-            y: (pad_pos.y - offset_y) as f32,
+            x: (pad_pos.x - offset_x),
+            y: (pad_pos.y - offset_y),
             inverted: matches!(
               pad.pad_type,
               PadType::ThroughHole | PadType::NonPlatedThroughHole
@@ -247,8 +277,8 @@ impl KicadPcbFile {
           let pad_pos = fp_pos.transform_position(&pad.position);
           out.push(FiducialPoint {
             name,
-            x: (pad_pos.x - offset_x) as f32,
-            y: (pad_pos.y - offset_y) as f32,
+            x: (pad_pos.x - offset_x),
+            y: (pad_pos.y - offset_y),
             inverted: true,
           });
 
