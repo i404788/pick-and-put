@@ -20,6 +20,10 @@ impl AngledRect {
     ])
   }
 
+  pub fn nonzero_size(&self) -> bool {
+    self.width() > 0. && self.height() > 0.
+  }
+
   pub fn from_points(points: [Point<i32>; 4]) -> Self {
     AngledRect(points.map(|p| Point {
       x: p.x as f32,

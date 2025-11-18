@@ -417,7 +417,9 @@ fn analyze_component_scan(
     .with_image(dyn_img)
     .with_drawn(|img| {
       use imageproc::drawing::*;
-      draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+      if rect.nonzero_size() {
+        draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+      }
     })
     .publish();
 
@@ -437,7 +439,9 @@ fn analyze_component_scan(
     .with_crosshair()
     .with_drawn(|img| {
       use imageproc::drawing::*;
-      draw_hollow_polygon_mut(img, &rect.polygon(), image::Rgba([255, 0, 0, 255]));
+      if rect.nonzero_size() {
+        draw_hollow_polygon_mut(img, &rect.polygon(), image::Rgba([255, 0, 0, 255]));
+      }
       draw_cross_mut(img, image::Rgba([0, 255, 0, 255]), img.height() as i32 / 2, img.width() as i32 / 2);
     })
     .publish();
