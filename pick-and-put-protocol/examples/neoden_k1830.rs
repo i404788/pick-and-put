@@ -39,6 +39,8 @@ fn png_encoder(
 
 #[tokio::main]
 async fn main() {
+    env_logger::init();
+
     let matches = Command::new("neoden_k1830")
         .version("1.0")
         .author("Ferris <ferris@devdroplets.com>")

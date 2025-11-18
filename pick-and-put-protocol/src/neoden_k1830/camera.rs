@@ -324,7 +324,7 @@ impl CameraMan {
                         line_nr, line_data, ..
                     } => {
                         // assert_eq!(page, 0x00); // For anomoly detection
-
+                        log::trace!("Received line {line_nr} of size {}", line_data.le)
                         row_set.remove(&line_nr);
                         let line_nr = line_nr as usize;
                         image_dst[line_nr * size..(line_nr + 1) * size].copy_from_slice(&line_data);
@@ -501,6 +501,7 @@ impl CameraMan {
             };
 
             let mut pollresp = self.socket.deku_cmd::<CameraResp>(cmd).await?;
+            log::trace!("capture status {:?}", pollresp);
             match pollresp {
                 CameraResp::Status {
                     receiving,
@@ -532,6 +533,7 @@ impl CameraMan {
             let pollresp = CameraResp::from_bytes((&data_buf[..data_len], 0))
                 .expect("Bad response")
                 .1;
+            log::trace!("data-ch status {:?}", pollresp);
             match pollresp {
                 CameraResp::Status {
                     receiving, ready, ..
@@ -579,6 +581,7 @@ impl CameraMan {
 #[cfg(test)]
 mod test {
     use super::*;
+
 
     #[test]
     fn test_odd_reqs() {

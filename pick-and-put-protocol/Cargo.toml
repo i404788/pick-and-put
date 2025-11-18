@@ -5,11 +5,13 @@ edition = "2024"
 
 [dependencies]
 deku = "0.19.1"
+log = "0.4.28"
 thiserror.workspace = true
 tokio = { version = "1.47.1", features = ["full"] }
 
 [dev-dependencies]
 clap = { version = "4.5.41", features = ["derive"] }
+env_logger = "0.11.8"
 hex = "0.4.3"
 png = "0.18.0"
 
