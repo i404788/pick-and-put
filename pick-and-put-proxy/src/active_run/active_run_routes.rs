@@ -127,8 +127,8 @@ async fn pcb_xy_capture(
     x: point.x,
     y: point.y,
     align: head::Align::CamRight,
-    speed: Some(800.0),
-    acceleration: Some(3000.0),
+    speed: None,
+    acceleration: None,
   })
   .await?;
 

@@ -45,14 +45,14 @@ pub fn get_matrix(expected: &[Vector2<f32>], received: &[Vector2<f32>]) -> Matri
   )
 }
 
-pub fn round_point<F: Into<Point2<f32>>>(point: F) -> Point2<f32> {
-  let p = point.into();
-  Point2::new(p.x.round(), p.y.round())
-}
-
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  fn round_point<F: Into<Point2<f32>>>(point: F) -> Point2<f32> {
+    let p = point.into();
+    Point2::new(p.x.round(), p.y.round())
+  }
 
   const EXPECTED: [Vector2<f32>; 4] = [
     Vector2::new(0.0, 0.0),

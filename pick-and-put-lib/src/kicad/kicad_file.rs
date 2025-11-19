@@ -1,10 +1,11 @@
+use imageproc::{geometry::min_area_rect, point::Point};
 use kicad_parser::{
   common::{BoundingBox, GetBoundingBox},
   pcb_file::PcbFile,
 };
 use wasm_bindgen::prelude::*;
 
-use crate::kicad::pcb_file_components::KicadFileComponent;
+use crate::{computer_vision::AngledRect, kicad::pcb_file_components::KicadFileComponent};
 
 use super::FiducialPoint;
 
@@ -92,24 +93,30 @@ impl KicadPcbFile {
 
       // AABB for the pads of the  *rotated* component
       // Purely to find the new center
-      let mut bounds = BoundingBox::default();
+      // min_area_rect(points)
+      let mut pad_points = Vec::new();
 
       for pad in footprint.pads.iter() {
         let pad_pos = anchor.transform_position(&pad.position);
         if pad.layers.contains(&layer) {
           let rel_start = pad_pos.transform_angle(pad.size);
 
-          let pad_bounds = BoundingBox {
-            min_x: pad_pos.x - rel_start.x / 2.,
-            min_y: pad_pos.y - rel_start.y / 2.,
-            max_x: pad_pos.x + rel_start.x / 2.,
-            max_y: pad_pos.y + rel_start.y / 2.,
-          };
-          bounds.envelop(&pad_bounds);
+          // Derived from SVG pad rendering algo
+          let mut base_point =
+            Point::new(pad_pos.x - rel_start.x / 2., pad_pos.y - rel_start.y / 2.);
+          pad_points.push(base_point);
+          for mov in [(0., pad.size.1), (pad.size.0, 0.), (0., -pad.size.1)] {
+            let relative_next_point = pad_pos.transform_angle(mov);
+            base_point += Point::new(relative_next_point.x, relative_next_point.y);
+            pad_points.push(base_point);
+          }
         }
       }
 
-      let (nx, ny) = bounds.center();
+      let bounds = min_area_rect(&pad_points);
+      let sum = bounds.into_iter().reduce(|acc, e| acc + e).unwrap();
+      let (nx, ny) = (sum.x / 4., sum.y / 4.);
+
       if let Some(ref mut x) = component.x {
         *x = nx - offset_x;
       }
