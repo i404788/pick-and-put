@@ -69,6 +69,9 @@ enum Commands {
     #[arg(id = "input")]
     input: PathBuf,
   },
+
+  /// Restore database from directory
+  UpdateHeadNozzleOffset,
 }
 
 fn preload_db(update_existing: bool) {
@@ -284,6 +287,13 @@ async fn main() {
       dump_to::<Feeder>(output);
 
       println!("Database dumped to {output:?}");
+    }
+
+    Commands::UpdateHeadNozzleOffset => {
+      use crate::head::offset_to_head::offsets_db::*;
+      let offset = OffsetToHead::load();
+      offset.y -= 0.22;
+      offset.save()
     }
     Commands::RestoreDatabase { clear, input } => {
       use pick_and_put_proxy::database::*;
