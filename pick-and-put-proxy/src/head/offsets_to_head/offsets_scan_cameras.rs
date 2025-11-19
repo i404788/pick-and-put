@@ -11,10 +11,10 @@ pub async fn offsets_scan_cameras() -> crate::Result<()> {
   let mut current = OffsetsToHead::load();
 
   let left = offsets_scan_camera(-OffsetsToHead::DEFAULT_CAMERA_X, CameraSide::Right).await?;
-  current.set_camera_right(left.x, left.y - 0.5);
+  current.set_camera_right(left.x, left.y - 0.28);
 
   let right = offsets_scan_camera(OffsetsToHead::DEFAULT_CAMERA_X, CameraSide::Left).await?;
-  current.set_camera_left(right.x, right.y - 0.5);
+  current.set_camera_left(right.x, right.y - 0.28);
 
   current.save();
   log::info!("Offset camera saved:\n{current:#?}");
