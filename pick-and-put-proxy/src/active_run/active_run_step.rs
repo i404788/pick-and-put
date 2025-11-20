@@ -60,6 +60,9 @@ impl Default for StepCache {
   }
 }
 
+static LAST_PICKUP: std::sync::LazyLock<scc::HashMap<ulid::Ulid, tokio::time::Instant>> =
+  std::sync::LazyLock::new(|| scc::HashMap::new());
+
 impl ActiveRunStep {
   pub async fn run(
     &self,
@@ -191,10 +194,13 @@ impl ActiveRunStep {
           },
           cache,
           Some(&comp_def),
-          // FIXME: store previous close time
-          Some(tokio::time::Instant::now()),
+          LAST_PICKUP.get_async(feeder_id).await.map(|v| *v.get()),
         )
         .await?;
+
+        LAST_PICKUP
+          .upsert_async(*feeder_id, tokio::time::Instant::now())
+          .await;
 
         if let Behaviour::Tray {
           tray_id,

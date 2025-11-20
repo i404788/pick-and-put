@@ -52,6 +52,7 @@ ulid = { version = "1.2.1", features = ["uuid", "rkyv", "serde"] }
 uuid = { version = "1.18.1", features = ["v4", "serde"] }
 fjall = "2.11.2"
 spart = "0.4.2"
+scc = "3.4.2"
 
 [features]
 default = []
