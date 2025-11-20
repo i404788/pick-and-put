@@ -171,7 +171,7 @@ impl ConveyorMan {
                 track_id: 0,
                 torque: 100,
                 steps: (pcb_length + 360.) / 0.725,
-                speed: 500.,
+                speed: 600.,
                 accel: 1500.,
             })
             .await?;
@@ -209,7 +209,7 @@ impl ConveyorMan {
                 track_id: 0,
                 torque: 100,
                 steps: (pcb_length + 360.) / 0.725,
-                speed: 500.,
+                speed: 600.,
                 accel: 1500.,
             })
             .await?;
@@ -225,7 +225,7 @@ impl ConveyorMan {
                 track_id: 1,
                 torque: 100,
                 steps: 500. / 0.725,
-                speed: 500.,
+                speed: 600.,
                 accel: 1500.,
             })
             .await?;
@@ -268,7 +268,7 @@ impl ConveyorMan {
                     track_id: 1,
                     torque: 100,
                     steps: (pcb_length + 100.) / 0.725,
-                    speed: 500.,
+                    speed: 600.,
                     accel: 1500.,
                 })
                 .await?;
@@ -280,7 +280,7 @@ impl ConveyorMan {
                     track_id: 2,
                     torque: 100,
                     steps: (300. - pcb_length) / 0.725,
-                    speed: 500.,
+                    speed: 600.,
                     accel: 1500.,
                 })
                 .await?;

@@ -66,12 +66,12 @@ async fn run_next(active: &mut ActiveRun, cache: &StepCache) -> crate::Result<Ac
       crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Unblock).await?;
       crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Lower).await?;
 
-      crate::conveyor::conveyor_set_track_size(pcb_height + 0.15).await?;
+      crate::conveyor::conveyor_set_track_size(pcb_height + 0.1).await?;
 
       let nozzleman = crate::nozzle::get_nozzleman().await;
       nozzleman.reset().await?;
 
-      crate::head::initialize(false).await?;
+      crate::head::initialize(true).await?;
 
       ActiveRunNext::ConveyerMove
     }
