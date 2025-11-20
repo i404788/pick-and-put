@@ -78,7 +78,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
 
     if fiducial.outer_flash {
       capture_args.flash_outer = Some(true);
-      capture_args.flash_middle = Some(false);
+      capture_args.flash_middle = Some(true);
     } else {
       capture_args.flash_outer = Some(false);
       capture_args.flash_middle = Some(true);
@@ -171,7 +171,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
 
     if fiducial_info.outer_flash {
       capture_args.flash_outer = Some(true);
-      capture_args.flash_middle = Some(false);
+      capture_args.flash_middle = Some(true);
     } else {
       capture_args.flash_outer = Some(false);
       capture_args.flash_middle = Some(true);
