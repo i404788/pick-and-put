@@ -7,7 +7,6 @@ import {
 } from "@ant-design/icons";
 import { Avatar, Button, Dropdown, Table } from "antd";
 import useModal from "antd/es/modal/useModal";
-import * as R from "remeda";
 import { ActiveRun, ActiveRunStep, CompDef, Feeder } from "@/bindings";
 import { Api, getWebP, unwrap } from "@/lib/api";
 import { assert } from "@/lib/assert";
@@ -141,7 +140,7 @@ function ActiveProgramStepLine({
     captureXY({
       api,
       modal,
-      nozzleId: nzid,
+      // nozzleId: nzid,
       x,
       y,
     });
@@ -193,7 +192,7 @@ function ActiveProgramStepLine({
           icon={<VerticalAlignBottomOutlined />}
         />
         <div style={style}>
-          Place nozzle {step.nozzle_id}: ({R.round(step.pcb_x, 1)}, {R.round(step.pcb_y, 1)}){" "}
+          Place nozzle {step.nozzle_id}: ({step.pcb_x}, {step.pcb_y}){" "}
           {step.rotation}°
         </div>
         <div className="flex-1"></div>

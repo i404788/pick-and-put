@@ -3,7 +3,6 @@ import { Button, Card, Checkbox, Form, InputNumber, Select } from "antd";
 import useModal from "antd/es/modal/useModal";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import * as R from "remeda";
 import type { ActiveRunCompileArgs, Feeder } from "@/bindings";
 import { unwrap, useApiContext, useFn } from "@/lib/api";
 import { useApi } from "@/lib/use-api";

@@ -16,17 +16,17 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
 
   // Origin are both set to absolute machine coordinates.
   // Dataset A = The expected places to find the fiducials.
-  let mut dataset_a: Vec<Vector2<f32>> = Vec::new();
+  let mut dataset_a: Vec<Vector2<f64>> = Vec::new();
   // Dataset B = The actual places we find the fiducials.
-  let mut dataset_b: Vec<Vector2<f32>> = Vec::new();
+  let mut dataset_b: Vec<Vector2<f64>> = Vec::new();
 
   // The matrix default applied to points on the PCB.
   // This is not applied to dataset A
   // because the detection algorithm will apply using Math ✨
   // This is so the camera can find the fiducials
   let pcb_def_matrix = if active.rotate_90 {
-    nalgebra::Matrix3::new_rotation(90f32.to_radians())
-      .append_translation(&Vector2::new(pcb_width, 0.0))
+    nalgebra::Matrix3::new_rotation(90f64.to_radians())
+      .append_translation(&Vector2::new(pcb_width as f64, 0.0))
   } else {
     nalgebra::Matrix3::identity()
   };
@@ -42,10 +42,11 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
 
   for fiducial in &active.program.fiducials {
     use nalgebra::{Point2, Vector2};
-    dataset_a.push(Vector2::new(fiducial.x, fiducial.y));
+    dataset_a.push(Vector2::new(fiducial.x as f64, fiducial.y as f64));
 
     // Push the point to dataset. Let the matrix transform worry about the rotation that we know of.
-    let trans_fid = pcb_def_matrix.transform_point(&Point2::new(fiducial.x, fiducial.y));
+    let trans_fid =
+      pcb_def_matrix.transform_point(&Point2::new(fiducial.x.into(), fiducial.y.into()));
 
     println!("{fiducial:?} -> {trans_fid:?}");
 
@@ -90,7 +91,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
       imageproc::image::imageops::invert(&mut image);
     }
 
-    let image_size = image.width() as f32;
+    let image_size = image.width() as f64;
 
     let Some(on_image_xy) = find_fiducial(image.clone()) else {
       format_rlog!("Failed to find fiducial again after matrix")
@@ -141,7 +142,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
 
   // Check with the matrix the first fiducial again
   for fiducial_info in &active.program.fiducials[0..2] {
-    let fiducial = nalgebra::Point2::new(fiducial_info.x, fiducial_info.y);
+    let fiducial = nalgebra::Point2::new(fiducial_info.x as f64, fiducial_info.y as f64);
     let fiducial = matrix.transform_point(&fiducial);
 
     let (x, y) = Position::OnPcb {
@@ -183,7 +184,7 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
       imageproc::image::imageops::invert(&mut image);
     }
 
-    let image_size = image.width() as f32;
+    let image_size = image.width() as f64;
     let on_image_xy = find_fiducial(image.clone());
 
     let Some(on_image_xy) = on_image_xy else {

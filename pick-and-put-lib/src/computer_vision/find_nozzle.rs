@@ -5,7 +5,7 @@ use imageproc::{
   point::Point,
 };
 
-pub fn find_nozzle(image: impl Into<GrayImage>) -> Option<Point<f32>> {
+pub fn find_nozzle(image: impl Into<GrayImage>) -> Option<Point<f64>> {
   let image = contrast(&image.into(), 15.0);
   let contours = find_contours::<i32>(&image);
 
@@ -15,11 +15,11 @@ pub fn find_nozzle(image: impl Into<GrayImage>) -> Option<Point<f32>> {
     .filter(|c| c.border_type == imageproc::contours::BorderType::Hole)
     .map(|c| {
       let polygon = min_area_rect(&c.points);
-      let x = polygon.iter().fold(0.0, |x, p| x + p.x as f32) / polygon.len() as f32;
-      let y = polygon.iter().fold(0.0, |y, p| y + p.y as f32) / polygon.len() as f32;
+      let x = polygon.iter().fold(0.0, |x, p| x + p.x as f64) / polygon.len() as f64;
+      let y = polygon.iter().fold(0.0, |y, p| y + p.y as f64) / polygon.len() as f64;
       Point { x, y }
     })
     .collect::<Vec<_>>();
 
-  super::find_most_center(&centers, image.width() as f32).cloned()
+  super::find_most_center(&centers, image.width() as f64).cloned()
 }

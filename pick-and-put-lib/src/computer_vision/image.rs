@@ -25,7 +25,7 @@ impl ImageWasm {
     use imageproc::drawing::draw_hollow_polygon_mut;
 
     // Draw a hollow rectangle on the image
-    draw_hollow_polygon_mut(&mut self.0, &rect.polygon(), image::Rgb([255, 0, 0]));
+    draw_hollow_polygon_mut(&mut self.0, &rect.polygon_f32(), image::Rgb([255, 0, 0]));
   }
 
   #[cfg_attr(feature = "wasm", wasm_bindgen(js_name = "toWebp"))]

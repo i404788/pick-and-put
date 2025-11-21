@@ -10,10 +10,12 @@ use ulid::Ulid;
 use crate::{
   PnpError,
   active_run::{ActiveRun, ActiveRunStep},
-  database::{CompDef, Feeder, NozzleDef, ProgramDef, ProgramDefComp},
-  head::{NOZZLE_COUNT, OffsetsToHead, is_head_xy_ok},
+  database::{
+    CompDef, Feeder, NozzleDef, ProgramDef, ProgramDefComp,
+    singletons::{NozzlesAttached, OffsetsToHead, SingletonModel},
+  },
+  head::{NOZZLE_COUNT, is_head_xy_ok},
   math::Vec3,
-  nozzle::NozzlesAttached,
 };
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -61,7 +63,7 @@ impl NozzleMemory {
     let mut definitions: BTreeMap<u8, NozzleDef> = BTreeMap::new();
     let table = Table::<NozzleDef>::new();
 
-    for (nozzle_id, def_id) in NozzlesAttached::get().nozzles.iter() {
+    for (nozzle_id, def_id) in NozzlesAttached::load().nozzles.iter() {
       let nozzle_def = table.get_one(*def_id)?.unarchived()?;
       definitions.insert(*nozzle_id, nozzle_def);
     }
@@ -367,8 +369,8 @@ pub fn gen_steps(
 
           steps_placedown.push(ActiveRunStep::PlaceDown {
             nozzle_id: *nozzle_id,
-            pcb_x: placedown_at.x,
-            pcb_y: placedown_at.y,
+            pcb_x: placedown_at.x as f64,
+            pcb_y: placedown_at.y as f64,
             rotation: placedown_at.angle.unwrap_or(0.0),
             comp_def_id: job.def.id,
           });

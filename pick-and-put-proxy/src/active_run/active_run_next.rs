@@ -66,7 +66,7 @@ async fn run_next(active: &mut ActiveRun, cache: &StepCache) -> crate::Result<Ac
       crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Unblock).await?;
       crate::conveyor::conveyor_action(&crate::conveyor::ConveyorAction::Lower).await?;
 
-      crate::conveyor::conveyor_set_track_size(pcb_height + 0.1).await?;
+      crate::conveyor::conveyor_set_track_size(pcb_height as f32 + 0.1).await?;
 
       let nozzleman = crate::nozzle::get_nozzleman().await;
       nozzleman.reset().await?;
@@ -79,9 +79,12 @@ async fn run_next(active: &mut ActiveRun, cache: &StepCache) -> crate::Result<Ac
     ActiveRunNext::ConveyerMove => {
       let conveyorman = get_conveyorman().await;
 
-      tokio::time::timeout(Duration::from_secs(5), conveyorman.load_pcb(pcb_width))
-        .await
-        .map_err(|_| crate::PnpError::UnexpectedError("Timeout loading pcb".to_string()))??;
+      tokio::time::timeout(
+        Duration::from_secs(5),
+        conveyorman.load_pcb(pcb_width as f32),
+      )
+      .await
+      .map_err(|_| crate::PnpError::UnexpectedError("Timeout loading pcb".to_string()))??;
 
       active.matrix_pcb = None;
 
@@ -179,9 +182,12 @@ async fn run_next(active: &mut ActiveRun, cache: &StepCache) -> crate::Result<Ac
     // Unload current PCB
     let conveyorman = get_conveyorman().await;
 
-    tokio::time::timeout(Duration::from_secs(5), conveyorman.clear_pcb(pcb_width))
-      .await
-      .map_err(|_| crate::PnpError::UnexpectedError("Timeout unloading pcb".to_string()))??;
+    tokio::time::timeout(
+      Duration::from_secs(5),
+      conveyorman.clear_pcb(pcb_width as f32),
+    )
+    .await
+    .map_err(|_| crate::PnpError::UnexpectedError("Timeout unloading pcb".to_string()))??;
   }
 
   Ok(next_action)

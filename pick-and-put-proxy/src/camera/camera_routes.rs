@@ -35,7 +35,8 @@ async fn __capture_xy(position: HeadMoveTo, args: CaptureArgs) -> crate::Result<
     ..
   } = moveman.status().await?
   {
-    let (align, camera) = nearest_camera_head(current_x, current_y, position.x, position.y);
+    let (align, camera) =
+      nearest_camera_head(current_x.into(), current_y.into(), position.x, position.y);
     move_wait(HeadMoveTo {
       x: position.x,
       y: position.y,
@@ -84,10 +85,10 @@ async fn capture_all_nozzles(
 #[handler(query, name = "captureBig")]
 async fn capture_big(
   _ctx: (),
-  x: f32,
-  y: f32,
-  width: f32,
-  height: f32,
+  x: f64,
+  y: f64,
+  width: f64,
+  height: f64,
   args: CaptureArgs,
 ) -> crate::Result<ImageEntry> {
   Ok(

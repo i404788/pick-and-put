@@ -15,8 +15,8 @@ pub enum Align {
 #[qubit::ts(optional_fields)]
 #[derive(Default, Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct HeadMoveTo {
-  pub x: f32,
-  pub y: f32,
+  pub x: f64,
+  pub y: f64,
   pub align: Align,
   pub speed: Option<f32>,
   pub acceleration: Option<f32>,
@@ -30,7 +30,7 @@ impl TryFrom<HeadMoveTo> for Waypoint {
     ensure!(ARG, y <= 600.0, "Y must be no more than 600.0 (got {y})");
     ensure!(ARG, x >= 0.0, "X must be non-negative (got: {x})");
     ensure!(ARG, x <= 616.0, "X must be no more than 616.0 (got {x})");
-    let mut cmd = Waypoint::new(x, y);
+    let mut cmd = Waypoint::new(x as f32, y as f32);
     if let Some(speed) = value.speed {
       cmd = cmd.with_speed(speed);
     }
@@ -46,7 +46,7 @@ impl HeadMoveTo {
   pub const BASE_SPEED: f32 = 300.0;
   pub const BASE_ACCEL: f32 = 1000.0;
 
-  pub fn new(x: f32, y: f32, align: Align) -> Self {
+  pub fn new(x: f64, y: f64, align: Align) -> Self {
     Self {
       x,
       y,
@@ -55,7 +55,7 @@ impl HeadMoveTo {
     }
   }
 
-  pub fn new_center(x: f32, y: f32) -> Self {
+  pub fn new_center(x: f64, y: f64) -> Self {
     Self {
       x,
       y,
@@ -65,7 +65,7 @@ impl HeadMoveTo {
   }
 
   pub fn with_speed_prec(mut self, prec: f32) -> Self {
-    let prec = prec.clamp(0.0, 7.0);
+    let prec = prec.clamp(0.0, 8.0);
 
     self.speed = Some(Self::BASE_SPEED * prec);
     self.acceleration = Some(Self::BASE_ACCEL * prec);
@@ -73,7 +73,7 @@ impl HeadMoveTo {
     self
   }
 
-  pub fn new_nozzle(x: f32, y: f32, nozzle: u8) -> Self {
+  pub fn new_nozzle(x: f64, y: f64, nozzle: u8) -> Self {
     Self {
       x,
       y,
@@ -92,7 +92,7 @@ impl HeadMoveTo {
     self
   }
 
-  // pub fn with_matrix(mut self, matrix: &nalgebra::Matrix3<f32>) -> Self {
+  // pub fn with_matrix(mut self, matrix: &nalgebra::Matrix3<f64>) -> Self {
   //   let point = nalgebra::Point2::new(self.x, self.y);
   //   let transformed_point = matrix.transform_point(&point);
   //   self.x = transformed_point.x;

@@ -2,10 +2,9 @@ use image::Luma;
 use imageproc::point::Point;
 use pick_and_put_lib::computer_vision::find_fiducial_inverted;
 
-use crate::head::convert_to_center_mm;
-
-use super::OffsetsToHead;
 use crate::camera::CameraSide;
+use crate::database::singletons::{OffsetsToHead, SingletonModel};
+use crate::head::convert_to_center_mm;
 
 pub async fn offsets_scan_cameras() -> crate::Result<()> {
   let mut current = OffsetsToHead::load();
@@ -22,7 +21,7 @@ pub async fn offsets_scan_cameras() -> crate::Result<()> {
   Ok(())
 }
 
-async fn offsets_scan_camera(offset_x: f32, side: CameraSide) -> crate::Result<Point<f32>> {
+async fn offsets_scan_camera(offset_x: f64, side: CameraSide) -> crate::Result<Point<f64>> {
   use crate::camera::{CaptureArgs, capture};
   use crate::head::{HeadMoveTo, move_wait as move_head};
 
@@ -35,7 +34,7 @@ async fn offsets_scan_camera(offset_x: f32, side: CameraSide) -> crate::Result<P
   let mut tries = 10;
   let (cam_x, cam_y) = crate::position::Position::CameraBack.get_xy()?;
   let mut offset_x = offset_x;
-  let mut offset_y = 0.0f32;
+  let mut offset_y = 0.0f64;
   loop {
     tries -= 1;
 
@@ -59,7 +58,7 @@ async fn offsets_scan_camera(offset_x: f32, side: CameraSide) -> crate::Result<P
       .save(format!("./camera_{tries}.png"))
       .unwrap();
 
-    let image_width = image.width() as f32; // To make it a center point.
+    let image_width = image.width() as f64; // To make it a center point.
     let scan = convert_to_center_mm(scan, image_width, side);
 
     log::info!("Scanned offset of {scan:?}");

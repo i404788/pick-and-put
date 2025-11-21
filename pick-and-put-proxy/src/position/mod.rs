@@ -7,10 +7,10 @@ use crate::database::Feeder;
 pub enum Position {
   Feeder(#[ts(as = "String")] ulid::Ulid),
   OnPcb {
-    x: f32,
-    y: f32,
-    pcb_width: f32,
-    pcb_height: f32,
+    x: f64,
+    y: f64,
+    pcb_width: f64,
+    pcb_height: f64,
   },
   CameraBack,
   CameraFront,
@@ -18,24 +18,24 @@ pub enum Position {
   Pcb,
 }
 
-pub const CAM_FRONT: (f32, f32) = (319.0, 7.3);
-pub const CAM_BACK: (f32, f32) = (320.4, 514.822);
+pub const CAM_FRONT: (f64, f64) = (319.0, 7.3);
+pub const CAM_BACK: (f64, f64) = (320.4, 514.822);
 
 impl Position {
-  // const FEEDER_1_17: (f32, f32) = (-66.52499, 6.5730003);
-  // const FEEDER_18_33: (f32, f32) = (374.119, 6.5730003);
+  // const FEEDER_1_17: (f64, f64) = (-66.52499, 6.5730003);
+  // const FEEDER_18_33: (f64, f64) = (374.119, 6.5730003);
 
-  // const FEEDER_34_50: (f32, f32) = (-71.4, 515.537);
-  // const FEEDER_51_66: (f32, f32) = (369.535, 515.537);
+  // const FEEDER_34_50: (f64, f64) = (-71.4, 515.537);
+  // const FEEDER_51_66: (f64, f64) = (369.535, 515.537);
 
-  // const FEEDER_OFFSET: f32 = 21.0;
+  // const FEEDER_OFFSET: f64 = 21.0;
 
-  pub const WASTE: (f32, f32) = (350.0, 400.0);
+  pub const WASTE: (f64, f64) = (350.0, 400.0);
 
-  const BOARD_BOTTOM_RIGHT: (f32, f32) = (532.1, 91.3);
+  const BOARD_BOTTOM_RIGHT: (f64, f64) = (532.1, 91.3);
 
   // FIXME: allow for table-cache
-  pub fn get_xy(&self) -> crate::Result<(f32, f32)> {
+  pub fn get_xy(&self) -> crate::Result<(f64, f64)> {
     let result = match self {
       // Position::Feeder(feeder_id) => {
       //   let (start_x, y) = match feeder_id {
@@ -59,7 +59,7 @@ impl Position {
       //     _ => unreachable!(),
       //   };
 
-      //   let offset_x = Position::FEEDER_OFFSET * offset_times as f32;
+      //   let offset_x = Position::FEEDER_OFFSET * offset_times as f64;
       //   (start_x + offset_x, y)
       // }
       Position::Feeder(feeder_id) => {
@@ -68,7 +68,10 @@ impl Position {
         let entry = table.get_one(*feeder_id)?;
         let feeder = entry.unarchived()?;
 
-        (feeder.origin.position.x, feeder.origin.position.y)
+        (
+          feeder.origin.position.x as f64,
+          feeder.origin.position.y as f64,
+        )
       }
       Position::OnPcb {
         x,
@@ -94,11 +97,11 @@ impl Position {
     Ok(result)
   }
 
-  pub fn into_xy(self) -> crate::Result<(f32, f32)> {
+  pub fn into_xy(self) -> crate::Result<(f64, f64)> {
     self.get_xy()
   }
 
-  pub fn into_point(self) -> crate::Result<nalgebra::Point2<f32>> {
+  pub fn into_point(self) -> crate::Result<nalgebra::Point2<f64>> {
     let (x, y) = self.into_xy()?;
     Ok(nalgebra::Point2::new(x, y))
   }
@@ -106,7 +109,7 @@ impl Position {
 
 pub mod routes {
   #[qubit::handler(query, name = "positionOf")]
-  pub fn position_of(_ctx: crate::RouteCtx, pos: super::Position) -> crate::Result<(f32, f32)> {
+  pub fn position_of(_ctx: crate::RouteCtx, pos: super::Position) -> crate::Result<(f64, f64)> {
     pos.into_xy()
   }
 }

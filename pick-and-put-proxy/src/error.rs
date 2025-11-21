@@ -62,7 +62,7 @@ pub enum PnpError {
   },
 
   #[error("No fiducial detected at ({x}, {y})")]
-  FailedFiducialDetection { x: f32, y: f32 },
+  FailedFiducialDetection { x: f64, y: f64 },
 
   #[error("Missing any nozzle for component {component_id} in program {program_id}")]
   NoAllowedNozzlesForComponent {
@@ -71,7 +71,7 @@ pub enum PnpError {
   },
 
   #[error("While scanning {scan} offset, second scan out of bounds x: {x}, y: {y}")]
-  OffsetScanFailedSecondScan { scan: &'static str, x: f32, y: f32 },
+  OffsetScanFailedSecondScan { scan: &'static str, x: f64, y: f64 },
 
   #[error("No active run compiled")]
   NoActiveRun,
@@ -119,11 +119,5 @@ impl From<feox_db::FeoxDbError> for PnpError {
 impl From<TryFromSliceError> for PnpError {
   fn from(err: TryFromSliceError) -> Self {
     PnpError::Deserialize(err.to_string())
-  }
-}
-
-impl From<fjall::Error> for PnpError {
-  fn from(err: fjall::Error) -> Self {
-    PnpError::Database(err.to_string())
   }
 }

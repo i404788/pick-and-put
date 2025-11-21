@@ -6,7 +6,7 @@ use nalgebra::*;
 /// Keep in mind that `dataset A` is NOT the expected values, but the actual values
 /// Not to confuse with the `dataset B` which are the expected values!
 ///
-pub fn get_matrix(expected: &[Vector2<f32>], received: &[Vector2<f32>]) -> Matrix3<f32> {
+pub fn get_matrix(expected: &[Vector2<f64>], received: &[Vector2<f64>]) -> Matrix3<f64> {
   // Dataset A is the actual values
   let dataset_a = Matrix2xX::from_columns(expected);
   // Dataset B is the expected values
@@ -49,12 +49,12 @@ pub fn get_matrix(expected: &[Vector2<f32>], received: &[Vector2<f32>]) -> Matri
 mod tests {
   use super::*;
 
-  fn round_point<F: Into<Point2<f32>>>(point: F) -> Point2<f32> {
+  fn round_point<F: Into<Point2<f64>>>(point: F) -> Point2<f64> {
     let p = point.into();
     Point2::new(p.x.round(), p.y.round())
   }
 
-  const EXPECTED: [Vector2<f32>; 4] = [
+  const EXPECTED: [Vector2<f64>; 4] = [
     Vector2::new(0.0, 0.0),
     Vector2::new(0.0, 2.0),
     Vector2::new(2.0, 2.0),

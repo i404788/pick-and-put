@@ -1,5 +1,4 @@
 mod error;
-mod keyspace;
 mod stream_mjpeg;
 
 pub use error::*;

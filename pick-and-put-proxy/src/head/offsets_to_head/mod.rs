@@ -2,16 +2,14 @@ mod offsets_db;
 mod offsets_scan_cameras;
 mod offsets_scan_nozzles;
 
-pub(crate) use offsets_db::*;
-
 pub use offsets_scan_cameras::*;
 pub use offsets_scan_nozzles::*;
 
 use super::Align;
 use imageproc::point::Point;
 
-pub fn get_aligned_xy(x: f32, y: f32, align: &Align) -> crate::Result<(f32, f32)> {
-  use offsets_db::OffsetsToHead;
+pub fn get_aligned_xy(x: f64, y: f64, align: &Align) -> crate::Result<(f64, f64)> {
+  use crate::database::singletons::{OffsetsToHead, SingletonModel};
 
   match align {
     Align::Center => Ok((x, y)),
@@ -35,10 +33,10 @@ pub fn get_aligned_xy(x: f32, y: f32, align: &Align) -> crate::Result<(f32, f32)
 }
 
 pub(crate) fn convert_to_center_mm(
-  src: Point<f32>,
-  image_size: f32,
+  src: Point<f64>,
+  image_size: f64,
   side: crate::CameraSide,
-) -> Point<f32> {
+) -> Point<f64> {
   let offset = image_size / 2.0;
   let src = Point::new(src.x - offset, src.y - offset);
   Point::new(crate::px_to_mm(src.x, side), crate::px_to_mm(src.y, side))

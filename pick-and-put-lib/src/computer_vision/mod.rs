@@ -12,7 +12,7 @@ pub use image::*;
 
 use imageproc::point::Point;
 
-pub(crate) fn find_most_center(points: &[Point<f32>], size: f32) -> Option<&Point<f32>> {
+pub(crate) fn find_most_center(points: &[Point<f64>], size: f64) -> Option<&Point<f64>> {
   if points.len() < 2 {
     return points.first();
   }

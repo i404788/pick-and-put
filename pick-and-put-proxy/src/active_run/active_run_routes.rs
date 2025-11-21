@@ -25,10 +25,10 @@ async fn get_program() -> crate::Result<ActiveRun> {
 
 #[inline(always)]
 async fn active_program_align(
-  pcb_x: f32,
-  pcb_y: f32,
+  pcb_x: f64,
+  pcb_y: f64,
   nozzle_id: Option<u8>,
-) -> crate::Result<Point2<f32>> {
+) -> crate::Result<Point2<f64>> {
   let active = get_program().await?;
   let (pcb_width, pcb_height) = active.program.board_size;
 
@@ -45,8 +45,8 @@ async fn active_program_align(
     return Position::OnPcb {
       x: point.x,
       y: point.y,
-      pcb_width,
-      pcb_height,
+      pcb_width: pcb_width as f64,
+      pcb_height: pcb_height as f64,
     }
     .into_point();
   }
@@ -54,8 +54,8 @@ async fn active_program_align(
   Position::OnPcb {
     x: point.x,
     y: point.y,
-    pcb_width,
-    pcb_height,
+    pcb_width: pcb_width as f64,
+    pcb_height: pcb_height as f64,
   }
   .into_point()
 }
@@ -118,8 +118,8 @@ async fn step_to(_ctx: (), next: active_run_next::ActiveRunNext) -> crate::Resul
 #[qubit::handler(mutation, name = "pcbXYCapture")]
 async fn pcb_xy_capture(
   _ctx: (),
-  x: f32,
-  y: f32,
+  x: f64,
+  y: f64,
   nozzle_id: Option<u8>,
 ) -> crate::Result<ImageEntry> {
   let point = active_program_align(x, y, nozzle_id).await?;
@@ -149,7 +149,7 @@ async fn pcb_xy_capture(
 }
 
 #[qubit::handler(mutation, name = "pcbXYPoint")]
-async fn pcb_xy_point(_ctx: (), x: f32, y: f32, nozzle_id: u8) -> crate::Result<()> {
+async fn pcb_xy_point(_ctx: (), x: f64, y: f64, nozzle_id: u8) -> crate::Result<()> {
   let point = active_program_align(x, y, Some(nozzle_id)).await?;
   move_wait(head::HeadMoveTo {
     x: point.x,
@@ -226,7 +226,7 @@ async fn get_matrix(_ctx: (), nozzle_id: Option<u8>) -> crate::Result<String> {
   // Get the current active program
   let program = get_program().await?;
 
-  let mut result = nalgebra::Matrix3::<f32>::identity();
+  let mut result = nalgebra::Matrix3::identity();
   if let Some(ref matrix_pcb) = program.matrix_pcb {
     result *= matrix_pcb;
   }

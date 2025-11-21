@@ -17,8 +17,8 @@ use super::NozzlePosition;
 #[qubit::ts]
 pub enum PlacedownTo {
   Place {
-    x: f32,
-    y: f32,
+    x: f64,
+    y: f64,
     z: Option<f32>,
     rotation: Option<f32>,
   },

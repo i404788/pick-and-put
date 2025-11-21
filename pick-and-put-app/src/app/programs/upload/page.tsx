@@ -98,6 +98,7 @@ export default function ProgramsPage() {
         $svg(svg_url)
 
         const kicadAllComps = kicad.getComponents();
+        console.log(kicadAllComps.map(v => [v.x, v.y]))
         const kicadComps = kicadAllComps.filter((c) => !c.fiducial && !c.ignore);
 
         const footprintIds = kicadComps
@@ -156,6 +157,7 @@ export default function ProgramsPage() {
           }
         }
 
+        console.log('comps', comps);
         $compDefs(Object.values(foundComps).filter((v) => !!v));
         $mods(mods);
 

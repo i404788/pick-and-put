@@ -5,17 +5,20 @@ use std::{
 };
 
 use axum::routing::{get, post};
-use feox_db::{DatabaseModel, Table};
+use feox_db::Table;
 use log::*;
 use pick_and_put_proxy::{
-  axum_file_handler, database::Feeder, get_router, math::Vec3, stream_mjpeg,
+  axum_file_handler,
+  database::Feeder,
+  database::{dump_to, restore_from},
+  get_router,
+  math::Vec3,
+  stream_mjpeg,
 };
-use serde::{Serialize, de::DeserializeOwned};
 use tokio::{net::TcpListener, spawn};
 use tower_http::{cors::CorsLayer, services::ServeDir};
 
 use clap::{Parser, Subcommand};
-use ulid::Ulid;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -69,9 +72,6 @@ enum Commands {
     #[arg(id = "input")]
     input: PathBuf,
   },
-
-  /// Restore database from directory
-  UpdateHeadNozzleOffset,
 }
 
 fn preload_db(update_existing: bool) {
@@ -195,66 +195,6 @@ async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
   qubit_handle.stop().unwrap();
 }
 
-// TODO: convert to facet-json?
-pub fn dump_to<T: DatabaseModel + Serialize>(dir: &Path) {
-  let table = feox_db::Table::<T>::new();
-  if table.is_empty().unwrap() {
-    println!("table {} empty, skipping", T::partition());
-    return;
-  }
-  let dump: Vec<_> = table
-    .iter()
-    .map(|v| {
-      println!("Key {:?}", v.key);
-      (
-        ulid::Ulid::try_from(v.key.clone()).unwrap(),
-        v.unarchived().unwrap(),
-      )
-    })
-    .collect();
-  let partition = <T as feox_db::DatabaseModel>::partition();
-  let file =
-    std::fs::File::create(dir.join(format!("{}.json", partition))).expect("Could not create file!");
-  println!("Dumped {}", partition);
-  serde_json::to_writer(file, &dump).unwrap();
-}
-
-// #[derive(serde::Deserialize)]
-// pub struct UlidEntry<T>(
-//   #[serde(with = "ulid::serde::ulid_as_uuid")] pub ulid::Ulid,
-//   pub T,
-// );
-
-pub fn restore_from<T: DatabaseModel + DeserializeOwned>(dir: &Path, clear: bool) {
-  let table = feox_db::Table::<T>::new();
-  let partition = <T as feox_db::DatabaseModel>::partition();
-
-  let file_path = dir.join(format!("{}.json", partition));
-  if !file_path.exists() {
-    println!("{:?} doesn't exist, skipping", file_path);
-    return;
-  }
-
-  println!("Restoring path: {file_path:?}");
-  let file = std::fs::File::open(file_path).expect("Could not create file!");
-
-  let data: Vec<(Ulid, T)> = serde_json::from_reader(file).unwrap();
-  let data_len = data.len();
-
-  if clear {
-    let table = table
-      .clear(Some(data.into_iter().map(|v| (v.0, v.1))))
-      .unwrap();
-    println!("Approx len: {}", table.approx_len());
-  } else {
-    for entry in &data {
-      table.set_one(entry.0, &entry.1).unwrap();
-    }
-  }
-
-  println!("Restored {partition}, {} records", data_len);
-}
-
 #[tokio::main]
 async fn main() {
   env_logger::init();
@@ -285,16 +225,12 @@ async fn main() {
       dump_to::<ImageEntry>(output);
       dump_to::<CompDef>(output);
       dump_to::<Feeder>(output);
+      dump_singleton::<NozzlesAttached>(output);
+      dump_singleton::<OffsetsToHead>(output);
 
       println!("Database dumped to {output:?}");
     }
 
-    Commands::UpdateHeadNozzleOffset => {
-      use crate::head::offset_to_head::offsets_db::*;
-      let offset = OffsetToHead::load();
-      offset.y -= 0.22;
-      offset.save()
-    }
     Commands::RestoreDatabase { clear, input } => {
       use pick_and_put_proxy::database::*;
       restore_from::<Tray>(input, *clear);
@@ -303,6 +239,8 @@ async fn main() {
       restore_from::<ImageEntry>(input, *clear);
       restore_from::<CompDef>(input, *clear);
       restore_from::<Feeder>(input, *clear);
+      restore_singleton::<NozzlesAttached>(input);
+      restore_singleton::<OffsetsToHead>(input);
     }
     Commands::Bindings { path } => {
       let router = get_router();

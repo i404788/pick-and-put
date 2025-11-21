@@ -11,11 +11,11 @@ export async function captureXY({
 }: {
   api: Api;
   modal: HookAPI;
-  nozzleId: number;
+  nozzleId?: number;
   x: number;
   y: number;
 }) {
-  const image = await api.activeRun.pcbXYCapture.mutate(x, y, nozzleId).then(unwrap);
+  const image = await api.activeRun.pcbXYCapture.mutate(x, y, nozzleId ?? null).then(unwrap);
 
   const webp = await getRawWebP(image, api);
   const src = await quickCrosshair(webp);

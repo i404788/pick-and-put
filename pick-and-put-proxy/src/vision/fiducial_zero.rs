@@ -26,7 +26,7 @@ const VALUE_CUTOFF: f32 = 52342120.0;
 /// Find the fiducial zero in the image.
 /// Returns the center of the fiducial if found, otherwise None.
 ///
-pub fn find_fiducial_zero(image: GrayImage) -> crate::Result<Option<Point2<f32>>> {
+pub fn find_fiducial_zero(image: GrayImage) -> crate::Result<Option<Point2<f64>>> {
   use imageproc::template_matching::{MatchTemplateMethod, find_extremes};
   let resized = resize(
     &image,
@@ -49,5 +49,5 @@ pub fn find_fiducial_zero(image: GrayImage) -> crate::Result<Option<Point2<f32>>
   let x = (extremes.min_value_location.0) + TEMPLATE.width() / 2;
   let y = (extremes.min_value_location.1) + TEMPLATE.height() / 2;
 
-  Ok(Some(Point2::new(x as f32, y as f32) * RESIZE as f32))
+  Ok(Some(Point2::new(x as f64, y as f64) * RESIZE as f64))
 }

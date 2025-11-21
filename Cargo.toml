@@ -7,4 +7,5 @@ serde = { version = "1.0.219", features = ["derive"] }
 thiserror = "2.0.12"
 ciborium = "0.2.2"
 
+# imageproc = "*"
 imageproc = { git = "https://github.com/i404788/imageproc.git"}

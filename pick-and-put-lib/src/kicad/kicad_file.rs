@@ -1,6 +1,5 @@
-use imageproc::{geometry::min_area_rect, point::Point};
 use kicad_parser::{
-  common::{BoundingBox, GetBoundingBox},
+  common::{BoundingBox, GetBoundingBox, Point},
   pcb_file::PcbFile,
 };
 use wasm_bindgen::prelude::*;
@@ -91,14 +90,12 @@ impl KicadPcbFile {
         .clone()
         .expect("Footprint without position?");
 
-      // AABB for the pads of the  *rotated* component
-      // Purely to find the new center
-      // min_area_rect(points)
+      // NOTE: min_area seems to break for single pads?
       let mut pad_points = Vec::new();
 
       for pad in footprint.pads.iter() {
-        let pad_pos = anchor.transform_position(&pad.position);
         if pad.layers.contains(&layer) {
+          let pad_pos = anchor.transform_position(&pad.position);
           let rel_start = pad_pos.transform_angle(pad.size);
 
           // Derived from SVG pad rendering algo
@@ -113,17 +110,22 @@ impl KicadPcbFile {
         }
       }
 
-      let bounds = min_area_rect(&pad_points);
-      let sum = bounds.into_iter().reduce(|acc, e| acc + e).unwrap();
-      let (nx, ny) = (sum.x / 4., sum.y / 4.);
+      let bbox = BoundingBox::from_points(&pad_points);
+      // let bounds = min_area_rect(&pad_points);
+      let (nx, ny) = bbox.center();
 
-      if let Some(ref mut x) = component.x {
-        *x = nx - offset_x;
-      }
-
-      if let Some(ref mut y) = component.y {
-        *y = ny - offset_y;
-      }
+      web_sys::console::log_1(
+        &format_args!("pre {} {}", component.x, component.y)
+          .to_string()
+          .into(),
+      );
+      component.x = nx - offset_x;
+      component.y = ny - offset_y;
+      web_sys::console::log_1(
+        &format_args!("post {} {}", component.x, component.y)
+          .to_string()
+          .into(),
+      );
 
       out.push(component);
     }
@@ -136,11 +138,11 @@ impl KicadPcbFile {
     let mut all = self
       .get_components()?
       .iter()
-      .filter(|c| c.fiducial && c.x.is_some() && c.y.is_some())
+      .filter(|c| c.fiducial)
       .map(|c| FiducialPoint {
         name: Some(c.name.clone()),
-        x: c.x.unwrap(),
-        y: c.y.unwrap(),
+        x: c.x,
+        y: c.y,
         inverted: invert_primary,
       })
       .collect::<Vec<_>>();

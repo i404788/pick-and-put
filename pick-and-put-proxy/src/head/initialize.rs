@@ -34,8 +34,8 @@ pub async fn initialize(force: bool) -> crate::Result<()> {
     let resp = find_fiducial_zero(image.clone())?;
 
     if let Some(resp) = &resp {
-      let center_x = -px_to_mm(resp.x - image.width() as f32 / 2.0, CameraSide::Left);
-      let center_y = px_to_mm(resp.y - image.height() as f32 / 2.0, CameraSide::Left);
+      let center_x = -px_to_mm(resp.x - image.width() as f64 / 2.0, CameraSide::Left);
+      let center_y = px_to_mm(resp.y - image.height() as f64 / 2.0, CameraSide::Left);
 
       if center_x.abs() < 0.05 && center_y.abs() < 0.05 {
         info!("Found fiducial at {expected_x}; {expected_y}");

@@ -11,8 +11,8 @@ pub enum CameraSide {
 }
 
 impl CameraSide {
-  pub fn image_max_size(self) -> f32 {
-    Camera::from(self.clone()).max_size() as f32
+  pub fn image_max_size(self) -> f64 {
+    Camera::from(self.clone()).max_size() as f64
   }
 }
 

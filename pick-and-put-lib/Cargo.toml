@@ -12,7 +12,8 @@ serde = { workspace = true }
 thiserror = {  workspace = true }
 ciborium = {  workspace = true }
 
-kicad-parser = { optional = true, version = "0.0.5", registry = "devd" }
+# kicad-parser = { optional = true, version = "0.0.5", registry = "devd" }
+kicad-parser = { path = "../../kicad-parser-rs", optional = true}
 wasm-bindgen = { optional = true, version = "0.2.84" }
 web-sys = { optional = true, version = "0.3.77", features = ["console", "Request", "Window"] }
 js-sys = { optional = true, version = "0.3.77" }
@@ -20,7 +21,6 @@ paste = "1.0.15"
 
 imageproc = { workspace = true }
 wasm-bindgen-futures = { optional = true, version = "0.4.50" }
-tarpc = "0.36.0"
 nalgebra = "0.34.0"
 
 xxhash-rust = { version = "0.8.15", features = ["xxh3"] }

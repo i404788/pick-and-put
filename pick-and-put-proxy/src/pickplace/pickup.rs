@@ -183,8 +183,8 @@ pub async fn pickup(
     },
     move_wait(
       head::HeadMoveTo::new_nozzle(
-        nozzle_transform.position.x,
-        nozzle_transform.position.y,
+        nozzle_transform.position.x as f64,
+        nozzle_transform.position.y as f64,
         nzid,
       )
       .with_speed_prec(speed_prec),

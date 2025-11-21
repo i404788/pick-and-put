@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
-use std::f32::consts::PI;
+use std::f64::consts::PI;
 
 use feox_db::Table;
 use image::GrayImage;
 use image::{DynamicImage, Rgba};
 use nalgebra::{Matrix3, Vector2};
 use pick_and_put_lib::computer_vision::find_bounding_rect;
-use protocol::math::RangeFieldF32;
+use protocol::math::{RangeFieldF32, RangeFieldF64};
 
 use crate::active_run::{ActiveRunNext, active_run_step_continues};
 use crate::camera::mm_to_px;
@@ -31,8 +31,8 @@ pub enum ActiveRunStep {
 
   PlaceDown {
     nozzle_id: u8,
-    pcb_x: f32,
-    pcb_y: f32,
+    pcb_x: f64,
+    pcb_y: f64,
     rotation: f32,
     #[ts(as = "String")]
     comp_def_id: ulid::Ulid,
@@ -129,7 +129,7 @@ impl ActiveRunStep {
             x,
             y,
             z: Some(0.0 + comp_def.size_z.unwrap_or(0.0)),
-            rotation: Some(scan.placement_angle - rotation_error.to_degrees()),
+            rotation: Some((scan.placement_angle - rotation_error.to_degrees()) as f32),
           },
         })
         .await?;
@@ -226,7 +226,7 @@ impl ActiveRunStep {
 
         let moveman = get_moveman().await;
         let status: HeadPosition = moveman.status().await?.try_into()?;
-        let side = nearest_camera_frame(status.current_x, status.current_y);
+        let side = nearest_camera_frame(status.current_x.into(), status.current_y.into());
 
         let mut scan_process = tokio::task::JoinSet::new();
 
@@ -257,7 +257,7 @@ impl ActiveRunStep {
 
           let comp_def = comp_def.clone();
           let nozzle_id = *nozzle_id;
-          let placement_angle = program_comp.angle.unwrap_or(0.0);
+          let placement_angle = program_comp.angle.unwrap_or(0.0) as f64;
           scan_process.spawn_blocking(move || {
             (
               nozzle_id,
@@ -301,11 +301,11 @@ impl ActiveRunStep {
 }
 
 /// In radians
-fn find_nearest_scan_theta(scan_angle: f32, placement_angle: f32) -> f32 {
+fn find_nearest_scan_theta(scan_angle: f64, placement_angle: f64) -> f64 {
   let field = -(PI / 4.0)..=(PI / 4.0);
 
-  let scan_angle = RangeFieldF32::new(scan_angle, &field);
-  let placement_angle = RangeFieldF32::new(placement_angle, &field);
+  let scan_angle = RangeFieldF64::new(scan_angle, &field);
+  let placement_angle = RangeFieldF64::new(placement_angle, &field);
   println!("scan {scan_angle:?} {placement_angle:?}");
 
   // Negative scan angle since it's inverted compared to placement angle
@@ -345,7 +345,7 @@ async fn capture_component(
 
   // FIXME: ref table feeder & nearest cam
   let pos = POSITION.cloned().await;
-  let side = nearest_camera_frame(pos.current_x, pos.current_y);
+  let side = nearest_camera_frame(pos.current_x as f64, pos.current_y as f64);
   let (cam_x, cam_y) = match side {
     CameraSide::Back => Position::CameraBack.into_xy()?,
     CameraSide::Front => Position::CameraFront.into_xy()?,
@@ -368,7 +368,7 @@ async fn capture_component(
   let component_size = comp_def
     .size_x
     .unwrap_or(10.)
-    .max(comp_def.size_y.unwrap_or(10.));
+    .max(comp_def.size_y.unwrap_or(10.)) as f64;
   let cam_size = mm_to_px(component_size * 2., CameraSide::Front).ceil() as usize;
   args.force_size = Some(cam_size.clamp(200, 960));
   log::info!(
@@ -390,10 +390,10 @@ fn analyze_component_scan(
   nozzle_id: u8,
   side: CameraSide,
   comp_def: &database::CompDef,
-  placement_angle: f32,
+  placement_angle: f64,
 ) -> crate::Result<Option<super::NozzleScan>> {
-  let img_width = gray_img.width() as f32;
-  let img_height = gray_img.height() as f32;
+  let img_width = gray_img.width() as f64;
+  let img_height = gray_img.height() as f64;
   let dyn_img: DynamicImage = gray_img.clone().into();
 
   let Some(rect) = find_bounding_rect(&gray_img.into()) else {
@@ -407,8 +407,8 @@ fn analyze_component_scan(
   if comp_def.size_x.is_some() && comp_def.size_y.is_some() {
     let got_w = px_to_mm(rect.width(), CameraSide::Back);
     let got_h = px_to_mm(rect.height(), CameraSide::Back);
-    let exp_w = comp_def.size_x.unwrap();
-    let exp_h = comp_def.size_y.unwrap();
+    let exp_w = comp_def.size_x.unwrap() as f64;
+    let exp_h = comp_def.size_y.unwrap() as f64;
     let t = 0.50; // Tolerance
 
     let vertically = (got_w - exp_w).abs() < t && (got_h - exp_h).abs() < t;
@@ -424,7 +424,7 @@ fn analyze_component_scan(
     .with_drawn(|img| {
       use imageproc::drawing::*;
       if rect.nonzero_size() {
-        draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+        draw_hollow_polygon_mut(img, &rect.polygon_f32(), Rgba([255, 0, 0, 255]));
       }
     })
     .publish();
@@ -446,7 +446,7 @@ fn analyze_component_scan(
     .with_drawn(|img| {
       use imageproc::drawing::*;
       if rect.nonzero_size() {
-        draw_hollow_polygon_mut(img, &rect.polygon(), image::Rgba([255, 0, 0, 255]));
+        draw_hollow_polygon_mut(img, &rect.polygon_f32(), image::Rgba([255, 0, 0, 255]));
       }
       draw_cross_mut(img, image::Rgba([0, 255, 0, 255]), img.height() as i32 / 2, img.width() as i32 / 2);
     })
@@ -481,8 +481,8 @@ async fn scan_single_nozzle(
   args.z_offset = comp_def.size_z;
   let gray_img = camera::capture_nozzle(nozzle_id, side, args, speed_prec).await?;
 
-  let img_width = gray_img.width() as f32;
-  let img_height = gray_img.height() as f32;
+  let img_width = gray_img.width() as f64;
+  let img_height = gray_img.height() as f64;
   let dyn_img: DynamicImage = gray_img.clone().into();
 
   let Some(rect) = find_bounding_rect(&gray_img.into()) else {
@@ -496,8 +496,8 @@ async fn scan_single_nozzle(
   if comp_def.size_x.is_some() && comp_def.size_y.is_some() {
     let got_w = px_to_mm(rect.width(), CameraSide::Back);
     let got_h = px_to_mm(rect.height(), CameraSide::Back);
-    let exp_w = comp_def.size_x.unwrap();
-    let exp_h = comp_def.size_y.unwrap();
+    let exp_w = comp_def.size_x.unwrap() as f64;
+    let exp_h = comp_def.size_y.unwrap() as f64;
     let t = 0.50; // Tolerance
 
     let vertically = (got_w - exp_w).abs() < t && (got_h - exp_h).abs() < t;
@@ -512,7 +512,7 @@ async fn scan_single_nozzle(
     .with_image(dyn_img)
     .with_drawn(|img| {
       use imageproc::drawing::*;
-      draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+      draw_hollow_polygon_mut(img, &rect.polygon_f32(), Rgba([255, 0, 0, 255]));
     })
     .publish();
 
@@ -537,7 +537,7 @@ async fn scan_single_nozzle(
     .with_crosshair()
     .with_drawn(|img| {
       use imageproc::drawing::*;
-      draw_hollow_polygon_mut(img, &rect.polygon(), Rgba([255, 0, 0, 255]));
+      draw_hollow_polygon_mut(img, &rect.polygon_f32(), Rgba([255, 0, 0, 255]));
       draw_cross_mut(img, Rgba([0, 255, 0, 255]), img.height() as i32 / 2, img.width() as i32 / 2);
     })
     .publish();
@@ -625,7 +625,7 @@ async fn scan_single_nozzle(
     scanned_x,
     scanned_y,
     scanned_angle,
-    placement_angle,
+    placement_angle: placement_angle as f64,
   }))
 }
 
@@ -636,42 +636,42 @@ mod test {
   #[test]
   pub fn test_nearest_scan_theta() {
     // Positive deltas
-    let delta = find_nearest_scan_theta(19f32.to_radians(), 155f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(19f64.to_radians(), 155f64.to_radians()).to_degrees();
     assert!((delta - 6.).abs() < 1e-4, "{delta}");
 
-    let delta = find_nearest_scan_theta(25f32.to_radians(), 155f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(25f64.to_radians(), 155f64.to_radians()).to_degrees();
     assert!(delta.abs() < 1e-4, "{delta}");
 
-    let delta = find_nearest_scan_theta(-13f32.to_radians(), -175f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(-13f64.to_radians(), -175f64.to_radians()).to_degrees();
     assert!((delta - 8.).abs() < 1e-4, "{delta}");
 
-    let delta = find_nearest_scan_theta(3.58f32.to_radians(), 170f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(3.58f64.to_radians(), 170f64.to_radians()).to_degrees();
     assert!((delta - 6.42).abs() < 1e-4, "{delta}");
 
-    let delta = find_nearest_scan_theta(4f32.to_radians(), 170f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(4f64.to_radians(), 170f64.to_radians()).to_degrees();
     assert!((delta - 6.).abs() < 1e-4, "{delta}");
 
-    let delta = find_nearest_scan_theta(2f32.to_radians(), 170f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(2f64.to_radians(), 170f64.to_radians()).to_degrees();
     assert!((delta - 8.).abs() < 1e-4, "{delta}");
 
-    let delta = find_nearest_scan_theta(19f32.to_radians(), 155f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(19f64.to_radians(), 155f64.to_radians()).to_degrees();
     assert!((delta - 6.).abs() < 1e-4, "{delta}");
 
     // Negative deltas
-    let delta = find_nearest_scan_theta(10.74f32.to_radians(), 80f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(10.74f64.to_radians(), 80f64.to_radians()).to_degrees();
     assert!((delta + 0.74).abs() < 1e-4, "{delta}");
 
-    let delta = find_nearest_scan_theta(1f32.to_radians(), -175f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(1f64.to_radians(), -175f64.to_radians()).to_degrees();
     assert!((delta + 6.).abs() < 1e-4, "{delta}");
 
-    let delta = find_nearest_scan_theta(3.58f32.to_radians(), -170f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(3.58f64.to_radians(), -170f64.to_radians()).to_degrees();
     assert!((delta + 13.58).abs() < 1e-4, "{delta}");
 
     // Sign unalgined
-    let delta = find_nearest_scan_theta(-5f32.to_radians(), -80f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(-5f64.to_radians(), -80f64.to_radians()).to_degrees();
     assert!((delta + 5.).abs() < 1e-4, "{delta}");
 
-    let delta = find_nearest_scan_theta(5f32.to_radians(), 80f32.to_radians()).to_degrees();
+    let delta = find_nearest_scan_theta(5f64.to_radians(), 80f64.to_radians()).to_degrees();
     assert!((delta - 5.).abs() < 1e-4, "{delta}");
   }
 }

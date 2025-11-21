@@ -196,11 +196,17 @@ pub async fn scan_feeder_tray(_ctx: (), id: String) -> crate::Result<Feeder> {
   let width = tray.slot_count_x as f32 * tray.slot_delta_x;
   let height = tray.slot_count_y as f32 * tray.slot_delta_y;
 
-  let mut tray_img =
-    crate::camera::capture_big(position.x, position.y, width, height, Default::default()).await?;
+  let mut tray_img = crate::camera::capture_big(
+    position.x as f64,
+    position.y as f64,
+    width as f64,
+    height as f64,
+    Default::default(),
+  )
+  .await?;
 
-  let delta_x_px = mm_to_px(tray.slot_delta_x, crate::CameraSide::Left);
-  let delta_y_px = mm_to_px(tray.slot_delta_y, crate::CameraSide::Left);
+  let delta_x_px = mm_to_px(tray.slot_delta_x as f64, crate::CameraSide::Left);
+  let delta_y_px = mm_to_px(tray.slot_delta_y as f64, crate::CameraSide::Left);
 
   filled_slots.clear();
 
@@ -212,8 +218,8 @@ pub async fn scan_feeder_tray(_ctx: (), id: String) -> crate::Result<Feeder> {
   let mut slot: usize = 0;
   for row_y in 0..tray.slot_count_y as usize {
     for row_x in 0..tray.slot_count_x as usize {
-      let x = row_x as f32 * delta_x_px;
-      let y = row_y as f32 * delta_y_px;
+      let x = row_x as f64 * delta_x_px;
+      let y = row_y as f64 * delta_y_px;
 
       let slot_img = image::imageops::crop(
         &mut tray_img,

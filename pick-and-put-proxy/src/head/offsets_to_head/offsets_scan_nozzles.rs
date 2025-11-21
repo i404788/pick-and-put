@@ -1,6 +1,8 @@
 use image::Luma;
 use pick_and_put_lib::computer_vision::find_nozzle;
 
+use crate::database::singletons::{OffsetsToHead, SingletonModel};
+
 use crate::head::{NOZZLE_COUNT, convert_to_center_mm};
 
 pub async fn offsets_scan_nozzles() -> crate::Result<()> {
@@ -8,7 +10,7 @@ pub async fn offsets_scan_nozzles() -> crate::Result<()> {
   use crate::head::{HeadMoveTo, move_wait as move_head};
   use crate::nozzle::move_wait as move_nozzle;
 
-  let mut current = super::OffsetsToHead::load();
+  let mut current = OffsetsToHead::load();
   let (cam_x, cam_y) = crate::position::Position::CameraFront.get_xy()?;
 
   let mut cargs = CaptureArgs::flash();
@@ -16,7 +18,7 @@ pub async fn offsets_scan_nozzles() -> crate::Result<()> {
   cargs.flash_inner = Some(false);
 
   for nozzle_id in 1..=NOZZLE_COUNT {
-    let expected_offset_x = super::OffsetsToHead::DEFAULT_NOZZLE_X * (nozzle_id as f32 - 4.5);
+    let expected_offset_x = OffsetsToHead::DEFAULT_NOZZLE_X * (nozzle_id as f64 - 4.5);
     let expected_offset_y = 0.45;
 
     move_head(HeadMoveTo::new(
@@ -35,7 +37,7 @@ pub async fn offsets_scan_nozzles() -> crate::Result<()> {
       img.save(format!("./nozzle_{nozzle_id}.png")).unwrap();
     }
 
-    let image_width = image.width() as f32; // To make it a center point.
+    let image_width = image.width() as f64; // To make it a center point.
     let Some(center_point) =
       find_nozzle(image).map(|p| convert_to_center_mm(p, image_width, CameraSide::Front))
     else {

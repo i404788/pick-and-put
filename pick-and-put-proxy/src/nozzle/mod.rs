@@ -4,7 +4,6 @@ mod nozzles_attached;
 mod nozzles_memory;
 
 pub use nozzle_routes::router;
-pub use nozzles_attached::*;
 use protocol::neoden_k1830::move_nozzle::{AirMode, NozzleMan, NozzleStatusResp};
 
 use std::collections::BTreeMap;

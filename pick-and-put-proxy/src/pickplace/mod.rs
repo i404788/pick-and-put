@@ -2,8 +2,8 @@ mod pickup;
 mod placedown;
 
 struct NozzlePosition {
-  x: f32,
-  y: f32,
+  x: f64,
+  y: f64,
   z: f32,
   rotation: f32,
 }

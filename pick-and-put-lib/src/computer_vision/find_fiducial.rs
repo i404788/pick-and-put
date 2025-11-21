@@ -6,7 +6,7 @@ use imageproc::{
   template_matching::find_extremes,
 };
 
-pub fn find_fiducial(image: impl Into<GrayImage>) -> Option<Point<f32>> {
+pub fn find_fiducial(image: impl Into<GrayImage>) -> Option<Point<f64>> {
   let gray_image = image.into();
 
   let threshold = find_extremes(&gray_image).max_value.saturating_sub(50);
@@ -34,7 +34,7 @@ pub fn find_fiducial(image: impl Into<GrayImage>) -> Option<Point<f32>> {
       let tl_center = [topleft, topright, bottomright, bottomleft]
         .iter()
         .fold((0.0, 0.0), |(sum_x, sum_y), point| {
-          (sum_x + point.x as f32, sum_y + point.y as f32)
+          (sum_x + point.x as f64, sum_y + point.y as f64)
         });
 
       // Center of the contour / shape.
@@ -42,10 +42,10 @@ pub fn find_fiducial(image: impl Into<GrayImage>) -> Option<Point<f32>> {
     })
     .collect::<Vec<_>>();
 
-  super::find_most_center(&tl_points, gray_image.width() as f32).cloned()
+  super::find_most_center(&tl_points, gray_image.width() as f64).cloned()
 }
 
-pub fn find_fiducial_inverted(image: impl Into<GrayImage>) -> Option<Point<f32>> {
+pub fn find_fiducial_inverted(image: impl Into<GrayImage>) -> Option<Point<f64>> {
   let gray_image = image.into();
   let mut out: RgbImage = DynamicImage::from(gray_image.clone()).into_rgb8();
   let threshold = find_extremes(&gray_image).max_value.saturating_sub(50);
@@ -76,7 +76,7 @@ pub fn find_fiducial_inverted(image: impl Into<GrayImage>) -> Option<Point<f32>>
       let tl_center = [topleft, topright, bottomright, bottomleft]
         .iter()
         .fold((0.0, 0.0), |(sum_x, sum_y), point| {
-          (sum_x + point.x as f32, sum_y + point.y as f32)
+          (sum_x + point.x as f64, sum_y + point.y as f64)
         });
 
       // Center of the contour / shape.
@@ -84,5 +84,5 @@ pub fn find_fiducial_inverted(image: impl Into<GrayImage>) -> Option<Point<f32>>
     })
     .collect::<Vec<_>>();
   out.save("stuff.png").unwrap();
-  super::find_most_center(&tl_points, gray_image.width() as f32).cloned()
+  super::find_most_center(&tl_points, gray_image.width() as f64).cloned()
 }

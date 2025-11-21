@@ -11,10 +11,10 @@ use crate::{
 };
 
 pub async fn capture_big(
-  x: f32,
-  y: f32,
-  width: f32,
-  height: f32,
+  x: f64,
+  y: f64,
+  width: f64,
+  height: f64,
   args: CaptureArgs,
 ) -> crate::Result<GrayImage> {
   // We will clip the images to this size so we can have fast data transfer
@@ -39,13 +39,13 @@ pub async fn capture_big(
   for y_row in 0..y_images_count {
     // I don't know why image_mm / 2f32 is need but it fixes the offset
     // Also don't ask me why 2.75f32 because... It`s just there...
-    let y = y - (image_mm / 2f32) - (y_row as f32 * image_mm);
+    let y = y - (image_mm / 2.) - (y_row as f64 * image_mm);
 
     // Key is the x axis coordinate
     let mut captured: Vec<(f32, GrayImage)> = Vec::new();
 
-    let x_start = x + (image_mm / 2f32);
-    let x_end = x_start + (x_images_count as f32 * image_mm);
+    let x_start = x + (image_mm / 2.);
+    let x_end = x_start + (x_images_count as f64 * image_mm);
 
     // We need to convert the requested x to where the camleft is
     // So we can later use that value & returned value from the head
@@ -83,7 +83,7 @@ pub async fn capture_big(
     }
 
     for (x, image) in captured.iter() {
-      let x = *x - x_start_aligned;
+      let x = *x as f64 - x_start_aligned;
       let x = mm_to_px(x, CameraSide::Left);
 
       let y = y_row as i64 * image_px as i64;
