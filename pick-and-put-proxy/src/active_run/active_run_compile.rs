@@ -11,7 +11,7 @@ use crate::{
   PnpError,
   active_run::{ActiveRun, ActiveRunStep},
   database::{
-    CompDef, Feeder, NozzleDef, ProgramDef, ProgramDefComp,
+    CompDef, Feeder, NozzleDef, PickupParams, ProgramDef, ProgramDefComp,
     singletons::{NozzlesAttached, OffsetsToHead, SingletonModel},
   },
   head::{NOZZLE_COUNT, is_head_xy_ok},
@@ -204,6 +204,7 @@ pub fn gen_steps(
     pub fn is_head_xy_ok(
       &self,
       nozzle_id: u8,
+      compdef: &CompDef,
       feeder_table: &Table<Feeder>,
     ) -> crate::Result<bool> {
       let CompileCompIn::Feeder { feeder_id } = self.found_in else {
@@ -212,13 +213,21 @@ pub fn gen_steps(
 
       // TODO: this should only be a preliminary check (since it can change during the program), it should be verified while running
       use crate::head::Align;
-      let feeder_pos = feeder_table
-        .get_one(feeder_id)?
-        .unarchived()?
-        .origin
-        .position;
+      let mut feeder_pos = feeder_table.get_one(feeder_id)?.unarchived()?.origin;
 
-      is_head_xy_ok(feeder_pos.x, feeder_pos.y, &Align::Nozzle(nozzle_id))
+      if let Some(PickupParams {
+        offset: Some(offset),
+        ..
+      }) = compdef.feeder_params
+      {
+        feeder_pos = feeder_pos.add_child(&offset);
+      }
+
+      is_head_xy_ok(
+        feeder_pos.position.x,
+        feeder_pos.position.y,
+        &Align::Nozzle(nozzle_id),
+      )
     }
   }
 
@@ -341,7 +350,7 @@ pub fn gen_steps(
             continue;
           }
 
-          if !job.is_head_xy_ok(*nozzle_id, feeder_table)? {
+          if !job.is_head_xy_ok(*nozzle_id, &job.def, feeder_table)? {
             // This nozzle is not able to pick up the component
             // Try the next closest
             log::warn!(
