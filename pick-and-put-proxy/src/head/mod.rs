@@ -86,7 +86,7 @@ pub async fn push_position(resp: NeodenMoveResp) -> crate::Result<()> {
 
 pub fn is_head_xy_ok(x: f32, y: f32, align: &Align) -> crate::Result<bool> {
   let (x, y) = offsets_to_head::get_aligned_xy(x.into(), y.into(), align)?;
-  Ok((0.0..=600.0).contains(&y) && (0.0..=617.0).contains(&x))
+  Ok((0.0..=600.0).contains(&y) && (0.0..=616.0).contains(&x))
 }
 
 // Preferred way to move (updates frontend continuously)
