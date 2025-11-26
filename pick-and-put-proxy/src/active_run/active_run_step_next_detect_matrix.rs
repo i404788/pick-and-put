@@ -200,8 +200,8 @@ pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<
     let center_y = px_to_mm(on_image_xy.y - image_size / 2.0, crate::CameraSide::Right);
 
     // We failed to find fedicial in the center of the image.
-    if center_x.abs() > 1.0 || center_y.abs() > 1.0 {
-      format_rlog!("Fiducial accuracy outside tolerance: ({center_x:.2}, {center_y:.2}) > 1.0mm")
+    if center_x.abs() > 0.7 || center_y.abs() > 0.7 {
+      format_rlog!("Fiducial accuracy outside tolerance: ({center_x:.2}, {center_y:.2}) > 0.7mm")
         .with_image(image.clone())
         .with_step(ActiveRunNext::DetectMatrix)
         .with_drawn(|img| {
