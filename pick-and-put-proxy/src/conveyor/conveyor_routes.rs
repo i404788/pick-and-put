@@ -35,7 +35,7 @@ async fn action(_ctx: RouteCtx, args: ConveyorAction) -> crate::Result<()> {
 
 #[handler(mutation, name = "setTrackSize")]
 async fn set_track_size(_ctx: RouteCtx, track_size: f32) -> crate::Result<()> {
-  super::conveyor_set_track_size(track_size).await?;
+  super::conveyor_set_track_size(track_size, false).await?;
   Ok(())
 }
 

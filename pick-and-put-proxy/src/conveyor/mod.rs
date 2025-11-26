@@ -58,7 +58,10 @@ pub async fn get_conveyorman() -> &'static ConveyorMan {
     .await
 }
 
-pub async fn conveyor_set_track_size(track_size: f32) -> crate::Result<ConveyorStatus> {
+pub async fn conveyor_set_track_size(
+  track_size: f32,
+  force: bool,
+) -> crate::Result<ConveyorStatus> {
   ensure!(
     ARG,
     (50.0..=200.0).contains(&track_size),
@@ -66,7 +69,7 @@ pub async fn conveyor_set_track_size(track_size: f32) -> crate::Result<ConveyorS
   );
 
   let convman = get_conveyorman().await;
-  let status = convman.set_track_width(track_size, false).await?;
+  let status = convman.set_track_width(track_size, force).await?;
 
   ensure!(
     status.width_initialized,
