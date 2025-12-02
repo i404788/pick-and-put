@@ -175,6 +175,7 @@ pub async fn pickup(
       Ok(actuated)
     },
     async {
+      nozzleman.wait_for_idle().await?;
       nozzleman
         .rotate_nozzle(nzid, nozzle_transform.c.to_degrees(), None, None)
         .await?;
