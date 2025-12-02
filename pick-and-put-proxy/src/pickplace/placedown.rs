@@ -106,7 +106,7 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
         nzid,
         loc.z,
         Some((speed_prec * 10.).clamp(30., 100.) as u8),
-        Some((speed_prec * 5.).clamp(5., 30.) as u8),
+        Some((speed_prec * 4.).clamp(5., 20.) as u8),
       )
       .await?;
     nozzleman.wait_for_idle().await?;
@@ -122,7 +122,7 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
         nzid,
         20.,
         Some((speed_prec * 10.).clamp(30., 100.) as u8),
-        Some((speed_prec * 5.).clamp(5., 100.) as u8),
+        Some((speed_prec * 4.).clamp(5., 20.) as u8),
       )
       .await?;
   }
@@ -130,8 +130,8 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
     .rotate_nozzle(
       nzid,
       0.,
-      Some((speed_prec * 100.).clamp(50., 600.) as u16),
-      Some((speed_prec * 50.).clamp(50., 500.) as u16),
+      Some((speed_prec * 100.).clamp(50., 800.) as u16),
+      Some((speed_prec * 75.).clamp(50., 600.) as u16),
     )
     .await?;
 
