@@ -177,7 +177,12 @@ pub async fn pickup(
     async {
       nozzleman.wait_for_idle().await?;
       nozzleman
-        .rotate_nozzle(nzid, nozzle_transform.c.to_degrees(), None, None)
+        .rotate_nozzle(
+          nzid,
+          nozzle_transform.c.to_degrees(),
+          Some((speed_prec * 100.).clamp(50., 600.) as u16),
+          Some((speed_prec * 50.).clamp(50., 500.) as u16),
+        )
         .await?;
       nozzleman.wait_for_idle().await?;
       Ok::<(), PnpError>(())
@@ -198,7 +203,12 @@ pub async fn pickup(
   }
 
   nozzleman
-    .move_nozzle(nzid, nozzle_transform.position.z, None, None)
+    .move_nozzle(
+      nzid,
+      nozzle_transform.position.z,
+      Some((speed_prec * 10.).clamp(30., 100.) as u8),
+      Some((speed_prec * 5.).clamp(5., 100.) as u8),
+    )
     .await?;
 
   nozzleman.wait_for_idle().await?;
@@ -214,7 +224,14 @@ pub async fn pickup(
 
   // TODO(perf): calculating speed here is a bit difficult,
   //   ideally we regulate it by the probability of a decent pickup with some lower/upper bound
-  nozzleman.move_nozzle(nzid, 20., None, None).await?;
+  nozzleman
+    .move_nozzle(
+      nzid,
+      20.,
+      Some((speed_prec * 10.).clamp(30., 100.) as u8),
+      Some((speed_prec * 5.).clamp(5., 30.) as u8),
+    )
+    .await?;
 
   let mut open_time = Duration::from_millis(70);
   open_time +=

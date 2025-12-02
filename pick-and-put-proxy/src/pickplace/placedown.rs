@@ -82,7 +82,13 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
         // Rotation is done when nozzles have been scanned.
         // So they kind of are if implemented with scan all nozzles
         nozzleman
-          .rotate_nozzle(nzid, loc.rotation, None, None)
+          .rotate_nozzle(
+            nzid,
+            loc.rotation,
+            None,
+            None, // Some((speed_prec * 100.).clamp(50., 500.) as u16),
+                  // Some((speed_prec * 50.).clamp(50., 400.) as u16),
+          )
           .await?;
 
         nozzleman.wait_for_idle().await?;
@@ -95,7 +101,14 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
   if matches!(args.to, PlacedownTo::Waste) {
     nozzleman.set_air_control(nzid, Blow).await?;
   } else {
-    nozzleman.move_nozzle(nzid, loc.z, None, None).await?;
+    nozzleman
+      .move_nozzle(
+        nzid,
+        loc.z,
+        Some((speed_prec * 10.).clamp(30., 100.) as u8),
+        Some((speed_prec * 5.).clamp(5., 30.) as u8),
+      )
+      .await?;
     nozzleman.wait_for_idle().await?;
 
     // Release Item
@@ -104,9 +117,23 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
     sleep(Duration::from_millis(15)).await;
 
     nozzleman.set_air_control(nzid, Stop).await?;
-    nozzleman.move_nozzle(nzid, 20., None, None).await?;
+    nozzleman
+      .move_nozzle(
+        nzid,
+        20.,
+        Some((speed_prec * 10.).clamp(30., 100.) as u8),
+        Some((speed_prec * 5.).clamp(5., 100.) as u8),
+      )
+      .await?;
   }
-  nozzleman.rotate_nozzle(nzid, 0., None, None).await?;
+  nozzleman
+    .rotate_nozzle(
+      nzid,
+      0.,
+      Some((speed_prec * 100.).clamp(50., 600.) as u16),
+      Some((speed_prec * 50.).clamp(50., 500.) as u16),
+    )
+    .await?;
 
   Ok(())
 }
