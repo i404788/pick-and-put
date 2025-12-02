@@ -31,6 +31,12 @@ pub fn find_fiducial(image: impl Into<GrayImage>) -> Option<Point<f64>> {
         return None; // Skip small rectangles
       }
 
+      if contour.points.len() > (((width + height) * 5) / 2) as usize {
+        // Unlikely to be a fiducial if countour has high surface area
+        // TODO: tune until onnx model is done
+        return None;
+      }
+
       let tl_center = [topleft, topright, bottomright, bottomleft]
         .iter()
         .fold((0.0, 0.0), |(sum_x, sum_y), point| {
