@@ -5,7 +5,7 @@ use crate::{PnpError, format_rlog, head::move_wait, position::Position, px_to_mm
 
 use super::ActiveRunNext;
 
-const FID_BRIGHTNESS: f32 = 0.13;
+const FID_BRIGHTNESS: f32 = 0.14;
 const INV_FID_BRIGHTNESS: f32 = 0.4;
 
 pub async fn step_detect_matrix(active: &mut super::ActiveRun) -> crate::Result<()> {
