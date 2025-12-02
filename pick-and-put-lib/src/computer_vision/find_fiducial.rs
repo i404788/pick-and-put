@@ -9,7 +9,7 @@ use imageproc::{
 pub fn find_fiducial(image: impl Into<GrayImage>) -> Option<Point<f64>> {
   let gray_image = image.into();
 
-  let threshold = find_extremes(&gray_image).max_value.saturating_sub(50);
+  let threshold = find_extremes(&gray_image).max_value.saturating_sub(40);
   let contours = find_contours_with_threshold::<i32>(&gray_image, threshold);
 
   let tl_points = contours
