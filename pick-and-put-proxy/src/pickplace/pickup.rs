@@ -12,7 +12,7 @@ use crate::{
   active_run::StepCache,
   database::{self, Behaviour, CompDef, Feeder, PickupParams},
   feeder::{FeederAction, get_feederman},
-  head::{self, move_wait},
+  head::{self, move_wait, move_wait_no_zero},
   math::{TransformXYZC, Vec3},
   nozzle::get_nozzleman,
 };
@@ -145,6 +145,10 @@ pub async fn pickup(
 
   let max_tape_forward = component_size.x.max(component_size.y);
 
+  let nozzleman = get_nozzleman().await;
+  // Wait for previous operations to finish before moving
+  nozzleman.wait_for_idle().await?;
+
   // Avoid quick close-open action not feeding
   let close_time =
     Duration::from_millis((max_tape_forward * component_size.z.sqrt() * 4.).ceil() as u64);
@@ -157,8 +161,6 @@ pub async fn pickup(
   let speed_prec = args.speed_prec.unwrap_or(1.0);
 
   let nozzle_transform = args.from.coords(cache)?;
-
-  let nozzleman = get_nozzleman().await;
 
   // Run non-conflicting operations in parallel
   let min_wait = tokio::time::Instant::now() + tokio::time::Duration::from_millis(100);
@@ -175,7 +177,6 @@ pub async fn pickup(
       Ok(actuated)
     },
     async {
-      nozzleman.wait_for_idle().await?;
       nozzleman
         .rotate_nozzle(
           nzid,
@@ -187,7 +188,7 @@ pub async fn pickup(
       nozzleman.wait_for_idle().await?;
       Ok::<(), PnpError>(())
     },
-    move_wait(
+    move_wait_no_zero(
       head::HeadMoveTo::new_nozzle(
         nozzle_transform.position.x as f64,
         nozzle_transform.position.y as f64,

@@ -94,9 +94,16 @@ pub async fn move_wait(args: HeadMoveTo) -> crate::Result<()> {
   #[cfg(feature = "simulate")]
   return Ok(());
 
-  let moveman = get_moveman().await;
   crate::nozzle::zero_wait().await?;
 
+  move_wait_no_zero(args).await
+}
+
+pub async fn move_wait_no_zero(args: HeadMoveTo) -> crate::Result<()> {
+  #[cfg(feature = "simulate")]
+  return Ok(());
+
+  let moveman = get_moveman().await;
   let waypoint = Waypoint::try_from(args)?;
   moveman.move_xy(waypoint).await?;
 

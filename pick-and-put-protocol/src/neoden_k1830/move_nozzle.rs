@@ -59,7 +59,7 @@ pub struct NozzleStatusResp {
     unknown4: u32,
 
     pub target_pos: [i16; 8],
-    actual_rotation: [i16; 8], // Maybe
+    actual_rotation: [i16; 8], // NOTE: could be target, actual being in unknown3
     pub actual_pos: [i16; 8],
     unknown3: [i16; 10],
 }
@@ -75,6 +75,12 @@ impl NozzleStatusResp {
 
     pub fn is_idle(&self) -> bool {
         self.nozzle_rotating == 0 && self.nozzle_moving == 0
+    }
+
+    pub fn nozzle_rotation(&self, nozzle_id: u8) -> Option<f32> {
+        self.actual_rotation
+            .get(nozzle_id.saturating_sub(1) as usize)
+            .map(|v| (*v as f32) / 100.)
     }
 }
 
@@ -171,6 +177,49 @@ impl NozzleMan {
                 speed: speed.unwrap_or(60) as u64,
                 // Range [1-100]
                 acceleration: accel.unwrap_or(10) as u64,
+                position: deg,
+            })
+            .await?;
+
+        Ok(resp)
+    }
+
+    // Same as `rotate_nozzle` but attempts to reduce total rotation delta
+    pub async fn rotate_nozzle_minimal(
+        &self,
+        nozzle_id: u8,
+        degrees: f32,
+        speed: Option<u16>,
+        accel: Option<u16>,
+    ) -> Result<NozzleStatusResp, PnpCommunicationError> {
+        assert!(
+            (1..=8).contains(&nozzle_id),
+            "Nozzle id ({nozzle_id}) out range 1..=8"
+        );
+        assert!(
+            degrees < 180. * 8. && degrees > -180. * 8.,
+            "degrees out of range"
+        );
+
+        // TODO: you'd think that we need to know the previous state, but it seems like we might not?
+        // let status = self.status().await?;
+        // // SAFETY: bounds check at start
+        // let prev_rot = status.nozzle_rotation(nozzle_id).unwrap();
+
+        let new_rot = if degrees >= 270f32 || degrees <= -270f32 {
+            let range = -180f32..=180f32;
+            f32::from(RangeFieldF32::new(degrees, &range))
+        } else {
+            degrees
+        };
+
+        let deg = (new_rot * 100.).round() as i64;
+        let resp = self
+            .socket
+            .deku_cmd::<NozzleStatusResp>(NeodenNozzleCommand::MoveNozzle {
+                nozzle_id: (nozzle_id + 8) as u64,
+                speed: speed.unwrap_or(450) as u64,
+                acceleration: accel.unwrap_or(400) as u64,
                 position: deg,
             })
             .await?;
