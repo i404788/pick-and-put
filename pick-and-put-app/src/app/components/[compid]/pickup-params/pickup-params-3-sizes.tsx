@@ -1,4 +1,4 @@
-import { Button, Card, Form, InputNumber } from "antd";
+import { Button, Card, Form, InputNumber, Image } from "antd";
 import { useEffect, useState } from "react";
 import type { ImageEntry, TransformXYZC } from "@/bindings";
 import { ImageEntryComp } from "@/components/image-ref-image";
@@ -136,7 +136,7 @@ export function PickupParamsSizes({ api, state, $state }: PickupParamsProps) {
           name="sizeZ"
         >
           {captured && (
-            <img
+            <Image
               className="w-64 rounded-md"
               src={captured?.imageUrl}
               alt="Captured"

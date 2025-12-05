@@ -82,7 +82,7 @@ pub async fn placedown(args: &PlaceDown) -> crate::Result<()> {
         // Rotation is done when nozzles have been scanned.
         // So they kind of are if implemented with scan all nozzles
         nozzleman
-          .rotate_nozzle(
+          .rotate_nozzle_minimal(
             nzid,
             loc.rotation,
             None,

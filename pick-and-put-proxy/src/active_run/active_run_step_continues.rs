@@ -25,6 +25,7 @@ pub async fn start_run_continues(to: ActiveRunContinues) {
       old_task.abort();
     }
   } else if let Some(handle) = RUNNING_PROGRAM.lock().await.take() {
+    // FIXME: seems like the thread freezes here?
     log::error!("Run continues is still running, aborting previous run");
     handle.abort();
   }

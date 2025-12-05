@@ -340,7 +340,7 @@ async fn capture_component(
   let nozzleman = get_nozzleman().await;
 
   nozzleman
-    .rotate_nozzle(nozzle_id, placement_angle, None, None)
+    .rotate_nozzle_minimal(nozzle_id, placement_angle, None, None)
     .await?;
 
   // FIXME: ref table feeder & nearest cam
