@@ -14,6 +14,18 @@ pub enum BlockState {
     Unblock = 0xff,
 }
 
+#[derive(Debug, PartialEq, DekuRead, DekuWrite, Clone, Copy)]
+#[repr(u8)]
+#[deku(id_type = "u8")]
+pub enum SetReadyTo {
+    Unready = 0x00,
+    Ready = 0x01,
+
+    /// Unconfirmed...
+    /// Goes from 0x01 ready -> 0x02 -> 0x02 -> 0x00 unready
+    Busy = 0x02,
+}
+
 impl NeodenCommand for NeodenConveyorCommand {
     fn port() -> u16 {
         8035
@@ -60,6 +72,8 @@ pub enum NeodenConveyorCommand {
         speed: f32,
         accel: f32,
     },
+    #[deku(id = 0x07)]
+    SetReady { to: SetReadyTo },
 }
 
 #[derive(Debug, PartialEq, DekuRead, DekuWrite)]
@@ -73,7 +87,14 @@ pub struct ConveyorStatusResponse {
     pub sensor_blocker: bool,
     #[deku(bits = 8)]
     pub sensor_exit: bool,
-    pub unknown: [u8; 5],
+    pub unknown: [u8; 3],
+
+    #[deku(bits = 8)]
+    pub exit_ready: bool,
+
+    #[deku(bits = 8)]
+    pub unknown3: bool,
+
     pub width_moving: u16,
     #[deku(bits = 8)]
     pub track_1_moving: bool,
@@ -350,9 +371,11 @@ impl ConveyorMan {
                     Ok(self.socket.deku_cmd::<ConveyorStatusResponse>(cmd).await?)
                 }
             }
+
             NeodenConveyorCommand::Status
             | NeodenConveyorCommand::SetBlock { .. }
             | NeodenConveyorCommand::SetClamp { .. }
+            | NeodenConveyorCommand::SetReady { .. }
             | NeodenConveyorCommand::Move { .. } => {
                 Ok(self.socket.deku_cmd::<ConveyorStatusResponse>(cmd).await?)
             }

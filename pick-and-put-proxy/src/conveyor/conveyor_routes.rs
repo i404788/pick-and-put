@@ -9,17 +9,7 @@ async fn move_to(_ctx: RouteCtx, tracks: Vec<u8>, args: ConveyorMoveArgs) -> cra
   let conveyorman = get_conveyorman().await;
 
   for track_id in tracks.into_iter() {
-    conveyorman
-      .command(
-        protocol::neoden_k1830::conveyor::NeodenConveyorCommand::Move {
-          track_id,
-          torque: args.torque.unwrap_or(100),
-          steps: args.mm / 0.725,
-          speed: args.speed.unwrap_or(500.),
-          accel: args.acceleration.unwrap_or(1500.),
-        },
-      )
-      .await?;
+    conveyorman.command(args.get_command(track_id)).await?;
   }
 
   conveyorman.wait_until_idle().await?;
@@ -42,6 +32,11 @@ async fn set_track_size(_ctx: RouteCtx, track_size: f32) -> crate::Result<()> {
 #[handler(query)]
 async fn status(_ctx: RouteCtx) -> crate::Result<ConveyorStatus> {
   super::conveyor_status().await
+}
+
+#[handler(subscription, name = "subscribeStatus")]
+async fn subscribe_status(_ctx: RouteCtx) -> impl futures::Stream<Item = ConveyorStatus> {
+  super::CONVEYOR_STATUS.stream()
 }
 
 make_router!(

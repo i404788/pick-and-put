@@ -151,6 +151,7 @@ async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
   }
 
   let _task = spawn(pick_and_put_proxy::database::clean_temp_images_task());
+  let _task = spawn(pick_and_put_proxy::conveyor::conveyor_task());
 
   preload_db(reset_db_defaults);
   // gc_all().unwrap();

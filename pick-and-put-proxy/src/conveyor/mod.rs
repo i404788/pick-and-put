@@ -1,17 +1,25 @@
 mod conveyor_routes;
+mod conveyor_task;
+pub use conveyor_task::*;
+
+use std::sync::LazyLock;
 
 pub use conveyor_routes::router;
 use protocol::neoden_k1830::conveyor::{
   BlockState::{Block, Unblock},
   ConveyorMan, ConveyorStatusResponse,
-  NeodenConveyorCommand::{HomeZero, SetBlock, SetClamp},
+  NeodenConveyorCommand::{self, HomeZero, SetBlock, SetClamp},
 };
+
 use tokio::sync::OnceCell;
 
-use crate::ensure;
+use crate::{WatchValue, ensure};
+
+pub(crate) static CONVEYOR_STATUS: LazyLock<WatchValue<ConveyorStatus>> =
+  LazyLock::new(|| WatchValue::new(ConveyorStatus::default()));
 
 #[qubit::ts]
-#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ConveyorStatus {
   pub track_1_active: bool,
@@ -31,6 +39,8 @@ pub struct ConveyorStatus {
   pub scanner_blocker: bool,
   /// The scanner just before the exit.
   pub scanner_exit: bool,
+  /// Wether the external exit IO is set to ready.
+  pub exit_ready: bool,
 }
 
 impl From<ConveyorStatusResponse> for ConveyorStatus {
@@ -46,6 +56,7 @@ impl From<ConveyorStatusResponse> for ConveyorStatus {
       scanner_raise: value.sensor_raise,
       scanner_blocker: value.sensor_blocker,
       scanner_exit: value.sensor_exit,
+      exit_ready: value.exit_ready,
     }
   }
 }
@@ -123,9 +134,22 @@ impl ConveyorMoveArgs {
       torque: None,
     }
   }
+
+  pub fn get_command(&self, track_id: u8) -> NeodenConveyorCommand {
+    protocol::neoden_k1830::conveyor::NeodenConveyorCommand::Move {
+      track_id,
+      steps: self.mm / 0.725,
+      speed: self.speed.unwrap_or(500.),
+      accel: self.acceleration.unwrap_or(1500.),
+      torque: self.torque.unwrap_or(100),
+    }
+  }
 }
 
 pub async fn conveyor_status() -> crate::Result<ConveyorStatus> {
   let conveyorman = get_conveyorman().await;
-  Ok(conveyorman.status().await?.into())
+  let status: ConveyorStatus = conveyorman.status().await?.into();
+  tokio::spawn(CONVEYOR_STATUS.replace(status.clone()));
+
+  Ok(status)
 }
