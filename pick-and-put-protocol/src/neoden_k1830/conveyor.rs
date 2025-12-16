@@ -14,18 +14,6 @@ pub enum BlockState {
     Unblock = 0xff,
 }
 
-#[derive(Debug, PartialEq, DekuRead, DekuWrite, Clone, Copy)]
-#[repr(u8)]
-#[deku(id_type = "u8")]
-pub enum SetReadyTo {
-    Unready = 0x00,
-    Ready = 0x01,
-
-    /// Unconfirmed...
-    /// Goes from 0x01 ready -> 0x02 -> 0x02 -> 0x00 unready
-    Busy = 0x02,
-}
-
 impl NeodenCommand for NeodenConveyorCommand {
     fn port() -> u16 {
         8035
@@ -76,10 +64,10 @@ pub enum NeodenConveyorCommand {
         accel: f32,
     },
     #[deku(id = 0x07)]
-    SetReady { to: SetReadyTo },
+    MoveStop { track_id: u8 },
 
     #[deku(id = 0x64)]
-    AI,
+    Initialize,
 }
 
 #[derive(Debug, PartialEq, DekuRead, DekuWrite)]
@@ -381,8 +369,8 @@ impl ConveyorMan {
             NeodenConveyorCommand::Status
             | NeodenConveyorCommand::SetBlock { .. }
             | NeodenConveyorCommand::SetClamp { .. }
-            | NeodenConveyorCommand::AI { .. }
-            | NeodenConveyorCommand::SetReady { .. }
+            | NeodenConveyorCommand::Initialize { .. }
+            | NeodenConveyorCommand::MoveStop { .. }
             | NeodenConveyorCommand::Move { .. } => {
                 use deku::DekuContainerWrite;
                 dbg!(&cmd.to_bytes());

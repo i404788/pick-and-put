@@ -153,7 +153,7 @@ async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
 
     _ = get_conveyorman()
       .await
-      .command(protocol::neoden_k1830::conveyor::NeodenConveyorCommand::AI)
+      .command(protocol::neoden_k1830::conveyor::NeodenConveyorCommand::Initialize)
       .await;
 
     _ = get_conveyorman()
