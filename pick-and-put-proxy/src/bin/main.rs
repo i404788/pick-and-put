@@ -140,6 +140,8 @@ fn preload_db(update_existing: bool) {
 async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
   #[cfg(not(feature = "simulate"))]
   if !no_init {
+    use pick_and_put_proxy::conveyor::get_conveyorman;
+
     info!("Initializing nozzles");
     let nozzleman = pick_and_put_proxy::nozzle::get_nozzleman().await;
     nozzleman.reset().await.unwrap();
@@ -148,10 +150,20 @@ async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
     pick_and_put_proxy::head_initialize(init_head)
       .await
       .unwrap();
+
+    _ = get_conveyorman()
+      .await
+      .command(protocol::neoden_k1830::conveyor::NeodenConveyorCommand::AI)
+      .await;
+
+    _ = get_conveyorman()
+      .await
+      .command(protocol::neoden_k1830::conveyor::NeodenConveyorCommand::HomeZero { one: true })
+      .await;
   }
 
-  let _task = spawn(pick_and_put_proxy::database::clean_temp_images_task());
   let _task = spawn(pick_and_put_proxy::conveyor::conveyor_task());
+  let _task = spawn(pick_and_put_proxy::database::clean_temp_images_task());
 
   preload_db(reset_db_defaults);
   // gc_all().unwrap();
@@ -198,7 +210,8 @@ async fn run_proxy(init_head: bool, no_init: bool, reset_db_defaults: bool) {
 
 #[tokio::main]
 async fn main() {
-  env_logger::init();
+  env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+
   feox_db::init(&feox_db::DbConfig {
     path: "./data/".to_string(),
   });

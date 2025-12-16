@@ -1,15 +1,70 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use protocol::neoden_k1830::conveyor::{NeodenConveyorCommand, SetReadyTo};
-use tokio::time::sleep;
+use protocol::neoden_k1830::conveyor::{ConveyorMan, NeodenConveyorCommand, SetReadyTo};
+use tokio::{sync::Mutex, time::sleep};
 
 use crate::conveyor::ConveyorMoveArgs;
 
-pub async fn conveyor_task() {
-  let mut entrance_state: Option<SetReadyTo> = None;
+const fn move_command(track_id: u8) -> NeodenConveyorCommand {
+  NeodenConveyorCommand::Move {
+    track_id,
+    torque: 50,
+    steps: 2000.0,
+    speed: 300.0,
+    accel: 3000.0,
+  }
+}
+
+static IS_READY: Mutex<Option<SetReadyTo>> = Mutex::const_new(None);
+static CYCLE: [SetReadyTo; 3] = [SetReadyTo::Unready, SetReadyTo::Ready, SetReadyTo::Busy];
+
+async fn set_is_ready(man: &ConveyorMan, to: SetReadyTo) {
+  let mut lock = IS_READY.lock().await;
+
+  let from = match *lock {
+    Some(state) => state,
+    None => {
+      for to in CYCLE {
+        _ = man.command(NeodenConveyorCommand::SetReady { to }).await;
+      }
+
+      _ = man
+        .command(NeodenConveyorCommand::SetReady {
+          to: SetReadyTo::Unready,
+        })
+        .await;
+
+      SetReadyTo::Unready
+    }
+  };
+
+  if from == to {
+    return;
+  }
+
+  let mut cursor = CYCLE.iter().position(|i| i == &from).unwrap();
+  let end = CYCLE.iter().position(|i| i == &to).unwrap();
 
   loop {
-    sleep(Duration::from_millis(750)).await;
+    cursor += 1;
+    cursor %= CYCLE.len();
+
+    _ = man
+      .command(NeodenConveyorCommand::SetReady { to: CYCLE[cursor] })
+      .await;
+
+    *lock = Some(to);
+    if cursor == end {
+      break;
+    }
+  }
+}
+
+pub async fn conveyor_task() {
+  const TIMEOUT: Duration = Duration::from_secs(5);
+
+  loop {
+    sleep(Duration::from_millis(200)).await;
 
     let man = super::get_conveyorman().await;
     macro_rules! execute {
@@ -25,7 +80,7 @@ pub async fn conveyor_task() {
       };
     }
 
-    let status = match super::conveyor_status().await {
+    let mut status = match super::conveyor_status().await {
       Ok(status) => status,
       Err(e) => {
         log::error!("Failed status conveyor: {e}");
@@ -34,11 +89,23 @@ pub async fn conveyor_task() {
       }
     };
 
-    if status.scanner_entrance {
-      loop {
-        execute!(ConveyorMoveArgs::new(1.0).get_command(0));
-        man.wait_until_idle().await;
-      }
+    if status.scanner_entrance && !status.scanner_raise {
+      let started = Instant::now();
+      execute!(move_command(0));
+
+      // loop {
+      //   sleep(Duration::from_secs(1)).await;
+      //   status = execute!(move_command(0)).into();
+
+      //   if status.scanner_raise {
+      //     break;
+      //   }
+
+      //   if started.elapsed() > TIMEOUT {
+      //     log::warn!("Timeout reached entering PCB");
+      //     break;
+      //   }
+      // }
     }
 
     use NeodenConveyorCommand::SetReady;
@@ -48,13 +115,31 @@ pub async fn conveyor_task() {
       false => SetReadyTo::Ready,
     };
 
-    if entrance_state != Some(to_status) {
-      execute!(SetReady { to: to_status });
-      entrance_state = Some(to_status);
-    }
+    set_is_ready(man, to_status).await;
+
+    // if entrance_state != Some(to_status) {
+    //   dbg!(to_status);
+    //   status = execute!(SetReady { to: to_status }).into();
+    //   entrance_state = Some(to_status);
+    // }
 
     if status.scanner_exit && status.exit_ready {
-      execute!(ConveyorMoveArgs::new(100.0).get_command(0));
+      let instant = Instant::now();
+      status = execute!(move_command(2)).into();
+      loop {
+        sleep(Duration::from_millis(50)).await;
+
+        if !status.scanner_exit {
+          break;
+        }
+
+        if instant.elapsed() > TIMEOUT {
+          log::warn!("Timeout reached exiting PCB");
+          break;
+        }
+      }
+
+      execute!(ConveyorMoveArgs::new(0.0).get_command(2));
     }
   }
 }

@@ -42,7 +42,10 @@ pub enum NeodenConveyorCommand {
     SetBlock { state: BlockState },
 
     #[deku(id = 0x03)]
-    HomeZero,
+    HomeZero {
+        #[deku(bits = 8)]
+        one: bool,
+    },
 
     #[deku(id = 0x04)]
     SetTrackSize {
@@ -74,6 +77,9 @@ pub enum NeodenConveyorCommand {
     },
     #[deku(id = 0x07)]
     SetReady { to: SetReadyTo },
+
+    #[deku(id = 0x64)]
+    AI,
 }
 
 #[derive(Debug, PartialEq, DekuRead, DekuWrite)]
@@ -337,7 +343,7 @@ impl ConveyorMan {
         cmd: NeodenConveyorCommand,
     ) -> Result<ConveyorStatusResponse, PnpCommunicationError> {
         match cmd {
-            NeodenConveyorCommand::HomeZero => {
+            NeodenConveyorCommand::HomeZero { .. } => {
                 let status = self
                     .socket
                     .deku_cmd::<ConveyorStatusResponse>(NeodenConveyorCommand::Status)
@@ -375,8 +381,12 @@ impl ConveyorMan {
             NeodenConveyorCommand::Status
             | NeodenConveyorCommand::SetBlock { .. }
             | NeodenConveyorCommand::SetClamp { .. }
+            | NeodenConveyorCommand::AI { .. }
             | NeodenConveyorCommand::SetReady { .. }
             | NeodenConveyorCommand::Move { .. } => {
+                use deku::DekuContainerWrite;
+                dbg!(&cmd.to_bytes());
+
                 Ok(self.socket.deku_cmd::<ConveyorStatusResponse>(cmd).await?)
             }
         }

@@ -108,7 +108,7 @@ pub async fn conveyor_action(action: &ConveyorAction) -> crate::Result<ConveyorS
     ConveyorAction::Lower => convman.command(SetClamp { pressure: 0. }),
     ConveyorAction::Block => convman.command(SetBlock { state: Block }),
     ConveyorAction::Unblock => convman.command(SetBlock { state: Unblock }),
-    ConveyorAction::TrackZero => convman.command(HomeZero),
+    ConveyorAction::TrackZero => convman.command(HomeZero { one: false }),
   }
   .await?;
 
@@ -133,6 +133,11 @@ impl ConveyorMoveArgs {
       acceleration: Some(1500.0),
       torque: None,
     }
+  }
+
+  pub fn with_acceleration(mut self, acceleration: f32) -> Self {
+    self.acceleration = Some(acceleration);
+    self
   }
 
   pub fn get_command(&self, track_id: u8) -> NeodenConveyorCommand {
