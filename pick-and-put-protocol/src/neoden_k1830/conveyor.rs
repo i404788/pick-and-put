@@ -372,9 +372,6 @@ impl ConveyorMan {
             | NeodenConveyorCommand::Initialize { .. }
             | NeodenConveyorCommand::MoveStop { .. }
             | NeodenConveyorCommand::Move { .. } => {
-                use deku::DekuContainerWrite;
-                dbg!(&cmd.to_bytes());
-
                 Ok(self.socket.deku_cmd::<ConveyorStatusResponse>(cmd).await?)
             }
         }
