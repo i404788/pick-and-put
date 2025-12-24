@@ -51,7 +51,9 @@ export function ActiveRunActions({
         title: "Scanner found PCB",
         content: "Please remove the PCB from the track before continuing.",
         cancelText: "Force initialize",
-        onCancel: () => initialize(true),
+        onCancel: async () => {
+            await initialize(true);
+          }
       });
 
       return;

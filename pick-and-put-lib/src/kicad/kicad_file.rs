@@ -110,19 +110,30 @@ impl KicadPcbFile {
         }
       }
 
-      let bbox = BoundingBox::from_points(&pad_points);
-      // let bounds = min_area_rect(&pad_points);
-      let (nx, ny) = bbox.center();
+      let (nx, ny) = if pad_points.is_empty() {
+        // FIXME: it shouldn't be empty but it is for fid-inverted
+        web_sys::console::log_1(
+          &format_args!("WARN: {} has no pads", component.name)
+            .to_string()
+            .into(),
+        );
+
+        (anchor.x, anchor.y)
+      } else {
+        let bbox = BoundingBox::from_points(&pad_points);
+        // let bounds = min_area_rect(&pad_points);
+        bbox.center()
+      };
 
       web_sys::console::log_1(
-        &format_args!("pre {} {}", component.x, component.y)
+        &format_args!("pre {} {} {}", component.name, component.x, component.y)
           .to_string()
           .into(),
       );
       component.x = nx - offset_x;
       component.y = ny - offset_y;
       web_sys::console::log_1(
-        &format_args!("post {} {}", component.x, component.y)
+        &format_args!("post {} {} {}", component.name, component.x, component.y)
           .to_string()
           .into(),
       );
