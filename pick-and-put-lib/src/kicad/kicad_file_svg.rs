@@ -6,6 +6,7 @@ use wasm_bindgen::prelude::*;
 impl KicadPcbFile {
   #[wasm_bindgen(js_name = "getSvg")]
   pub fn get_svg(&self, layer: &str) -> Vec<u8> {
+    use svg::node::element::Group;
     use svg::node::element::Path;
     use svg::node::element::path::Data;
     use svg::{Document, Node};
@@ -29,9 +30,11 @@ impl KicadPcbFile {
         .clone()
         .expect("Footprint without position?");
 
+      let mut group = Group::new();
       for pad in footprint.pads.iter() {
         if pad.layers.contains(&layer) {
-          let pad_pos = anchor.transform_position(&pad.position);
+          let mut pad_pos = anchor.transform_position(&pad.position);
+          pad_pos.angle = pad_pos.angle.map(|v| -v);
           let rel_start = pad_pos.transform_angle(pad.size);
           let pad_bounds = Data::new()
             .move_to((pad_pos.x - rel_start.x / 2., pad_pos.y - rel_start.y / 2.))
@@ -42,12 +45,19 @@ impl KicadPcbFile {
 
           let path = Path::new()
             .set("fill", "none")
-            .set("stroke", "black")
+            .set(
+              "stroke",
+              format!("oklch(0.3 0.7 {:.1}deg)", pad_pos.angle.unwrap_or(0.)),
+            )
             .set("stroke-width", 0.1)
             .set("d", pad_bounds);
 
-          doc.append(path);
+          group.append(path);
         }
+      }
+
+      if group.get_children().is_some_and(|v| !v.is_empty()) {
+        doc.append(group);
       }
     }
 

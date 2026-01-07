@@ -3880,9 +3880,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kicad-parser"
-version = "0.0.6"
-source = "sparse+https://crates.devd.pw/api/v1/crates/"
-checksum = "42c785d7c1d4619150663776653b7bdf01ec1b2599ed429af9039864376d853a"
+version = "0.0.8"
 dependencies = [
  "anyhow",
  "backtrace",
